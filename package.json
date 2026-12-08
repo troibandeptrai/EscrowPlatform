@@ -1,0 +1,19 @@
+{
+  "name": "escrow-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Web-first transaction coordination platform",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "dev": "pnpm --filter @escrow/web dev",
+    "build": "pnpm --filter @escrow/web build",
+    "start": "pnpm --filter @escrow/web start",
+    "typecheck": "pnpm --filter @escrow/web typecheck",
+    "lint": "pnpm --filter @escrow/web lint",
+    "check": "pnpm verify:structure && pnpm typecheck && pnpm lint && pnpm build",
+    "verify:structure": "node scripts/Verify-Frontend-Structure.mjs"
+  }
+}
