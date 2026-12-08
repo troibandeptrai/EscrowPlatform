@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
               <div className="profile-wrap">
                 <button className="profile-trigger" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen}>
-                  <span className="profile-avatar">Ẩ</span><span className="profile-trigger__copy"><strong>Danh tính ẩn danh</strong><small>{state.principal.id.slice(-8).toUpperCase()}</small></span><Icon name="chevron-down" size={15}/>
+                  <span className="profile-avatar">Ẩ</span><span className="profile-trigger__copy"><strong>Danh tính ẩn danh</strong><small>Quản lý danh tính</small></span><Icon name="chevron-down" size={15}/>
                 </button>
                 {profileOpen && <div className="profile-menu">
                   <Link href="/recovery" onClick={() => setProfileOpen(false)}><Icon name="shield-check" size={16}/> Mã khôi phục</Link>

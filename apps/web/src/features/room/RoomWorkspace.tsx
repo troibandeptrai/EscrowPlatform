@@ -61,7 +61,9 @@ export function RoomWorkspace({ roomId }: RoomWorkspaceProps) {
     deliveryPeriodHours: "", inspectionPeriodHours: "", additionalTerms: "",
   });
   const [formError, setFormError] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copiedRoomCode, setCopiedRoomCode] = useState(false);
+  const [copiedInviteLink, setCopiedInviteLink] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState("");
 
   const room = state?.rooms.find((item) => item.id === roomId);
   const participant = getParticipantForCurrentPrincipal(roomId);
@@ -139,14 +141,30 @@ export function RoomWorkspace({ roomId }: RoomWorkspaceProps) {
     setFormError("");
   };
 
+  const copyRoomCode = async () => {
+    try {
+      await navigator.clipboard.writeText(room.code);
+      setCopiedRoomCode(true);
+      setCopyFeedback("Mã phòng đã được sao chép.");
+      window.setTimeout(() => setCopiedRoomCode(false), 1800);
+      window.setTimeout(() => setCopyFeedback(""), 2200);
+    } catch {
+      setCopiedRoomCode(false);
+      setCopyFeedback("Không thể sao chép mã phòng. Bạn có thể bôi đen mã để sao chép thủ công.");
+    }
+  };
+
   const copyInvite = async () => {
     const inviteLink = `${window.location.origin}/join?code=${encodeURIComponent(room.invitationToken)}`;
     try {
       await navigator.clipboard.writeText(inviteLink);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      setCopiedInviteLink(true);
+      setCopyFeedback("Link mời đã được sao chép. Chỉ chia sẻ link này với người cần tham gia.");
+      window.setTimeout(() => setCopiedInviteLink(false), 1800);
+      window.setTimeout(() => setCopyFeedback(""), 2200);
     } catch {
-      setFormError(`Mã phòng: ${room.code}. Hãy sao chép mã này thủ công.`);
+      setCopiedInviteLink(false);
+      setCopyFeedback("Không thể sao chép link mời. Hãy thử lại trên localhost hoặc kết nối HTTPS.");
     }
   };
 
@@ -186,11 +204,11 @@ export function RoomWorkspace({ roomId }: RoomWorkspaceProps) {
       <div className="workspace-top">
         <div className="workspace-title">
           <span className="workspace-title__icon"><Icon name="file" size={20}/></span>
-          <div><h1>{room.terms.title || "Phòng giao dịch"}</h1><p>{room.code} · Bạn là {formatRole(role!)} · Cập nhật {formatDateTime(room.lastActivityAt)}</p></div>
+          <div><h1>{room.terms.title || "Phòng giao dịch"}</h1><p>Bạn là {formatRole(role!)} · Cập nhật {formatDateTime(room.lastActivityAt)}</p></div>
         </div>
         <div className="workspace-top__actions">
           <Badge tone={statusMeta?.tone ?? "neutral"} dot>{statusMeta?.label}</Badge>
-          <Button variant="outline" size="sm" leadingIcon={<Icon name="copy" size={14}/>} onClick={copyInvite}>{copied ? "Đã sao chép link" : "Chia sẻ phòng"}</Button>
+          <Button variant="outline" size="sm" leadingIcon={<Icon name="copy" size={14}/>} onClick={copyInvite}>{copiedInviteLink ? "Đã sao chép link" : "Sao chép link mời"}</Button>
         </div>
       </div>
       {room.isDemo && <div className="notice notice--warning"><Icon name="info" size={17}/><p>Đây là phòng dữ liệu mô phỏng. Không có khoản tiền thật, QR thật hoặc lệnh chuyển tiền nào được tạo.</p></div>}
@@ -199,7 +217,19 @@ export function RoomWorkspace({ roomId }: RoomWorkspaceProps) {
       <div className="workspace-grid">
         <aside className="workspace-left">
           <Card className="room-overview-card">
-            <div className="row-between"><p className="room-overview-card__title">Giá trị giao dịch</p><Badge tone="neutral">{room.code}</Badge></div>
+            <div className="room-code-panel">
+              <div className="room-code-panel__content">
+                <span className="room-code-panel__label">Mã phòng · dùng để tra cứu</span>
+                <code className="room-code-panel__value">{room.code}</code>
+                <p className="room-code-panel__hint" aria-live="polite">{copyFeedback || "Mã phòng không thay thế link mời dùng để tham gia phòng."}</p>
+              </div>
+              <div className="room-code-panel__action">
+                <Button variant="outline" size="sm" leadingIcon={<Icon name={copiedRoomCode ? "copy-check" : "copy"} size={14}/>} onClick={copyRoomCode}>
+                  {copiedRoomCode ? "Đã sao chép mã" : "Sao chép mã"}
+                </Button>
+              </div>
+            </div>
+            <p className="room-overview-card__title">Giá trị giao dịch</p>
             <div className="room-amount">{formatMoney(room.terms.amount)}</div>
             <div className="room-facts">
               <div className="room-fact"><span>Phí trung gian (mẫu)</span><strong>{formatMoney(room.payment.feeAmount)}</strong></div>
@@ -265,8 +295,21 @@ export function RoomWorkspace({ roomId }: RoomWorkspaceProps) {
               {timeline.map((item) => item.kind === "event" ? <SystemEventItem key={item.value.id} event={item.value}/> : <ChatMessageItem key={item.value.id} message={item.value} own={item.value.senderPrincipalId === state.principal.id}/>) }
             </div>
             <form className="timeline-composer" onSubmit={submitMessage}>
-              <div className="timeline-composer__field"><textarea value={messageText} onChange={(event) => setMessageText(event.target.value)} maxLength={1000} rows={1} placeholder="Nhập tin nhắn cho người còn lại…" aria-label="Nội dung tin nhắn"/><button className="timeline-composer__send" type="submit" disabled={!messageText.trim()} aria-label="Gửi tin nhắn"><Icon name="send" size={17}/></button></div>
-              <div className="timeline-composer__foot"><span>Chỉ hỗ trợ văn bản · Không thể sửa hoặc xóa tin nhắn.</span><span>{messageText.length}/1.000</span></div>
+              <div className="timeline-composer__field"><textarea
+                value={messageText}
+                onChange={(event) => setMessageText(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.shiftKey) return;
+                  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }}
+                maxLength={1000}
+                rows={1}
+                placeholder="Nhập tin nhắn cho người còn lại…"
+                aria-label="Nội dung tin nhắn"
+              /><button className="timeline-composer__send" type="submit" disabled={!messageText.trim()} aria-label="Gửi tin nhắn"><Icon name="send" size={17}/></button></div>
+              <div className="timeline-composer__foot"><span>Enter để gửi · Shift+Enter để xuống dòng · Chỉ hỗ trợ văn bản.</span><span>{messageText.length}/1.000</span></div>
               {formError && <p className="inline-error">{formError}</p>}
             </form>
           </Card>}
