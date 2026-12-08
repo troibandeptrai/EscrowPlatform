@@ -25,7 +25,6 @@ Actors:
 - `SYSTEM_BOT`: backend-controlled event publisher; posts system events and automatic notices only; never replies conversationally.
 - `ADMIN`: the single internal staff role for the unified Admin Console at `/admin`. The same Admin role covers room/group administration, transaction lookup, finance dashboard, payout preparation, payout approval, reconciliation, authorized dispute access, and audit/security review. Do not split staff into separate group-management, finance-operator, finance-approver, payout-admin, or super-admin role types in the MVP.
 - `DISPUTE_OBSERVER`: a temporary, scoped, read-only access mode that an authorized `ADMIN` may enter after submitting a Dispute ID. It is not a separate Admin staff type. It can view the allowed dispute record, agreed terms, chat, and room events, but cannot adjudicate, mutate the room, edit messages/terms, approve refunds, trigger payouts, or view phone numbers.
-- `BACKEND_OPERATOR`: protected backend-only configuration/change-control authority for fee formulas, provider configuration, and service-wide settings. Those settings remain outside the Admin Console in the MVP; Admin access does not imply permission to edit fee formulas or secrets.
 - `PAYMENT_PROVIDER`: external payment provider; capability-specific adapter.
 
 ## 3. Identity architecture
@@ -65,9 +64,9 @@ Actors:
 
 - Exactly two participant slots per room: Buyer and Seller.
 - Creator chooses their role; the second participant is assigned the other role by the backend.
-- Support shareable invitation link and manual join-code entry.
-- Join code is a scoped, high-entropy invitation credential for the unfilled participant slot, not a simple sequential/public room ID. It expires with the pre-transaction window, is rate-limited, and is invalidated after successful claim or room expiry.
-- A room's internal ID is separate from its human-facing code.
+- A shareable invitation link contains a high-entropy, scoped, expiring invitation token for the unfilled participant slot. The token, not the room code, is the authorization credential. It is single-claim and invalidated after successful claim or room expiry.
+- The room code is a human-facing lookup/identification value only; it must not grant room access, establish membership, or authorize joining.
+- Manual room-code entry may locate a limited room preview only. Completing Join still requires redemption of a valid invitation token/credential. The exact manual credential-entry UX remains open and must not turn the room code into a credential.- A room's internal ID is separate from its human-facing code.
 - On join, the invitee sees all terms and can accept or decline. A valid invitation does not mean terms have been accepted.
 - Terms are versioned. Any material change after an acceptance creates a new terms version and resets acceptance for both sides.
 
@@ -172,7 +171,7 @@ Minimum event types:
 - One intermediary fee, paid by Buyer.
 - Any one-day room maintenance charge is included in the single intermediary fee; no separate maintenance line item.
 - Fee formula and amounts are configurable in backend, not hard-coded in frontend or domain services.
-- Fee config changes are restricted to backend operational configuration/change control and must be audited. Dispute Observer has no configuration permissions.
+- Fee config changes are restricted to a protected deployment/secret-management change-control process, audited and outside the Admin Console. This is not a second in-app staff role.
 - Exact calculation method/thresholds/caps remain open; temporary values can be introduced only after user approves a formula.
 
 ## 8.1 Seller payout destination profiles
@@ -198,7 +197,7 @@ Minimum event types:
 - Admin must not bypass the transaction state machine, alter the parties' agreed terms, impersonate Buyer/Seller, forge participant confirmations, force completion, or arbitrarily change payment/refund/payout outcomes.
 - Entering a room code, transaction reference, or Dispute ID is lookup only; an identifier is never an authorization credential.
 - To open a dispute, Admin submits the Dispute ID and a reason. The backend verifies that the dispute exists and is active, verifies the Admin session and allowed scope, creates a time-limited access grant, and audits the access. The resulting dispute view is read-only. No phone number or full payout account number is exposed in this view.
-- Fee formula editing, provider secrets, and service-wide operational configuration remain protected backend configuration/change-control tasks, not Admin Console controls in the MVP.
+- Fee formula editing, provider secrets, and service-wide operational configuration remain protected deployment/secret-management change-control tasks outside the Admin Console; they are not a second Admin staff role.
 
 ## 8.3 Finance dashboard and payout queue
 
@@ -379,7 +378,7 @@ Exact columns, constraints, and indexes are specified in G3 API/Database Contrac
 ## 12. Security requirements
 
 - Enforce participant authorization server-side for every room API and WebSocket subscription.
-- Join code is high entropy, scoped, rate-limited, and invalidated after use/expiry.
+- Room code is lookup-only and is never authorization. Invitation tokens are high entropy, scoped, rate-limited, single-claim, and invalidated after use/expiry.
 - Recovery code is high entropy, one-time, hashed at rest, rate-limited, and rotated after use.
 - Phone numbers are unverified and hidden until mutual consent; observer cannot access them.
 - Admin observer is deny-by-default, read-only, time-scoped to a dispute, and audited.
@@ -423,7 +422,7 @@ Do not start the prior G1 Foundation Runbook as the next step. It is superseded 
 4. payOS capability for the required conditional hold/release model; not confirmed.
 5. Legal/operator structure for live funds; must be reviewed before production money flows.
 6. Data retention periods for phone, email, chat, events, disputes, and audit evidence.
-7. Whether a room invitation link/code permits only a single invitee claim and how the creator revokes/reissues it (default technical proposal: one invitee claim, revocable/reissuable).
+7. How a user who begins with manual room-code lookup obtains and redeems the separate invitation credential, and how the creator revokes/reissues invitation tokens. The room code itself never authorizes joining.
 8. Exact bank catalogue source, update responsibility, and supported account-ownership verification capability.
 9. Admin staff provisioning, recovery, offboarding, and minimum staffing/availability policy for maker-checker operations.
 10. Retention periods and privacy notice for Admin IP/device/browser-risk telemetry and financial audit evidence.

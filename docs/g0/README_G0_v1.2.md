@@ -16,7 +16,9 @@ G0 v1.2 carries forward the approved two-party, anonymous-identity, terms, deadl
 
 For Admin, Seller payout destinations, finance dashboard, payout controls, reconciliation, and additional security requirements, G0 v1.2 is the latest and authoritative decision. The older Product Specification and G1 UI/UX documents remain versioned historical baselines and must be read together with the G0 v1.2 contract and Decision Log.
 
-The Admin Console is one staff-only product surface at `/admin` with one `ADMIN` role. Room/group management and finance/payout tasks are not separate Admin types. Maker-checker approval requires two different Admin accounts for a sensitive payout action; it does not create separate Admin roles.
+The Admin Console is one staff-only product surface at `/admin` with one `ADMIN` role. Room/group management and finance/payout tasks are not separate Admin types. Maker-checker approval requires two different Admin accounts for a sensitive payout action; it does not create separate Admin roles. Backend fee/provider configuration is a protected deployment/secret-management change-control process, not a second in-app staff role.
+
+Room code is for lookup/identification only and never grants access or authorizes joining. The scoped invitation token/link is the authorization credential. Manual lookup must still redeem a valid invitation credential.
 
 ## Important financial boundary
 
