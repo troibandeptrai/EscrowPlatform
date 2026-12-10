@@ -14,11 +14,22 @@ import { formatRelative } from "@/lib/format";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { state, hydrated, persistenceWarning, unreadNotifications, markAllNotificationsRead, markNotificationRead } = useApp();
+  const { state, hydrated, persistenceWarning, unreadNotifications, markAllNotificationsRead, markNotificationRead, appMode, runtimeError } = useApp();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const notifications = state?.notificationPreferences.inAppEnabled ? state.notifications : [];
   const unread = notifications.filter((item) => !item.readAt);
+
+  if (runtimeError) {
+    return (
+      <div className="app-loading">
+        <div className="loader-mark"><Icon name="alert" size={25} /></div>
+        <strong>Không thể khởi tạo phiên Backend</strong>
+        <span>{runtimeError}</span>
+        <Button onClick={() => window.location.reload()}>Thử kết nối lại</Button>
+      </div>
+    );
+  }
 
   if (!hydrated || !state) {
     return <div className="app-loading"><div className="loader-mark"><Icon name="shield-check" size={25} /></div><strong>Đang chuẩn bị không gian giao dịch</strong><span>Đang tải dữ liệu mô phỏng trên thiết bị này…</span></div>;
@@ -27,7 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <div className="app-frame">
-        <div className="prototype-ribbon"><span className="prototype-ribbon__dot" /> BẢN THỬ NGHIỆM · DỮ LIỆU MÔ PHỎNG · KHÔNG CÓ THANH TOÁN THẬT</div>
+        <div className="prototype-ribbon"><span className="prototype-ribbon__dot" /> {appMode === "mock" ? "BẢN THỬ NGHIỆM · DỮ LIỆU MÔ PHỎNG · KHÔNG CÓ THANH TOÁN THẬT" : "API INTEGRATION · PHIÊN DANH TÍNH BACKEND · NGHIỆP VỤ GIAO DỊCH ĐANG TÍCH HỢP"}</div>
         <header className="app-header">
           <div className="app-header__inner">
             <Brand />

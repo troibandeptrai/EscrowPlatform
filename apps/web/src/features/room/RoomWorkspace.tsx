@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/Card";
 import { Field, TextareaField } from "@/components/ui/Field";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
+import { ApiRoomWorkspace } from "@/features/room/ApiRoomWorkspace";
 
 interface RoomWorkspaceProps { roomId: string }
 type WorkspaceTab = "TIMELINE" | "TERMS" | "PAYMENT";
@@ -39,7 +40,7 @@ function hasFutureDeliveryExtensionDeadline(
   const proposedDeadline = currentDeadline + extensionHours * 3_600_000;
   return proposedDeadline > Date.now();
 }
-export function RoomWorkspace({ roomId }: RoomWorkspaceProps) {
+function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
   const router = useRouter();
   const {
     state, hydrated, getParticipantForCurrentPrincipal, getRoomMessages, getRoomEvents,
@@ -422,4 +423,12 @@ function getActionDescription(room: TransactionRoom, role: ParticipantRole | nul
   if (room.status === "PAYOUT_PROCESSING") return "Hai bên đã xác nhận. Chờ kết quả mô phỏng từ nhà cung cấp.";
   if (room.status === "COMPLETED") return "Giao dịch mẫu đã hoàn tất.";
   return "Theo dõi các cập nhật của phòng giao dịch.";
+}
+
+export function RoomWorkspace({ roomId }: RoomWorkspaceProps) {
+  const { appMode } = useApp();
+
+  return appMode === "api"
+    ? <ApiRoomWorkspace roomId={roomId} />
+    : <MockRoomWorkspace roomId={roomId} />;
 }

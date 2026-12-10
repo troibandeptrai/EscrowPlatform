@@ -11,10 +11,29 @@ import { Icon } from "@/components/ui/Icon";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
 export function RecoveryForm() {
-  const { state, checkRecoveryCode, rotateRecoveryCode } = useApp();
+  const { state, checkRecoveryCode, rotateRecoveryCode, appMode } = useApp();
   const [code, setCode] = useState("");
   const [result, setResult] = useState<"idle" | "valid" | "invalid">("idle");
   const [checking, setChecking] = useState(false);
+
+  if (appMode === "api") {
+    return (
+      <div className="page-stack">
+        <SectionHeading
+          eyebrow="Bảo vệ danh tính"
+          title="Khôi phục danh tính chưa được bật"
+          description="Backend Identity hiện mới hỗ trợ tạo session, đọc danh tính và thu hồi session."
+        />
+        <Card className="card--md">
+          <div className="notice notice--info">
+            <Icon name="info" size={17}/>
+            <p>Recovery Code chưa có API phát hành, xác minh hoặc xoay mã. Vì vậy màn hình recovery local được khóa trong API mode để tránh tạo cảm giác dữ liệu đã được lưu ở Backend.</p>
+          </div>
+          <Link href="/">Về trang chủ</Link>
+        </Card>
+      </div>
+    );
+  }
 
   const verify = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

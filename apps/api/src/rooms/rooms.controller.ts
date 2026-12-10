@@ -8,6 +8,7 @@ import { EndUserOnlyGuard } from "./end-user-only.guard";
 import { parsePublicRoomId } from "./room-id";
 import { RoomCodeClaimService } from "./room-code-claim.service";
 import { claimRoomCodeSchema } from "./room-code-claim.dto";
+import { roomCodePreviewSchema } from "./room-code-preview.dto";
 
 @Controller("rooms")
 export class RoomsController {
@@ -17,7 +18,29 @@ export class RoomsController {
     private readonly adminAudit: AdminAuditService,
   ) {}
 
+  @Post("lookup")
+  @UseGuards(EndUserOnlyGuard)
+  async lookup(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    const parsed = roomCodePreviewSchema.safeParse(body);
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: "Room Code không đúng định dạng.",
+      });
+    }
+
+    const remoteAddress =
+      request.ip ?? request.socket.remoteAddress ?? "unknown";
+
+    return this.roomCodeClaim.preview(
+      request.auth!.principalId,
+      remoteAddress,
+      parsed.data.roomCode,
+    );
+  }
   @Post("claim")
+  @UseGuards(EndUserOnlyGuard)
   async claim(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
     const parsed = claimRoomCodeSchema.safeParse(body);
 
@@ -76,7 +99,7 @@ export class RoomResourceController {
     @Req() request: AuthenticatedRequest,
   ) {
     const isAdmin = request.auth!.accessLevel === "ADMIN";
-    const room = await this.rooms.getMemberRoom(roomId, isAdmin);
+    const room = await this.rooms.getMemberRoom(roomId);
 
     // Audit only after confirming the target room exists.
     if (isAdmin) {

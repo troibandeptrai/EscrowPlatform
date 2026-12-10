@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/providers/AppProvider";
+import { ApiHomePage } from "@/features/home/ApiHomePage";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Icon } from "@/components/ui/Icon";
@@ -35,9 +36,9 @@ function visibleStatus(status: RoomStatus) {
   return ROOM_STATUS_META[status];
 }
 
-export function HomePage() {
+function MockHomePage() {
   const router = useRouter();
-  const { state, currentRooms, resetDemoData } = useApp();
+  const { state, currentRooms, resetDemoData, appMode } = useApp();
   const [filter, setFilter] = useState<RoomFilter>("ALL");
   const [search, setSearch] = useState("");
   const [joinCode, setJoinCode] = useState("");
@@ -117,7 +118,7 @@ export function HomePage() {
       <section className="home-transactions" aria-labelledby="transactions-heading">
         <div className="home-transactions__head">
           <div><p className="eyebrow">Không gian cá nhân</p><h2 id="transactions-heading">Giao dịch của tôi</h2><p>Tất cả phòng bạn đã tạo hoặc tham gia đều được tập hợp tại đây.</p></div>
-          <Button variant="outline" size="sm" leadingIcon={<Icon name="refresh" size={14}/>} onClick={() => void resetDemoData()}>Làm mới dữ liệu mẫu</Button>
+          {appMode === "mock" && <Button variant="outline" size="sm" leadingIcon={<Icon name="refresh" size={14}/>} onClick={() => void resetDemoData()}>Làm mới dữ liệu mẫu</Button>}
         </div>
         <div className="transaction-toolbar">
           <div className="filter-tabs" role="tablist" aria-label="Lọc giao dịch">
@@ -155,7 +156,15 @@ export function HomePage() {
         </div> : <div className="empty-state"><Icon name="search" size={28}/><strong>Không tìm thấy giao dịch</strong><span>Thử thay đổi bộ lọc hoặc tìm bằng mã phòng khác.</span><Button variant="outline" size="sm" onClick={() => { setSearch(""); setFilter("ALL"); }}>Xóa bộ lọc</Button></div>}
       </section>
 
-      <div className="home-footnote"><Icon name="info" size={15}/><p>Các phòng và trạng thái đang hiển thị là dữ liệu mô phỏng trên trình duyệt. Thanh toán, hoàn tiền và giải ngân thật chưa được bật.</p></div>
+      <div className="home-footnote"><Icon name="info" size={15}/><p>{appMode === "mock" ? "Các phòng và trạng thái đang hiển thị là dữ liệu mô phỏng trên trình duyệt. Thanh toán, hoàn tiền và giải ngân thật chưa được bật." : "Phiên danh tính đã được kết nối với Backend. Danh sách phòng và các nghiệp vụ giao dịch sẽ được tích hợp theo từng giai đoạn tiếp theo."}</p></div>
     </div>
   );
+}
+
+export function HomePage() {
+  const { appMode } = useApp();
+
+  return appMode === "api"
+    ? <ApiHomePage />
+    : <MockHomePage />;
 }

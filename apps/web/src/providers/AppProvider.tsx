@@ -19,15 +19,21 @@ import { appRepository } from "@/infrastructure/mock/LocalStorageAppRepository";
 import { MockPaymentProvider } from "@/infrastructure/mock/MockPaymentProvider";
 import { createId, createRoomCode, generateRecoveryCode, hashSecret } from "@/lib/ids";
 import { getRoomCodeCandidate, isValidRoomCode } from "@/lib/room-reference";
+import { APP_MODE, type AppMode, type IdentityAccessLevel } from "@/lib/app-runtime";
+import { identityApi } from "@/infrastructure/http/identity-api";
+import { roomsApi } from "@/infrastructure/http/room-api";
 
 interface AppContextValue {
+  appMode: AppMode;
+  accessLevel: IdentityAccessLevel;
+  runtimeError: string | null;
   state: DemoState | null;
   hydrated: boolean;
   persistenceWarning: boolean;
   pendingRecoveryCode: string | null;
   currentRooms: TransactionRoom[];
   unreadNotifications: number;
-  createRoom: (input: CreateRoomInput) => string;
+  createRoom: (input: CreateRoomInput) => Promise<string>;
   updateRoomTerms: (roomId: string, input: UpdateRoomTermsInput) => boolean;
   joinRoom: (input: JoinRoomInput) => { roomId?: string; error?: string };
   acceptTerms: (roomId: string) => void;
@@ -69,6 +75,32 @@ const AppContext = createContext<AppContextValue | null>(null);
 const nowIso = () => new Date().toISOString();
 const mockPaymentProvider = new MockPaymentProvider();
 const hourFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+
+function createEmptyApiState(principalId: string): DemoState {
+  return {
+    schemaVersion: 2,
+    principal: {
+      id: principalId,
+      createdAt: "",
+      recoveryCodeHash: "",
+      recoveryCodeCreatedAt: "",
+      recoveryCodeAcknowledged: true,
+    },
+    participants: [],
+    rooms: [],
+    availableRoomCodes: [],
+    messages: [],
+    events: [],
+    notifications: [],
+    notificationPreferences: {
+      inAppEnabled: false,
+      browserEnabled: false,
+      emailEnabled: false,
+      emailAddress: "",
+      emailVerified: false,
+    },
+  };
+}
 
 function addEvent(state: DemoState, roomId: string, type: RoomEvent["type"], message: string, details?: string): RoomEvent {
   const event: RoomEvent = {
@@ -168,6 +200,8 @@ export function AppProvider({
   const [hydrated, setHydrated] = useState(false);
   const [pendingRecoveryCode, setPendingRecoveryCode] = useState<string | null>(null);
   const [persistenceWarning, setPersistenceWarning] = useState(false);
+  const [accessLevel, setAccessLevel] = useState<IdentityAccessLevel>("USER");
+  const [runtimeError, setRuntimeError] = useState<string | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
@@ -175,47 +209,92 @@ export function AppProvider({
 
   useEffect(() => {
     let cancelled = false;
+
     const initialize = async () => {
-      const existing = await repository.load();
-      if (cancelled) return;
-      if (existing) {
-        if (!existing.principal.recoveryCodeAcknowledged) {
-          // The prior one-time code was never acknowledged. Rotate it rather than
-          // pretending it was saved; plaintext recovery secrets are never persisted.
-          const replacementCode = generateRecoveryCode();
-          const replacementHash = await hashSecret(replacementCode);
+      if (APP_MODE === "api") {
+        try {
+          const identity = await identityApi.ensureCurrentIdentity();
+
           if (cancelled) return;
-          const recoveredState = {
-            ...existing,
-            principal: {
-              ...existing.principal,
-              recoveryCodeHash: replacementHash,
-              recoveryCodeCreatedAt: nowIso(),
-              recoveryCodeAcknowledged: false,
-            },
-          };
-          setState(recoveredState);
-          setPendingRecoveryCode(replacementCode);
-        } else {
-          setState(existing);
+
+          const apiState = createEmptyApiState(identity.principalId);
+          stateRef.current = apiState;
+          setState(apiState);
+          setAccessLevel(identity.accessLevel);
+        } catch (error) {
+          if (!cancelled) {
+            setRuntimeError(
+              error instanceof Error
+                ? error.message
+                : "Không thể khởi tạo phiên danh tính Backend.",
+            );
+          }
+        } finally {
+          if (!cancelled) setHydrated(true);
         }
-      } else {
-        const principalId = createId("principal");
-        const recoveryCode = generateRecoveryCode();
-        const recoveryHash = await hashSecret(recoveryCode);
-        if (cancelled) return;
-        setState(createDemoState(principalId, recoveryHash));
-        setPendingRecoveryCode(recoveryCode);
+
+        return;
       }
-      setHydrated(true);
+
+      try {
+        const existing = await repository.load();
+        if (cancelled) return;
+
+        if (existing) {
+          if (!existing.principal.recoveryCodeAcknowledged) {
+            const replacementCode = generateRecoveryCode();
+            const replacementHash = await hashSecret(replacementCode);
+            if (cancelled) return;
+
+            const recoveredState = {
+              ...existing,
+              principal: {
+                ...existing.principal,
+                recoveryCodeHash: replacementHash,
+                recoveryCodeCreatedAt: nowIso(),
+                recoveryCodeAcknowledged: false,
+              },
+            };
+
+            setState(recoveredState);
+            setPendingRecoveryCode(replacementCode);
+          } else {
+            setState(existing);
+          }
+        } else {
+          const principalId = createId("principal");
+          const recoveryCode = generateRecoveryCode();
+          const recoveryHash = await hashSecret(recoveryCode);
+          if (cancelled) return;
+
+          setState(createDemoState(principalId, recoveryHash));
+          setPendingRecoveryCode(recoveryCode);
+        }
+
+        setAccessLevel("USER");
+        setHydrated(true);
+      } catch (error) {
+        if (!cancelled) {
+          setRuntimeError(
+            error instanceof Error
+              ? error.message
+              : "Không thể tải dữ liệu prototype.",
+          );
+          setHydrated(true);
+        }
+      }
     };
+
     void initialize();
-    return () => { cancelled = true; };
+
+    return () => {
+      cancelled = true;
+    };
   }, [repository]);
 
 
   useEffect(() => {
-    if (!hydrated || !state) return;
+    if (APP_MODE !== "mock" || !hydrated || !state) return;
     let cancelled = false;
     void repository.save(state).then(() => {
       if (!cancelled) setPersistenceWarning(false);
@@ -236,30 +315,46 @@ export function AppProvider({
     return state.notifications.filter((item) => !item.readAt).length;
   }, [state]);
 
-  const createRoom = useCallback((input: CreateRoomInput): string => {
+  const createRoom = useCallback(async (input: CreateRoomInput): Promise<string> => {
+    if (APP_MODE === "api") {
+      const created = await roomsApi.create(input);
+      return created.roomId;
+    }
+
     const latest = stateRef.current;
     if (!latest) throw new Error("Ứng dụng chưa sẵn sàng.");
+
     const next = structuredClone(latest);
     const unavailableCodes = new Set(
       next.rooms
         .filter((room) => !room.codeReleasedAt && isValidRoomCode(room.code))
         .map((room) => room.code),
     );
+
     const reusableCodes = [...new Set(next.availableRoomCodes.filter(isValidRoomCode))]
       .filter((code) => !unavailableCodes.has(code));
+
     const roomCode = reusableCodes.pop()
       ?? createRoomCode(new Set([...unavailableCodes, ...reusableCodes]));
+
     next.availableRoomCodes = reusableCodes;
-    const aggregate = createRoomAggregate(next.principal.id, input, new Date(), roomCode);
+
+    const aggregate = createRoomAggregate(
+      next.principal.id,
+      input,
+      new Date(),
+      roomCode,
+    );
+
     next.rooms.unshift(aggregate.room);
     next.participants.push(aggregate.participant);
     next.events.push(...aggregate.events);
+
     stateRef.current = next;
     setState(next);
-    return aggregate.room.id;
-  }, []);
 
-  const updateRoomTerms = useCallback((roomId: string, input: UpdateRoomTermsInput): boolean => {
+    return aggregate.room.id;
+  }, []);  const updateRoomTerms = useCallback((roomId: string, input: UpdateRoomTermsInput): boolean => {
     if (!state) return false;
     const currentRoom = state.rooms.find((item) => item.id === roomId);
     if (!currentRoom || currentRoom.creatorPrincipalId !== state.principal.id) return false;
@@ -303,6 +398,10 @@ export function AppProvider({
   }, [state]);
 
   const joinRoom = useCallback((input: JoinRoomInput): { roomId?: string; error?: string } => {
+    if (APP_MODE === "api") {
+      return { error: "Tham gia phòng qua Backend sẽ được tích hợp ở giai đoạn tiếp theo." };
+    }
+
     const latest = stateRef.current;
     if (!latest) return { error: "Ứng dụng chưa sẵn sàng." };
 
@@ -763,12 +862,16 @@ export function AppProvider({
   }, []);
 
   const updateNotificationPreferences = useCallback((preferences: Partial<NotificationPreferences>) => {
+    if (APP_MODE === "api") return;
+
     withStateUpdate(setState, (next) => {
       next.notificationPreferences = { ...next.notificationPreferences, ...preferences };
     });
   }, []);
 
   const verifyDemoEmail = useCallback(() => {
+    if (APP_MODE === "api") return;
+
     withStateUpdate(setState, (next) => {
       if (!next.notificationPreferences.emailAddress.trim()) return;
       next.notificationPreferences.emailVerified = true;
@@ -777,11 +880,15 @@ export function AppProvider({
   }, []);
 
   const acknowledgeRecoveryCode = useCallback(() => {
+    if (APP_MODE === "api") return;
+
     withStateUpdate(setState, (next) => { next.principal.recoveryCodeAcknowledged = true; });
     setPendingRecoveryCode(null);
   }, []);
 
   const rotateRecoveryCode = useCallback(async () => {
+    if (APP_MODE === "api") return;
+
     const code = generateRecoveryCode();
     const hash = await hashSecret(code);
     withStateUpdate(setState, (next) => {
@@ -793,12 +900,14 @@ export function AppProvider({
   }, []);
 
   const checkRecoveryCode = useCallback(async (code: string) => {
-    if (!state || !code.trim()) return false;
+    if (APP_MODE === "api" || !state || !code.trim()) return false;
     const candidateHash = await hashSecret(code.replace(/\s+/g, "").toUpperCase());
     return candidateHash === state.principal.recoveryCodeHash;
   }, [state]);
 
   const resetDemoData = useCallback(async () => {
+    if (APP_MODE === "api") return;
+
     const principalId = createId("principal");
     const code = generateRecoveryCode();
     const hash = await hashSecret(code);
@@ -849,6 +958,9 @@ export function AppProvider({
   }, [hydrated, state]);
 
   const value: AppContextValue = {
+    appMode: APP_MODE,
+    accessLevel,
+    runtimeError,
     state, hydrated, persistenceWarning, pendingRecoveryCode, currentRooms, unreadNotifications,
     createRoom, updateRoomTerms, joinRoom, acceptTerms, declineTerms,
     createPaymentIntent, confirmMockPayment, submitDelivery, confirmBuyerReceived,

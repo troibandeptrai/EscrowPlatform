@@ -81,6 +81,83 @@ export class RoomCodeClaimService {
     }
   }
 
+  async preview(
+    principalId: string,
+    remoteAddress: string,
+    roomCode: string,
+  ) {
+    // Preview and claim share the same principal/network buckets.
+    // Alternating endpoints cannot bypass Room Code attempt limits.
+    await this.enforceRateLimits(principalId, remoteAddress || "unknown");
+
+    const now = new Date();
+
+    const [room] = await this.database.db.select({
+      id: rooms.id,
+      creatorPrincipalId: rooms.creatorPrincipalId,
+      code: rooms.code,
+      status: rooms.status,
+      amount: rooms.amount,
+      terms: rooms.terms,
+      createdAt: rooms.createdAt,
+      setupExpiresAt: rooms.setupExpiresAt,
+    }).from(rooms).where(and(
+      eq(rooms.code, roomCode),
+      eq(rooms.status, "WAITING_FOR_PARTICIPANT"),
+      isNull(rooms.joinCodeClaimedAt),
+      isNull(rooms.codeReleasedAt),
+      gt(rooms.setupExpiresAt, now),
+    )).limit(1);
+
+    if (!room) {
+      throw new NotFoundException(ROOM_UNAVAILABLE_MESSAGE);
+    }
+
+    const activeParticipants = await this.database.db.select({
+      principalId: roomParticipants.principalId,
+      role: roomParticipants.role,
+      displayName: roomParticipants.displayName,
+    }).from(roomParticipants).where(and(
+      eq(roomParticipants.roomId, room.id),
+      eq(roomParticipants.isActive, true),
+    ));
+
+    if (
+      activeParticipants.length !== 1 ||
+      activeParticipants[0].principalId !== room.creatorPrincipalId ||
+      activeParticipants[0].principalId === principalId ||
+      (activeParticipants[0].role !== "BUYER" &&
+        activeParticipants[0].role !== "SELLER")
+    ) {
+      throw new NotFoundException(ROOM_UNAVAILABLE_MESSAGE);
+    }
+
+    const terms = room.terms;
+    const creator = activeParticipants[0];
+
+    // Explicit allowlist: never return phone numbers, principal IDs,
+    // session information, or arbitrary database fields.
+    return {
+      roomId: toPublicRoomId(room.id),
+      roomCode: room.code,
+      status: room.status,
+      amount: room.amount,
+      terms: {
+        title: terms.title,
+        description: terms.description,
+        deliveryConditions: terms.deliveryConditions,
+        deliveryPeriodHours: terms.deliveryPeriodHours,
+        inspectionPeriodHours: terms.inspectionPeriodHours,
+        additionalTerms: terms.additionalTerms,
+      },
+      creator: {
+        displayName: creator.displayName,
+        role: creator.role,
+      },
+      createdAt: room.createdAt.toISOString(),
+      setupExpiresAt: room.setupExpiresAt.toISOString(),
+    };
+  }
   async claim(
     principalId: string,
     remoteAddress: string,

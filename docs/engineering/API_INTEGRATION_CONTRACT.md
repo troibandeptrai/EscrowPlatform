@@ -1,6 +1,6 @@
 # Frontend ↔ Backend Integration Contract (Draft)
 
-This contract distinguishes the current local NestJS backend vertical slice from candidate APIs that remain to be implemented. The frontend still uses mock/localStorage adapters until the API integration milestone is completed.
+This contract distinguishes the current local NestJS backend vertical slice from candidate APIs that remain to be implemented. The frontend supports explicit mock and pi modes. API mode uses server-backed HTTP adapters for Identity and Room create/list/detail; mock mode retains the browser-local prototype.
 
 ## 1. Boundary rule
 
@@ -105,11 +105,11 @@ The backend vertical slice implements the first server-owned identity and room-r
 - Every API route is authenticated by the global `SessionGuard` unless explicitly marked public (`GET /health` and `POST /identity`). Missing, expired, or revoked sessions return `401`.
 - PostgreSQL generates the internal Room primary key (`uuid` default). The API exposes it as `room_<uuid>`. Clients must not submit or choose a Room ID when creating a room.
 - `POST /api/v1/rooms` creates the room and creator membership in one database transaction, then returns the server-generated `roomId` and Room Code.
-- `GET /api/v1/rooms` returns only rooms for which the authenticated principal has active membership.
+- `GET /api/v1/rooms` returns active and closed historical rooms for USER principals with active membership; ADMIN receives the global room list.
 - `GET /api/v1/rooms/{roomId}` is protected by `RoomMembershipGuard` at the room-resource controller boundary. It returns the same generic `404` for an unknown room and a room the principal cannot access, avoiding a room-existence oracle.
 - Keep future room-scoped REST handlers under `RoomResourceController` or apply the same membership guard at the controller boundary. Do not rely on a page-level check, a client-supplied Room ID, or an opaque ID for authorization.
 - The database enforces unique active Room Codes with a partial unique index. Reusable codes are locked and removed from `available_room_codes` within the same transaction that assigns the new room.
-- This initial API slice does not yet replace the localStorage mock adapter in the web UI, does not implement the Room Code join/claim endpoint, and does not implement WebSocket authorization. Those integrations must be completed before treating the product as server-backed end-to-end.
+- The local API now implements server-issued Room IDs, session/membership authorization, Room Code claim, Join Preview, setup expiry, and code release/reuse. The web UI still uses the localStorage mock adapter; WebSocket authorization and full end-to-end frontend integration remain outstanding.
 ## 8. Room Code One-Time Claim
 
 `POST /api/v1/rooms/claim` is an authenticated operation. It accepts
@@ -175,3 +175,46 @@ must not be inferred from the claim endpoint.
   the Frontend Admin page is implemented.
 - This is an approved product requirement, not a claim that the current
   local backend has already implemented Admin global access.
+
+## 10. Room lifecycle and Join Preview
+
+`POST /api/v1/rooms/lookup` accepts `{ "roomCode": "LP-abc12" }` using an
+authenticated USER session. It returns the server-issued Room ID, amount,
+transaction terms, creator display name and role, creation time, and setup
+expiry. It never returns phone numbers, principal IDs, session fields, or
+membership records. Preview does not consume the Room Code.
+
+Room Code lookup and claim share the same rate-limit buckets:
+5 attempts per principal and 20 attempts per network address per 15-minute
+window. Unknown, claimed, expired, released, and otherwise unavailable
+codes use a generic not-found response.
+
+The database releases codes atomically when a room transitions to
+`COMPLETED`, `EXPIRED`, or `CANCELLED`. The setup-expiry worker transitions
+overdue `WAITING_FOR_PARTICIPANT` rooms to `EXPIRED`. The code returns to
+`available_room_codes`; the closed room history is retained and remains
+readable by active members through Room ID. No cancellation endpoint or
+policy is created by this lifecycle implementation.
+## 10. FE-2 Room Creation and Read Integration
+
+- API mode creates rooms through `POST /api/v1/rooms`. The client submits initial terms and participant information but never chooses the Room ID or Room Code.
+- The Backend creates the room and creator membership atomically and returns its server-issued identifiers.
+- `GET /api/v1/rooms` returns only rooms accessible to the current principal. USER results require active membership and include closed historical rooms; released Room Codes are returned as `null`.
+- ADMIN list results remain global and read-only under the existing server-side access policy. Admin list reads remain audit logged.
+- List responses include only room summary, terms, status and lifecycle timestamps. Participant phone numbers, session data and principal secrets are not included.
+- `GET /api/v1/rooms/{roomId}` remains protected by the room membership guard, with the approved read-only ADMIN bypass.
+- The frontend uses typed API DTOs and runtime response validation. It does not coerce incomplete Backend records into the mock `DemoState`.
+- API-mode home and room-detail screens read server data. Mock mode remains isolated and retains its existing localStorage behavior.
+- Room detail is read-only in FE-2. Terms mutation, participant display, timeline, chat, payment, delivery, dispute and notifications remain outside this milestone until their corresponding backend endpoints are implemented.
+## 11. FE-3 Room Code Preview and One-Time Claim
+
+- API mode resolves a Room Code through `POST /api/v1/rooms/lookup`.
+- Preview returns only an allowlisted summary: Room ID, active Room Code, status, amount, terms, creator display name and role, and lifecycle timestamps.
+- Preview does not create membership, consume the Room Code, or authorize `GET /rooms/{roomId}`.
+- `POST /api/v1/rooms/claim` receives only Room Code, display name, phone number and phone-share consent. The client must not submit Room ID or participant role.
+- The Backend rechecks eligibility, serializes claims, derives the opposite role from the creator, consumes the Room Code and creates membership atomically.
+- The first successful claimant occupies the vacant participant slot. Subsequent claims receive the generic unavailable response.
+- Successful claim returns the server-issued Room ID, role and joined timestamp. The frontend navigates to the room using the Room ID; room reads remain protected by authenticated membership.
+- Preview and claim share server-side rate limiting. Preview is advisory only; claim is authoritative.
+- Mock mode continues to use its existing local preview and join behavior.
+- No Invitation Token is introduced. Room Code remains the only invitation/claim credential and is not a session credential.

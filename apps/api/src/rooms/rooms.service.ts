@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
 import { availableRoomCodes, roomParticipants, rooms } from "../database/schema";
 import type { CreateRoomDto } from "./create-room.dto";
@@ -100,16 +100,23 @@ export class RoomsService {
     principalId: string,
     accessLevel: "USER" | "ADMIN" = "USER",
   ) {
+    const sharedFields = {
+      roomId: rooms.id,
+      roomCode: rooms.code,
+      codeReleasedAt: rooms.codeReleasedAt,
+      status: rooms.status,
+      amount: rooms.amount,
+      terms: rooms.terms,
+      createdAt: rooms.createdAt,
+      setupExpiresAt: rooms.setupExpiresAt,
+      joinCodeClaimedAt: rooms.joinCodeClaimedAt,
+    };
+
     if (accessLevel === "ADMIN") {
       const rows = await this.database.db.select({
-        roomId: rooms.id,
-        roomCode: rooms.code,
-        codeReleasedAt: rooms.codeReleasedAt,
-        status: rooms.status,
-        amount: rooms.amount,
+        ...sharedFields,
         role: sql<"BUYER" | "SELLER" | null>`null`,
-        createdAt: rooms.createdAt,
-      }).from(rooms);
+      }).from(rooms).orderBy(desc(rooms.createdAt));
 
       return rows.map((row) => ({
         roomId: toPublicRoomId(row.roomId),
@@ -117,42 +124,47 @@ export class RoomsService {
         status: row.status,
         amount: row.amount,
         role: null,
+        terms: row.terms,
         createdAt: row.createdAt.toISOString(),
+        setupExpiresAt: row.setupExpiresAt.toISOString(),
+        joinCodeClaimedAt: row.joinCodeClaimedAt?.toISOString() ?? null,
+        codeReleasedAt: row.codeReleasedAt?.toISOString() ?? null,
       }));
     }
 
     const rows = await this.database.db.select({
-      roomId: rooms.id,
-      roomCode: rooms.code,
-      status: rooms.status,
-      amount: rooms.amount,
+      ...sharedFields,
       role: roomParticipants.role,
-      createdAt: rooms.createdAt,
     }).from(roomParticipants)
       .innerJoin(rooms, eq(roomParticipants.roomId, rooms.id))
       .where(and(
         eq(roomParticipants.principalId, principalId),
         eq(roomParticipants.isActive, true),
-        isNull(rooms.codeReleasedAt),
-      ));
+      ))
+      .orderBy(desc(rooms.createdAt));
 
     return rows.map((row) => ({
-      ...row,
       roomId: toPublicRoomId(row.roomId),
+      roomCode: row.codeReleasedAt ? null : row.roomCode,
+      status: row.status,
+      amount: row.amount,
+      role: row.role as "BUYER" | "SELLER",
+      terms: row.terms,
       createdAt: row.createdAt.toISOString(),
+      setupExpiresAt: row.setupExpiresAt.toISOString(),
+      joinCodeClaimedAt: row.joinCodeClaimedAt?.toISOString() ?? null,
+      codeReleasedAt: row.codeReleasedAt?.toISOString() ?? null,
     }));
   }
-
-  async getMemberRoom(publicRoomId: string, includeReleased = false) {
+  async getMemberRoom(publicRoomId: string) {
     const roomId = assertRoomIdInput(publicRoomId);
 
-    const roomFilter = includeReleased
-      ? eq(rooms.id, roomId)
-      : and(eq(rooms.id, roomId), isNull(rooms.codeReleasedAt));
-
+    // MembershipGuard authorizes ordinary members before this method.
+    // Admin read access is authorized by the same guard's explicit policy.
+    // Closed room history remains readable by the authorized principal.
     const [room] = await this.database.db.select()
       .from(rooms)
-      .where(roomFilter)
+      .where(eq(rooms.id, roomId))
       .limit(1);
 
     if (!room) {
@@ -168,6 +180,7 @@ export class RoomsService {
       createdAt: room.createdAt.toISOString(),
       setupExpiresAt: room.setupExpiresAt.toISOString(),
       joinCodeClaimedAt: room.joinCodeClaimedAt?.toISOString() ?? null,
+      codeReleasedAt: room.codeReleasedAt?.toISOString() ?? null,
     };
   }
 }

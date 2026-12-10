@@ -27,8 +27,14 @@ async function bootstrap(): Promise<void> {
 
   const port = Number(process.env.API_PORT ?? "4000");
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("API_PORT is invalid.");
-  await app.listen(port, "127.0.0.1");
-  process.stdout.write(`Escrow API listening on http://127.0.0.1:${port}/api/v1\n`);
+  const host = (process.env.API_HOST ?? "127.0.0.1").trim();
+
+  if (!host) {
+    throw new Error("API_HOST must not be empty.");
+  }
+
+  await app.listen(port, host);
+  process.stdout.write(`Escrow API listening on ${host}:${port}/api/v1\n`);
 }
 
 void bootstrap().catch((error: unknown) => {

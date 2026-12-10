@@ -30,7 +30,7 @@ Room Code is the only invitation credential: `LP-` plus five case-sensitive alph
 - The claim concurrency smoke test passed with two independent principals:
   one winner and one rejected claimant.
 - API smoke test passed all seven checks; full project `pnpm check` passed.
-- Room Code release/reuse after closure, Join Preview API, frontend API
++
   adapter migration, and Admin UI integration remain outstanding.
 - The approved Admin rule is global room read access independent of
   participant membership. Admin must not become a Buyer/Seller participant
