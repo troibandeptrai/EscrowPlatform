@@ -2,7 +2,7 @@
 
 > Project codename: `escrow-platform` (technical working name only; public brand undecided)  
 > Product channel: Web-first  
-> Status: Consolidated from user-approved product decisions; open items are explicitly listed at the end.  
+> Status: Historical v1.0 baseline. Room Code rules are superseded by the G0 v1.2 Decision Log amendment dated 2026-12-10.
 > Date: 2026-12-07
 
 ## 1. Product goal
@@ -54,31 +54,51 @@ Each room has exactly two human participants: one Buyer and one Seller. The bot 
 - Email is optional. If provided for email notifications, the address must be verified through a confirmation link before notifications are enabled.
 - No SMS notifications are sent.
 
-## 4. Room creation and invitation
+## 4. Room creation and one-time Room Code claim
 
 ### 4.1 Creation flow
 
 1. The creator chooses whether they will act as Buyer or Seller.
 2. The creator enters the transaction amount first.
-3. The room is created in a pre-transaction state.
-4. The creator completes the remaining terms, including:
+3. The server creates the room and issues its opaque Room ID.
+4. The creator completes the transaction terms:
    - Transaction name/title.
    - Product/service description.
-   - Transaction amount (entered at the start; shown as part of the full terms).
+   - Transaction amount.
    - Delivery/buy-sell conditions.
    - Delivery deadline/duration.
    - Buyer inspection period.
    - Additional terms.
-5. The creator invites the other party through a shareable invitation link or a manually entered join code.
-6. The second participant sees the full terms before accepting or declining.
-7. Both parties must accept the same terms version. A material edit creates a new version and requires both parties to accept again.
+5. The server issues one Room Code in the format `LP-` plus exactly
+   five case-sensitive alphanumeric characters.
+6. The creator shares the Room Code or a link containing that code.
+7. The other party uses the code to preview the room and submit a claim.
+8. The backend assigns the role opposite to the creator and atomically
+   creates the second membership.
+9. The invitee sees the complete terms before accepting or declining.
+10. Both parties must accept the same terms version.
 
-### 4.2 Invitation security
+### 4.2 One-time claim security
 
-- Support both invitation links and manual code entry.
-- The join code is an invitation credential, not merely a guessable room identifier. It must have sufficient entropy, be scoped to one room/one unfilled participant slot, expire with the pre-transaction window, and be rate-limited.
-- A room identifier shown in chat/UI is not sufficient to access the room.
-- The join flow must not expose private room data to an unauthenticated visitor before a valid invitation flow is completed.
+- Room Code is the only invitation/claim credential. There is no separate
+  Invitation Token.
+- The first successful claimant consumes the code and claims the single
+  vacant participant slot. All later claims using that code fail.
+- The Room Code does not grant room read access without an authenticated
+  session and a successful membership claim.
+- Two concurrent claim requests must result in exactly one successful
+  membership creation. The backend enforces this through a database
+  transaction, row locking, and uniqueness constraints.
+- Rate limits apply before Room Code lookup to reduce enumeration risk.
+- Preview does not consume the Room Code or create membership.
+- The code remains reserved while the room is active or disputed.
+- On valid room closure (`COMPLETED`, `EXPIRED`, or `CANCELLED`), release
+  the code to the reusable pool and remove the closed room from active code
+  lookup. Releasing the code must not delete historical room data.
+- Reuse of a released code may cause an old link to resolve to a newer room;
+  this is an accepted product behavior.
+- Legacy Invitation Token data may only be handled by localStorage migration
+  and cleanup, not as a live credential.
 
 ## 5. Pre-transaction window and room expiry
 
@@ -205,7 +225,7 @@ If the active deadline passes without completion, the transaction moves to `OVER
 
 1. One principal can create and join multiple rooms with different roles.
 2. Every room has exactly one Buyer and one Seller human participant.
-3. Invitation link and join-code flows are supported without exposing room data to unauthorized users.
+3. The server issues an opaque Room ID and one Room Code; the first successful authenticated claim consumes the code and creates the only vacant membership.
 4. Both parties must accept the same terms version.
 5. One-hour pre-transaction expiry is enforced server-side.
 6. Delivery and inspection timers are distinct and server-controlled.

@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
 import { Icon } from "@/components/ui/Icon";
 import { formatMoney, formatDateTime } from "@/lib/format";
-import { getRoomReferenceCandidates } from "@/lib/room-reference";
+import { getRoomCodeCandidate } from "@/lib/room-reference";
 import type { ParticipantRole } from "@/domain/models";
 
 export function JoinRoomPanel() {
@@ -32,19 +32,23 @@ export function JoinRoomPanel() {
   }, [state, roomId]);
 
   const preview = () => {
-    if (!state || !codeOrLink.trim()) { setError("Nhập mã phòng hoặc đường dẫn mời."); return; }
+    if (!state || !codeOrLink.trim()) { setError("Nhập mã phòng hoặc dán link tham gia."); return; }
     setLoadingPreview(true);
-    const candidates = getRoomReferenceCandidates(codeOrLink);
-    const found = state.rooms.find((item) => candidates.some((candidate) =>
-      item.code.toLowerCase() === candidate.toLowerCase() || item.invitationToken === candidate,
-    ));
+    const roomCode = getRoomCodeCandidate(codeOrLink);
+    const found = roomCode
+      ? state.rooms.find((item) => item.code === roomCode && !item.codeReleasedAt)
+      : undefined;
     setLoadingPreview(false);
-    if (!found) { setError("Không tìm thấy phòng. Kiểm tra lại mã hoặc đường dẫn mời."); return; }
+    if (!roomCode) { setError("Mã phòng không hợp lệ. Định dạng: LP-xxxxx."); return; }
+    if (!found) { setError("Không tìm thấy phòng hoặc mã phòng không còn hiệu lực."); return; }
     if (state.participants.some((item) => item.roomId === found.id && item.principalId === state.principal.id)) {
-      setError("Danh tính hiện tại đã tham gia phòng này. Mở lời mời bằng danh tính khác để kiểm thử việc tham gia."); return;
+      setError("Danh tính hiện tại đã tham gia phòng này."); return;
     }
-    if (["EXPIRED", "CANCELLED", "COMPLETED"].includes(found.status) || new Date(found.setupExpiresAt).getTime() <= Date.now()) {
-      setError("Phòng không còn nhận người tham gia."); return;
+    if (found.codeReleasedAt || found.joinCodeClaimedAt || (found.buyerParticipantId && found.sellerParticipantId)) {
+      setError("Mã phòng đã được sử dụng. Phòng không còn nhận người tham gia."); return;
+    }
+    if (found.status !== "WAITING_FOR_PARTICIPANT" || new Date(found.setupExpiresAt).getTime() <= Date.now()) {
+      setError("Phòng đã hết hạn hoặc không còn nhận người tham gia."); return;
     }
     setRoomId(found.id);
     setError("");
@@ -56,7 +60,9 @@ export function JoinRoomPanel() {
     if (!displayName.trim()) { setError("Nhập tên hiển thị để hai bên dễ nhận biết."); return; }
     const digits = phoneNumber.replace(/\D/g, "");
     if (digits.length < 8 || digits.length > 15) { setError("Số điện thoại cần có từ 8 đến 15 chữ số."); return; }
-    const result = joinRoom({ codeOrToken: codeOrLink, displayName: displayName.trim(), phoneNumber: phoneNumber.trim(), phoneShareConsent });
+    const roomCode = getRoomCodeCandidate(codeOrLink);
+    if (!roomCode) { setError("Mã phòng không hợp lệ."); return; }
+    const result = joinRoom({ roomCode, displayName: displayName.trim(), phoneNumber: phoneNumber.trim(), phoneShareConsent });
     if (result.error) { setError(result.error); return; }
     if (result.roomId) router.push(`/room/${result.roomId}?joined=1`);
   };
@@ -73,7 +79,7 @@ export function JoinRoomPanel() {
           <div>
             <Badge tone="success">THAM GIA PHÒNG</Badge>
             <h2>Được mời vào một giao dịch?</h2>
-            <p>Nhập mã phòng hoặc mở đường dẫn mời. Bạn sẽ xem toàn bộ điều kiện trước khi chấp nhận tham gia.</p>
+            <p>Nhập mã phòng hoặc dán link có chứa cùng mã. Người đầu tiên tham gia thành công sẽ nhận vị trí còn trống.</p>
           </div>
           <div className="join-visual__steps">
             <div className="join-visual__step"><span>1</span> Tìm đúng phòng giao dịch</div>
@@ -83,9 +89,9 @@ export function JoinRoomPanel() {
         </section>
         <Card className="join-form-card">
           <h2>{room ? "Xem thông tin phòng" : "Nhập mã phòng"}</h2>
-          <p>{room ? "Kiểm tra kỹ các điều kiện và vai trò được mời trước khi tham gia." : "Bạn có thể dán link mời hoặc nhập mã được người tạo phòng chia sẻ."}</p>
+          <p>{room ? "Kiểm tra kỹ các điều kiện và vai trò được mời trước khi tham gia." : "Nhập Room Code hoặc link tham gia do người tạo chia sẻ."}</p>
           {!room ? <div className="stack">
-            <Field label="Mã phòng hoặc đường dẫn mời" name="join-code" value={codeOrLink} onChange={(event) => setCodeOrLink(event.target.value)} placeholder="LP-A81F hoặc dán link mời" leading={<Icon name="link" size={16}/>} />
+            <Field label="Mã phòng hoặc link tham gia" name="join-code" value={codeOrLink} onChange={(event) => setCodeOrLink(event.target.value)} placeholder="LP-aB3x9 hoặc dán link" hint="Phân biệt chữ hoa và chữ thường trong 5 ký tự sau LP-." leading={<Icon name="link" size={16}/>} />
             {error && <p className="inline-error" role="alert">{error}</p>}
             <Button block onClick={preview} disabled={loadingPreview} trailingIcon={<Icon name="arrow-right" size={15}/>}>Tiếp tục</Button>
             <Button block variant="ghost" onClick={() => router.push("/")}>Quay lại trang chủ</Button>

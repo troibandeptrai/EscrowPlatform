@@ -1,25 +1,26 @@
 /**
- * Extract possible room identifiers from a raw room code or invitation URL.
- * A room code is a lookup key, not an authorization credential. The backend
- * must still create/authorize the participant after the invitee joins.
+ * Extract the single Room Code from typed input or a generated join URL.
+ * The five-character suffix is case-sensitive; only the fixed LP prefix is normalized.
  */
-export function getRoomReferenceCandidates(value: string): string[] {
-  const normalized = value.trim();
-  if (!normalized) return [];
+export function isValidRoomCode(value: unknown): value is string {
+  return typeof value === "string" && /^LP-[A-Za-z0-9]{5}$/.test(value);
+}
 
-  const candidates = new Set<string>([normalized]);
-  try {
-    const parsed = new URL(normalized);
-    for (const key of ["code", "invite", "token"]) {
-      const candidate = parsed.searchParams.get(key);
-      if (candidate) candidates.add(candidate.trim());
+export function getRoomCodeCandidate(value: string): string | null {
+  const normalized = value.trim();
+  if (!normalized) return null;
+
+  const looksLikeUrl = /^[a-z][a-z\d+.-]*:\/\//i.test(normalized) || normalized.startsWith("/");
+  let candidate = normalized;
+  if (looksLikeUrl) {
+    try {
+      const parsed = new URL(normalized, "https://escrow-platform.invalid");
+      candidate = parsed.searchParams.get("code")?.trim() ?? "";
+    } catch {
+      return null;
     }
-    const lastSegment = parsed.pathname.split("/").filter(Boolean).pop();
-    if (lastSegment && lastSegment.toLowerCase() !== "join") candidates.add(lastSegment);
-  } catch {
-    const withoutQuery = normalized.split("?")[0];
-    const lastSegment = withoutQuery.split("/").filter(Boolean).pop();
-    if (lastSegment) candidates.add(lastSegment);
   }
-  return [...candidates].filter(Boolean);
+
+  const match = /^LP-([A-Za-z0-9]{5})$/i.exec(candidate);
+  return match ? `LP-${match[1]}` : null;
 }

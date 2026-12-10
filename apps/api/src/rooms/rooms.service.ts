@@ -1,0 +1,173 @@
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { DatabaseService } from "../database/database.service";
+import { availableRoomCodes, roomParticipants, rooms } from "../database/schema";
+import type { CreateRoomDto } from "./create-room.dto";
+import { createRoomCode } from "./room-code";
+import { assertRoomIdInput, toPublicRoomId } from "./room-id";
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
+}
+
+@Injectable()
+export class RoomsService {
+  constructor(private readonly database: DatabaseService) {}
+
+  async create(principalId: string, input: CreateRoomDto) {
+    const phoneDigits = input.phoneNumber.replace(/\D/g, "");
+    if (phoneDigits.length < 8 || phoneDigits.length > 15) {
+      throw new BadRequestException("Số điện thoại cần có từ 8 đến 15 chữ số.");
+    }
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        return await this.database.db.transaction(async (tx) => {
+          const [pooled] = await tx.select({ code: availableRoomCodes.code })
+            .from(availableRoomCodes)
+            .orderBy(asc(availableRoomCodes.releasedAt))
+            .limit(1)
+            .for("update", { skipLocked: true });
+          const createFreshUniqueCode = async (): Promise<string> => {
+            for (let codeAttempt = 0; codeAttempt < 32; codeAttempt += 1) {
+              const candidate = createRoomCode();
+              const [collision] = await tx.select({ id: rooms.id }).from(rooms).where(and(
+                eq(rooms.code, candidate),
+                isNull(rooms.codeReleasedAt),
+              )).limit(1);
+              if (!collision) return candidate;
+            }
+            throw new Error("ROOM_CODE_COLLISION_RETRY");
+          };
+
+          let code: string;
+          if (pooled) {
+            const [activeCollision] = await tx.select({ id: rooms.id }).from(rooms).where(and(
+              eq(rooms.code, pooled.code),
+              isNull(rooms.codeReleasedAt),
+            )).limit(1);
+            await tx.delete(availableRoomCodes).where(eq(availableRoomCodes.code, pooled.code));
+            code = activeCollision ? await createFreshUniqueCode() : pooled.code;
+          } else {
+            code = await createFreshUniqueCode();
+          }
+
+          const now = new Date();
+          const [room] = await tx.insert(rooms).values({
+            code,
+            creatorPrincipalId: principalId,
+            status: "WAITING_FOR_PARTICIPANT",
+            amount: input.amount,
+            terms: {
+              title: input.title,
+              description: input.description,
+              deliveryConditions: input.deliveryConditions,
+              deliveryPeriodHours: input.deliveryPeriodHours,
+              inspectionPeriodHours: input.inspectionPeriodHours,
+              additionalTerms: input.additionalTerms,
+            },
+            setupExpiresAt: new Date(now.getTime() + 60 * 60 * 1000),
+          }).returning({ id: rooms.id, code: rooms.code, status: rooms.status, createdAt: rooms.createdAt });
+
+          await tx.insert(roomParticipants).values({
+            roomId: room.id,
+            principalId,
+            role: input.role,
+            displayName: input.displayName,
+            phoneNumber: input.phoneNumber,
+            phoneShareConsent: input.phoneShareConsent,
+          });
+
+          return {
+            roomId: toPublicRoomId(room.id),
+            roomCode: room.code,
+            status: room.status,
+            createdAt: room.createdAt.toISOString(),
+          };
+        });
+      } catch (error) {
+        const retryable = isUniqueViolation(error)
+          || (error instanceof Error && error.message === "ROOM_CODE_COLLISION_RETRY");
+        if (retryable && attempt < 4) continue;
+        if (retryable) throw new Error("Không thể cấp Room Code duy nhất sau nhiều lần thử.");
+        throw error;
+      }
+    }
+    throw new Error("Không thể tạo phòng.");
+  }
+
+  async listMine(
+    principalId: string,
+    accessLevel: "USER" | "ADMIN" = "USER",
+  ) {
+    if (accessLevel === "ADMIN") {
+      const rows = await this.database.db.select({
+        roomId: rooms.id,
+        roomCode: rooms.code,
+        codeReleasedAt: rooms.codeReleasedAt,
+        status: rooms.status,
+        amount: rooms.amount,
+        role: sql<"BUYER" | "SELLER" | null>`null`,
+        createdAt: rooms.createdAt,
+      }).from(rooms);
+
+      return rows.map((row) => ({
+        roomId: toPublicRoomId(row.roomId),
+        roomCode: row.codeReleasedAt ? null : row.roomCode,
+        status: row.status,
+        amount: row.amount,
+        role: null,
+        createdAt: row.createdAt.toISOString(),
+      }));
+    }
+
+    const rows = await this.database.db.select({
+      roomId: rooms.id,
+      roomCode: rooms.code,
+      status: rooms.status,
+      amount: rooms.amount,
+      role: roomParticipants.role,
+      createdAt: rooms.createdAt,
+    }).from(roomParticipants)
+      .innerJoin(rooms, eq(roomParticipants.roomId, rooms.id))
+      .where(and(
+        eq(roomParticipants.principalId, principalId),
+        eq(roomParticipants.isActive, true),
+        isNull(rooms.codeReleasedAt),
+      ));
+
+    return rows.map((row) => ({
+      ...row,
+      roomId: toPublicRoomId(row.roomId),
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  async getMemberRoom(publicRoomId: string, includeReleased = false) {
+    const roomId = assertRoomIdInput(publicRoomId);
+
+    const roomFilter = includeReleased
+      ? eq(rooms.id, roomId)
+      : and(eq(rooms.id, roomId), isNull(rooms.codeReleasedAt));
+
+    const [room] = await this.database.db.select()
+      .from(rooms)
+      .where(roomFilter)
+      .limit(1);
+
+    if (!room) {
+      throw new NotFoundException("Không tìm thấy phòng hoặc bạn không có quyền truy cập.");
+    }
+
+    return {
+      roomId: toPublicRoomId(room.id),
+      roomCode: room.codeReleasedAt ? null : room.code,
+      status: room.status,
+      amount: room.amount,
+      terms: room.terms,
+      createdAt: room.createdAt.toISOString(),
+      setupExpiresAt: room.setupExpiresAt.toISOString(),
+      joinCodeClaimedAt: room.joinCodeClaimedAt?.toISOString() ?? null,
+    };
+  }
+}

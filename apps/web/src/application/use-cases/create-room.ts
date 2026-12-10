@@ -1,7 +1,7 @@
 import type { CreateRoomInput, Participant, RoomEvent, TransactionRoom } from "@/domain/models";
 import { nextSequence } from "@/domain/rules";
 import { estimatePrototypeFee } from "@/domain/policies/fee-policy";
-import { createId, createInviteToken, createRoomCode } from "@/lib/ids";
+import { createId, createRoomCode } from "@/lib/ids";
 
 export interface CreatedRoomAggregate {
   room: TransactionRoom;
@@ -13,7 +13,7 @@ export interface CreatedRoomAggregate {
  * Creates the complete room aggregate in one application operation.
  * The room is never persisted as a half-filled DRAFT from the UI wizard.
  */
-export function createRoomAggregate(principalId: string, input: CreateRoomInput, now = new Date()): CreatedRoomAggregate {
+export function createRoomAggregate(principalId: string, input: CreateRoomInput, now = new Date(), roomCode = createRoomCode()): CreatedRoomAggregate {
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) {
     throw new Error("Số tiền giao dịch phải là số nguyên dương hợp lệ.");
   }
@@ -38,8 +38,7 @@ export function createRoomAggregate(principalId: string, input: CreateRoomInput,
   const setupExpiresAt = new Date(now.getTime() + 60 * 60 * 1000).toISOString();
   const room: TransactionRoom = {
     id: roomId,
-    code: createRoomCode(),
-    invitationToken: createInviteToken(),
+    code: roomCode,
     creatorPrincipalId: principalId,
     status: "WAITING_FOR_PARTICIPANT",
     terms: {

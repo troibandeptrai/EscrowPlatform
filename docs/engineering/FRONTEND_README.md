@@ -8,7 +8,8 @@ A web-first transaction coordination prototype for exactly two human participant
 
 - Modern, simple Transaction Hub homepage. Create Transaction and Join Transaction are the primary actions; My Transactions stays on the homepage.
 - Create a room by choosing Buyer/Seller and entering the amount first, then completing the agreed transaction terms.
-- Join by invite link or room code, preview the terms, and accept the same terms version in the room.
+- Join with one Room Code, typed directly or carried in a share link's `code` parameter. The first successful participant claim consumes it; no separate Invitation Token exists.
+- The prototype keeps an available-code list in localStorage and returns a code when a room is completed, expired, or cancelled. This is a single-browser demonstration, not a cross-device code pool.
 - Multi-room anonymous principal model; role is assigned separately in each room.
 - Room workspace with transaction overview, chat/system-event timeline, terms, payment state, delivery/inspection timers, delivery extension, two-party completion, dispute state, and read-only observer view.
 - Recovery-code demo, notification preferences, help, terms draft, and privacy information pages.
@@ -80,7 +81,7 @@ The helper copies the frontend, root workspace files, and `docs/engineering` whi
 |---|---|
 | `/` | Transaction Hub + My Transactions |
 | `/create` | Create room wizard |
-| `/join` | Join by code/link and preview room terms |
+| `/join` | Join with one five-character Room Code or a link containing that same code |
 | `/room/[roomId]` | Transaction workspace, timeline/chat, terms, payment mock, actions |
 | `/observer/disputes/[roomId]` | Read-only dispute observer demonstration |
 | `/recovery` | Local recovery-code demonstration |
@@ -105,9 +106,23 @@ apps/web/src/
 
 Read [`docs/engineering/FRONTEND_ARCHITECTURE.md`](docs/engineering/FRONTEND_ARCHITECTURE.md) and [`docs/engineering/API_INTEGRATION_CONTRACT.md`](docs/engineering/API_INTEGRATION_CONTRACT.md) before extending the frontend or connecting the backend.
 
-## Future backend integration
+## Current backend integration status
 
-The intended backend is NestJS with PostgreSQL and Redis. The frontend should communicate through typed application ports and our own `/api/v1` API. The future API contract is described in `docs/engineering/API_INTEGRATION_CONTRACT.md`. The payment adapter in the browser must be replaced by an HTTP adapter that calls our backend; it must never call privileged payOS/bank APIs directly.
+- The frontend still uses local mock data and localStorage. Local browser
+  state is not shared across users, devices, or browsers and is not a
+  production identity or authorization boundary.
+- A local NestJS/PostgreSQL backend vertical slice now issues Room IDs,
+  creates browser sessions, checks room membership, and supports the
+  one-time Room Code claim operation.
+- The UI has not yet migrated room creation, preview, claim, room detail,
+  timeline, or payment operations to the backend.
+- The next integration step is a typed HTTP repository/API adapter. Feature
+  components should continue consuming application ports rather than calling
+  fetch directly.
+- Room Code is the only invitation/claim credential. Do not reintroduce an
+  Invitation Token in frontend state or routes.
+- Payment remains mock/sandbox only; provider credentials and financial
+  authority stay server-side.
 
 ## G0 baseline
 

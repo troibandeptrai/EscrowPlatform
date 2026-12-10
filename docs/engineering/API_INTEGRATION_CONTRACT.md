@@ -1,6 +1,6 @@
 # Frontend ↔ Backend Integration Contract (Draft)
 
-This document is a stable integration direction, not a claim that the backend API already exists. Endpoint names can be finalized with the NestJS API specification before integration.
+This contract distinguishes the current local NestJS backend vertical slice from candidate APIs that remain to be implemented. The frontend still uses mock/localStorage adapters until the API integration milestone is completed.
 
 ## 1. Boundary rule
 
@@ -30,8 +30,8 @@ The browser talks only to our own backend (`/api/v1`). The browser must not hold
 | List my rooms | `GET /api/v1/rooms` | Server filters by authenticated principal memberships |
 | Create room | `POST /api/v1/rooms` | Server validates initial terms and creates room + creator membership atomically |
 | Room detail | `GET /api/v1/rooms/{roomId}` | Server checks active membership |
-| Join preview | `POST /api/v1/rooms/lookup` | Lookup by room code/invite reference without granting membership |
-| Join room | `POST /api/v1/rooms/{roomId}/participants` | Server enforces exactly two human members and role vacancy |
+| Join preview | `POST /api/v1/rooms/lookup` | Candidate API. Authenticated session required; returns limited preview only; does not create membership or consume the Room Code. |
+| Join room | `POST /api/v1/rooms/claim` | Implemented local vertical slice. First successful claim consumes the Room Code and creates the opposite-role membership atomically. |
 | Update terms | `PUT /api/v1/rooms/{roomId}/terms` | Creator only, pre-payment; increments version and invalidates prior acceptances |
 | Accept terms | `POST /api/v1/rooms/{roomId}/terms/accept` | Accepts exact terms version supplied/returned by server |
 | Decline terms | `POST /api/v1/rooms/{roomId}/terms/decline` | Records response; does not silently mutate terms |
@@ -75,8 +75,13 @@ The backend may publish normalized envelopes such as:
 
 ## 5. Authorization and financial integrity
 
-- Every room operation checks participant membership and role on the backend. A room code or invite token is not a session credential.
-- Observer permissions are deny-by-default, read-only, and scoped only to a disputed room's terms/chat/events. Phone numbers are excluded from observer DTOs.
+- The Room Code is the only invitation credential; there is no separate Invitation Token. It authorizes exactly one initial claim of the vacant participant slot and is consumed after the first successful claim. It is not a session credential.
+- Join redemption must be one atomic database operation/conditional update that validates the Room Code, unclaimed state, room status, expiry, and vacant slot while creating participant membership and recording `joinCodeClaimedAt`. Exactly one concurrent request may succeed; losers receive a generic unavailable/conflict response.
+- Maintain a backend Room Code Pool with unique codes and states such as `AVAILABLE`, `RESERVED`, and `CLAIMED`. Allocate on room creation; release to `AVAILABLE` when the room is closed as completed, expired, or cancelled. Disputed/active rooms retain their code.
+- When a code is reassigned, it resolves to the new room; the old room remains reachable only through authorized historical membership/admin paths, never through the recycled code.
+- The five-character suffix is case-sensitive and has a smaller search space than a long token. Use strict server-side rate limits, abuse detection, generic lookup failures, and do not log raw codes. The share link carries the same code in `?code=...`.
+- After the initial claim, authorize every room operation using the authenticated session and active membership, never by reusing the Room Code.
+- Room Code is a one-time claim credential only. It does not grant room-read access. A valid authenticated session and successful membership claim are required for ordinary participant access. A separate Invitation Token is not used.
 - Recovery secrets are one-time, high-entropy, stored only as a verifier/hash, rate limited, and rotated after successful use.
 - Payment intent, collection confirmation, ledger postings, refund, payout, and settlement are distinct concepts and state transitions.
 - Webhook processing must verify provider signatures, deduplicate provider event IDs, validate merchant/amount/currency/reference, and reconcile ambiguous outcomes.
@@ -91,3 +96,82 @@ The backend may publish normalized envelopes such as:
 4. Add `RoomRealtimeClient` for WebSocket updates.
 5. Replace `MockPaymentProvider` with a backend HTTP adapter; browser receives only normalized payment intent/status data.
 6. Retain the mock adapter for development and story/demo mode behind an explicit environment flag.
+
+## 7. Server-issued Room IDs and mandatory room authorization
+
+The backend vertical slice implements the first server-owned identity and room-read boundary:
+
+- `POST /api/v1/identity` creates an anonymous principal and a browser session. The raw session secret is returned only as an `HttpOnly`, `SameSite=Lax` cookie (`escrow_session` in development; `__Host-escrow_session` in production). Only a SHA-256 verifier is stored in `browser_sessions`.
+- Every API route is authenticated by the global `SessionGuard` unless explicitly marked public (`GET /health` and `POST /identity`). Missing, expired, or revoked sessions return `401`.
+- PostgreSQL generates the internal Room primary key (`uuid` default). The API exposes it as `room_<uuid>`. Clients must not submit or choose a Room ID when creating a room.
+- `POST /api/v1/rooms` creates the room and creator membership in one database transaction, then returns the server-generated `roomId` and Room Code.
+- `GET /api/v1/rooms` returns only rooms for which the authenticated principal has active membership.
+- `GET /api/v1/rooms/{roomId}` is protected by `RoomMembershipGuard` at the room-resource controller boundary. It returns the same generic `404` for an unknown room and a room the principal cannot access, avoiding a room-existence oracle.
+- Keep future room-scoped REST handlers under `RoomResourceController` or apply the same membership guard at the controller boundary. Do not rely on a page-level check, a client-supplied Room ID, or an opaque ID for authorization.
+- The database enforces unique active Room Codes with a partial unique index. Reusable codes are locked and removed from `available_room_codes` within the same transaction that assigns the new room.
+- This initial API slice does not yet replace the localStorage mock adapter in the web UI, does not implement the Room Code join/claim endpoint, and does not implement WebSocket authorization. Those integrations must be completed before treating the product as server-backed end-to-end.
+## 8. Room Code One-Time Claim
+
+`POST /api/v1/rooms/claim` is an authenticated operation. It accepts
+`roomCode`, `displayName`, `phoneNumber`, and `phoneShareConsent`.
+The client does not submit a participant role or Room ID.
+
+- The Room Code format is exactly `LP-` followed by five case-sensitive
+  alphanumeric characters.
+- The first successful claim occupies the single vacant participant slot.
+  The backend derives the opposite role from the creator's active membership.
+- The backend locks the room row with `SELECT ... FOR UPDATE`, checks that
+  the room is waiting for a participant, not expired, not released, and not
+  previously claimed, then records `join_code_claimed_at` and inserts the
+  membership in the same transaction.
+- A failed claim does not consume the code or create membership.
+- A claimed code cannot authorize another participant. It remains reserved
+  for that room until a separate room-closure operation releases it.
+- Unavailable, expired, released, already-claimed, full, and unknown codes
+  return the same generic not-found response.
+- Rate limits are enforced before code lookup: 5 attempts per principal and
+  20 attempts per network address in a 15-minute window. The address is
+  stored only as a keyed HMAC bucket, not as plaintext.
+- `TRUST_PROXY_HOPS` defaults to `0`. Set it only to the exact number of
+  trusted reverse-proxy hops in the deployment. Production must configure
+  `ROOM_CODE_RATE_LIMIT_SECRET` with at least 32 characters.
+
+Room-code release after room closure is a distinct lifecycle operation and
+must not be inferred from the claim endpoint.
+## 9. Admin global room read access
+
+- A principal has a server-owned `access_level`: `USER` or `ADMIN`.
+  Existing and newly created principals default to `USER`.
+- The public identity endpoint cannot set or modify `access_level`.
+  SessionGuard loads the current access level from PostgreSQL for every
+  authenticated request; the frontend cannot elevate itself.
+- Promotion and demotion are operator-only database operations through
+  `admin:set-access`. The command requires a principal UUID, an explicit
+  confirmation flag, and database credentials. The last ADMIN cannot be
+  demoted while it is the only administrator.
+- An ADMIN may list and read every room, including closed rooms whose
+  Room Code has been released. Released Room Codes are returned as null.
+- ADMIN access does not create a room participant, does not occupy BUYER
+  or SELLER slots, and does not consume Room Codes.
+- ADMIN sessions are forbidden from creating rooms and claiming Room Codes.
+  A person who also uses the product as a buyer or seller must use a
+  separate USER principal/session.
+- The membership guard bypass is read-only (`GET` only). Mutating room
+  operations require their own explicit authorization policy and may not
+  inherit global ADMIN access implicitly.
+- Admin room-list and room-detail reads are recorded in `admin_audit_logs`.
+  Audit records are append-only through the application API.
+- ADMIN status alone grants no payment, refund, payout, or settlement authority.
+## 9. Admin global room-read access — approved requirement
+
+- An authenticated Admin can list and read every room independently of
+  participant membership, including closed rooms.
+- Admin read access must not create a room participant, occupy Buyer/Seller
+  slots, or consume a Room Code.
+- Admin list/detail reads are audit logged.
+- Admin read access is not authority to mutate transaction state or perform
+  payment, refund, payout, or settlement actions.
+- The Admin UI and its end-to-end authorization tests are deferred until
+  the Frontend Admin page is implemented.
+- This is an approved product requirement, not a claim that the current
+  local backend has already implemented Admin global access.

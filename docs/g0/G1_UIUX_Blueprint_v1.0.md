@@ -1,6 +1,6 @@
 # G1 UI/UX Blueprint — v1.0
 
-> Depends on: Product Specification v1.0 and Architecture Contract G0 v1.1  
+> Depends on: Product Specification v1.0 as amended by Architecture Contract G0 v1.2 and its 2026-12-10 Room Code decision.
 > Scope: Product design and frontend interaction specification; no backend or live payment integration.  
 > Public brand: undecided. Do not publish `escrow-platform` as customer-facing branding.
 
@@ -29,7 +29,7 @@
 
 - `/` — Homepage / Transaction Hub.
 - `/create` — Create room flow.
-- `/join` — Join by code or invitation link.
+- `/join` — Join by one Room Code, entered directly or carried in the share link's `code` parameter.
 - `/room/[roomRef]` — Transaction workspace.
 - `/room/[roomRef]/terms` — Versioned terms review (can be a step/overlay in room).
 - `/room/[roomRef]/payment` — Payment instructions/status (mock/sandbox only).
@@ -68,7 +68,7 @@ No public admin page for fee configuration in MVP. Operational configuration is 
 ### Homepage interactions
 
 - Create opens the role + amount first step.
-- Join accepts a link or manually entered join code.
+- Join accepts the same Room Code directly or through a link. The first successful claim consumes the code.
 - Search My Transactions by room code.
 - Filters: All, Needs action, In progress, Completed; Disputed/Overdue must remain visible and discoverable.
 - Unread message count is shown per room.
@@ -93,14 +93,13 @@ Do not show a financial success state until a mock/sandbox provider event is ver
 
 ## 6. Join flow
 
-1. Invitee opens link or enters join code.
-2. Validate the invitation and show a limited room preview.
-3. Confirm assigned opposite role.
-4. Enter phone number as unverified contact information; choose whether to share it. The final shared view appears only when both participants consent.
-5. Show the full current terms version.
-6. Accept or decline. If terms later change materially, require re-acceptance of the new version.
-7. If Buyer, continue to payment sandbox/mock flow.
-
+1. Invitee opens the creator's link or enters the same Room Code manually.
+2. Validate the code and show the available room preview; reject unknown, expired, closed, or already-claimed codes.
+3. On confirmation, the first successful claim receives the vacant slot and the role opposite to the creator. The code is consumed immediately.
+4. The invitee reviews the full current terms version and independently accepts or declines it.
+5. If the code has already been claimed, show a generic unavailable message and do not expose additional room data.
+6. If the invitee is Buyer, continue to the payment sandbox/mock flow after both parties accept the same terms version.
+7. When the room is closed, release the code to the pool; the closed room is no longer reachable by Room Code.
 ## 7. Transaction workspace
 
 ### Desktop composition

@@ -5,20 +5,24 @@ export function createId(prefix: string): string {
   return `${prefix}_${random}`;
 }
 
-export function createRoomCode(): string {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = new Uint8Array(6);
-  globalThis.crypto.getRandomValues(bytes);
-  const code = Array.from(bytes, (value) => alphabet[value % alphabet.length]).join("");
-  return `LP-${code}`;
+export function createRoomCode(unavailableCodes: ReadonlySet<string> = new Set<string>()): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  // 248 is the largest multiple of 62 below 256; rejecting 248..255 avoids modulo bias.
+  for (let attempt = 0; attempt < 256; attempt += 1) {
+    const bytes = new Uint8Array(32);
+    globalThis.crypto.getRandomValues(bytes);
+    let suffix = "";
+    for (const byte of bytes) {
+      if (byte >= 248) continue;
+      suffix += alphabet[byte % 62];
+      if (suffix.length === 5) break;
+    }
+    if (suffix.length !== 5) continue;
+    const code = `LP-${suffix}`;
+    if (!unavailableCodes.has(code)) return code;
+  }
+  throw new Error("Không thể cấp mã phòng khả dụng. Hãy thử lại.");
 }
-
-export function createInviteToken(): string {
-  const bytes = new Uint8Array(24);
-  globalThis.crypto.getRandomValues(bytes);
-  return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
-}
-
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 export function generateRecoveryCode(): string {
   const bytes = new Uint8Array(17);

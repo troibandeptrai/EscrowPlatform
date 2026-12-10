@@ -1,0 +1,91 @@
+import { BadRequestException, Body, Controller, Get, Param, Post, Req, UseGuards } from "@nestjs/common";
+import type { AuthenticatedRequest } from "../common/authenticated-request";
+import { createRoomSchema } from "./create-room.dto";
+import { RoomMembershipGuard } from "./room-membership.guard";
+import { RoomsService } from "./rooms.service";
+import { AdminAuditService } from "./admin-audit.service";
+import { EndUserOnlyGuard } from "./end-user-only.guard";
+import { parsePublicRoomId } from "./room-id";
+import { RoomCodeClaimService } from "./room-code-claim.service";
+import { claimRoomCodeSchema } from "./room-code-claim.dto";
+
+@Controller("rooms")
+export class RoomsController {
+  constructor(
+    private readonly rooms: RoomsService,
+    private readonly roomCodeClaim: RoomCodeClaimService,
+    private readonly adminAudit: AdminAuditService,
+  ) {}
+
+  @Post("claim")
+  async claim(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    const parsed = claimRoomCodeSchema.safeParse(body);
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: "Dữ liệu tham gia phòng không hợp lệ.",
+        issues: parsed.error.issues,
+      });
+    }
+
+    const remoteAddress =
+      request.ip ?? request.socket.remoteAddress ?? "unknown";
+
+    return this.roomCodeClaim.claim(
+      request.auth!.principalId,
+      remoteAddress,
+      parsed.data,
+    );
+  }
+
+  @Post()
+  async create(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    const parsed = createRoomSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ code: "VALIDATION_ERROR", message: "Dữ liệu tạo phòng không hợp lệ.", issues: parsed.error.issues });
+    }
+    return this.rooms.create(request.auth!.principalId, parsed.data);
+  }
+
+  @Get()
+  async listMine(@Req() request: AuthenticatedRequest) {
+    const auth = request.auth!;
+
+    if (auth.accessLevel === "ADMIN") {
+      await this.adminAudit.recordRoomList(auth.principalId);
+    }
+
+    return this.rooms.listMine(auth.principalId, auth.accessLevel);
+  }
+}
+
+@Controller("rooms/:roomId")
+@UseGuards(RoomMembershipGuard)
+export class RoomResourceController {
+  constructor(
+    private readonly rooms: RoomsService,
+    private readonly adminAudit: AdminAuditService,
+  ) {}
+
+  // Keep all room-scoped REST handlers in this controller so the membership guard
+  // protects every current and future handler at the controller boundary.
+  @Get()
+  async getRoom(
+    @Param("roomId") roomId: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    const isAdmin = request.auth!.accessLevel === "ADMIN";
+    const room = await this.rooms.getMemberRoom(roomId, isAdmin);
+
+    // Audit only after confirming the target room exists.
+    if (isAdmin) {
+      await this.adminAudit.recordRoomRead(
+        request.auth!.principalId,
+        parsePublicRoomId(roomId),
+      );
+    }
+
+    return room;
+  }
+}

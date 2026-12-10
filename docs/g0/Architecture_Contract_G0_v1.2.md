@@ -60,15 +60,64 @@ Actors:
 - Email is optional; verify via link before enabling email notification.
 - SMS is not implemented.
 
-## 4. Room and invitation architecture
+## 4. Room identity, Room Code, and invitation architecture
 
-- Exactly two participant slots per room: Buyer and Seller.
-- Creator chooses their role; the second participant is assigned the other role by the backend.
-- A shareable invitation link contains a high-entropy, scoped, expiring invitation token for the unfilled participant slot. The token, not the room code, is the authorization credential. It is single-claim and invalidated after successful claim or room expiry.
-- The room code is a human-facing lookup/identification value only; it must not grant room access, establish membership, or authorize joining.
-- Manual room-code entry may locate a limited room preview only. Completing Join still requires redemption of a valid invitation token/credential. The exact manual credential-entry UX remains open and must not turn the room code into a credential.- A room's internal ID is separate from its human-facing code.
-- On join, the invitee sees all terms and can accept or decline. A valid invitation does not mean terms have been accepted.
-- Terms are versioned. Any material change after an acceptance creates a new terms version and resets acceptance for both sides.
+### 4.1 Room identity
+
+- PostgreSQL generates the internal Room primary key. The public Room ID
+  is an opaque server-issued identifier in the form `room_<uuid>`.
+- The frontend must never choose or submit a new Room ID when creating a room.
+- Every room contains exactly two human participant slots: one `BUYER`
+  and one `SELLER`. The System Bot does not occupy a participant slot.
+- The creator chooses their own role. The backend assigns the opposite
+  role to the first successful claimant.
+
+### 4.2 One credential: Room Code
+
+- There is exactly one invitation/claim credential. No separate Invitation
+  Token is issued or required.
+- Format: uppercase prefix `LP-` followed by exactly five characters from
+  `[A-Za-z0-9]`. The suffix is case-sensitive.
+- A Room Code authorizes only an attempt to claim the single vacant
+  participant slot. It is not a browser session and does not grant room
+  read access by itself.
+- The claimant must have a valid authenticated session. After a successful
+  claim, the backend creates membership; subsequent room reads require
+  that membership.
+- The first successful claimant consumes the Room Code. It cannot authorize
+  another claimant. Concurrent claims must be serialized and exactly one
+  request may create the second membership.
+- The backend, not the frontend, derives the vacant role from the creator's
+  active membership. A client cannot choose or override the joining role.
+- Preview/lookup, when available, does not consume the code or create
+  membership. It must disclose only the limited fields approved for preview.
+- Existing legacy Invitation Token data may be read only for local migration
+  and cleanup. It is not an active authorization mechanism.
+
+### 4.3 Room Code pool and lifecycle
+
+- A Room Code remains reserved while its room is active or disputed.
+- When a room is closed with status `COMPLETED`, `EXPIRED`, or `CANCELLED`,
+  the Room Code is released to the reusable pool and the closed room is
+  removed from active Room Code lookup.
+- Room closure, code release, and pool return must be performed atomically
+  in one database transaction.
+- A released Room Code may later be assigned to a new room. It is accepted
+  that an old invitation link containing a reused code may resolve to the
+  newer room.
+- Do not invent cancellation rights or cancellation conditions. Code release
+  occurs only after a valid room lifecycle operation has actually closed
+  the room.
+- A closed room's historical record remains available through its Room ID
+  to authorized parties and Admin; releasing the code must not erase history.
+
+### 4.4 Join and terms
+
+- A successful Room Code claim establishes membership only. It does not
+  mean the invitee has accepted the transaction terms.
+- The invitee must see the full terms and independently accept or decline.
+- Both participants must accept the same terms version. A material terms
+  change creates a new version and invalidates prior acceptances.
 
 ## 5. Terms and state machine
 
@@ -193,6 +242,7 @@ Minimum event types:
 - Use one staff role: `ADMIN`. All Admin capabilities live in the same console and navigation. Do not create separate Admin types for room/group management and money transfer, or separate `FINANCE_OPERATOR` and `FINANCE_APPROVER` role types.
 - The Admin Console sections may include Overview, Rooms/Transactions, Finance, Payouts, Reconciliation, Disputes, and Audit/Security. These are functional sections, not separate staff roles or separate Admin products.
 - Admin identity and authentication are separate from anonymous Buyer/Seller principals and their browser sessions.
+- An authenticated Admin must be able to list and read every room independently of participant membership, including closed rooms. Admin access does not create membership, occupy a Buyer/Seller slot, or consume a Room Code. Read access is audited; mutation and financial permissions remain separately controlled.
 - Admin may search transactions and rooms, review permitted transaction metadata, inspect finance status, prepare/approve payout requests subject to maker-checker, record manual transfer references, reconcile outcomes, and view audit/security events.
 - Admin must not bypass the transaction state machine, alter the parties' agreed terms, impersonate Buyer/Seller, forge participant confirmations, force completion, or arbitrarily change payment/refund/payout outcomes.
 - Entering a room code, transaction reference, or Dispute ID is lookup only; an identifier is never an authorization credential.

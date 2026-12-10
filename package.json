@@ -13,7 +13,11 @@
     "start": "pnpm --filter @escrow/web start",
     "typecheck": "pnpm --filter @escrow/web typecheck",
     "lint": "pnpm --filter @escrow/web lint",
-    "check": "pnpm verify:structure && pnpm typecheck && pnpm lint && pnpm build",
+    "check": "pnpm verify:structure && pnpm typecheck && pnpm lint && pnpm build && pnpm api:typecheck && pnpm api:build",
+    "api:dev": "pnpm --filter @escrow/api dev",
+    "api:typecheck": "pnpm --filter @escrow/api typecheck",
+    "api:build": "pnpm --filter @escrow/api build",
+    "api:db:migrate": "pnpm --filter @escrow/api db:migrate",
     "verify:structure": "node scripts/Verify-Frontend-Structure.mjs"
   }
 }
