@@ -11,11 +11,30 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Badge } from "@/components/ui/Badge";
 
 export function NotificationSettings() {
-  const { state, updateNotificationPreferences, verifyDemoEmail } = useApp();
+  const { state, updateNotificationPreferences, verifyDemoEmail, appMode } = useApp();
   const preferences = state?.notificationPreferences;
   const [email, setEmail] = useState(preferences?.emailAddress ?? "");
   const [saved, setSaved] = useState(false);
   const [browserMessage, setBrowserMessage] = useState("");
+
+  if (appMode === "api") {
+    return (
+      <div className="page-stack">
+        <SectionHeading
+          eyebrow="Cập nhật giao dịch"
+          title="Thông báo Backend chưa được tích hợp"
+          description="Các cài đặt thông báo hiện tại chỉ thuộc prototype local."
+        />
+        <Card className="card--md">
+          <div className="notice notice--info">
+            <Icon name="info" size={17}/>
+            <p>API mode chưa lưu notification preferences hoặc gửi thông báo qua Backend. Màn hình cài đặt local được khóa để tránh hiển thị trạng thái lưu không có thật.</p>
+          </div>
+          <Link href="/">Về trang chủ</Link>
+        </Card>
+      </div>
+    );
+  }
 
   const requestBrowser = async () => {
     if (!("Notification" in window)) { setBrowserMessage("Trình duyệt này chưa hỗ trợ thông báo."); return; }
