@@ -1,6 +1,6 @@
 # Escrow Platform — G0 v1.2 package
 
-**Updated:** 2026-12-08
+**Updated:** 2026-12-10
 **Status:** G0 v1.2 architecture and finance/security decisions consolidated. Next: G1 user UX completion and G1.1 unified Admin Console UX.
 
 ## Canonical documents
@@ -18,7 +18,23 @@ For Admin, Seller payout destinations, finance dashboard, payout controls, recon
 
 The Admin Console is one staff-only product surface at `/admin` with one `ADMIN` role. Room/group management and finance/payout tasks are not separate Admin types. Maker-checker approval requires two different Admin accounts for a sensitive payout action; it does not create separate Admin roles. Backend fee/provider configuration is a protected deployment/secret-management change-control process, not a second in-app staff role.
 
-Room code is for lookup/identification only and never grants access or authorizes joining. The scoped invitation token/link is the authorization credential. Manual lookup must still redeem a valid invitation credential.
+Room Code is the only invitation credential: `LP-` plus five case-sensitive alphanumeric characters. The first successful invitee claim consumes it. When a room is completed, expired, or cancelled, its code returns to the reusable pool; closed-room history remains internal and is no longer found by that code. No separate Invitation Token exists. See the 2026-12-10 amendment in the Decision Log.
+
+## Current implementation checkpoint — 2026-12-10
+
+- Frontend remains a local mock/localStorage prototype; backend integration
+  is not yet complete.
+- The local NestJS/PostgreSQL backend vertical slice includes server-issued
+  Room IDs, browser sessions, membership-checked room reads, and the
+  authenticated Room Code One-Time Claim endpoint.
+- The claim concurrency smoke test passed with two independent principals:
+  one winner and one rejected claimant.
+- API smoke test passed all seven checks; full project `pnpm check` passed.
+- Room Code release/reuse after closure, Join Preview API, frontend API
+  adapter migration, and Admin UI integration remain outstanding.
+- The approved Admin rule is global room read access independent of
+  participant membership. Admin must not become a Buyer/Seller participant
+  or gain financial mutation rights merely through read access.
 
 ## Important financial boundary
 

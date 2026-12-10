@@ -1,0 +1,13 @@
+import { Module } from "@nestjs/common";
+import { RoomMembershipGuard } from "./room-membership.guard";
+import { RoomResourceController, RoomsController } from "./rooms.controller";
+import { RoomsService } from "./rooms.service";
+import { AdminAuditService } from "./admin-audit.service";
+import { EndUserOnlyGuard } from "./end-user-only.guard";
+import { RoomCodeClaimService } from "./room-code-claim.service";
+
+@Module({
+  controllers: [RoomsController, RoomResourceController],
+  providers: [RoomsService, RoomMembershipGuard, RoomCodeClaimService, AdminAuditService, EndUserOnlyGuard],
+})
+export class RoomsModule {}

@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: escrow-platform-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: escrow_platform
+      POSTGRES_USER: escrow
+      POSTGRES_PASSWORD: escrow_dev_only_change_me
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - escrow-platform-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U escrow -d escrow_platform"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  escrow-platform-postgres-data:

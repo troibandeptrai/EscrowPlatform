@@ -96,7 +96,7 @@ export interface RoomPayment {
 export interface TransactionRoom {
   id: string;
   code: string;
-  invitationToken: string;
+
   creatorPrincipalId: string;
   status: RoomStatus;
   overduePhase?: "SETUP" | "DELIVERY" | "INSPECTION";
@@ -108,6 +108,8 @@ export interface TransactionRoom {
   payment: RoomPayment;
   createdAt: string;
   setupExpiresAt: string;
+  joinCodeClaimedAt?: string;
+  codeReleasedAt?: string;
   paymentVerifiedAt?: string;
   deliveryDeadlineAt?: string;
   deliverySubmittedAt?: string;
@@ -196,10 +198,11 @@ export interface NotificationPreferences {
 }
 
 export interface DemoState {
-  schemaVersion: 1;
+  schemaVersion: 2;
   principal: AnonymousPrincipal;
   participants: Participant[];
   rooms: TransactionRoom[];
+  availableRoomCodes: string[];
   messages: ChatMessage[];
   events: RoomEvent[];
   notifications: AppNotification[];
@@ -228,7 +231,7 @@ export interface CreateRoomInput extends RoomTermsInput {
 }
 
 export interface JoinRoomInput {
-  codeOrToken: string;
+  roomCode: string;
   displayName: string;
   phoneNumber: string;
   phoneShareConsent: boolean;

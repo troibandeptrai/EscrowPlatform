@@ -33,7 +33,9 @@ function makeRoom(args: {
   const room: TransactionRoom = {
     id: args.id,
     code: args.code,
-    invitationToken: createId("invite").replace(/[^a-zA-Z0-9]/g, "").slice(0, 32),
+    joinCodeClaimedAt: args.inviteOnly ? undefined : hoursAgo(4.75),
+    codeReleasedAt: args.status === "COMPLETED" ? hoursAgo(0.5) : undefined,
+
     creatorPrincipalId: args.creatorPrincipalId,
     status: args.status,
     terms: makeTerms({ amount: args.amount, title: args.title }),
@@ -113,13 +115,13 @@ export function createDemoState(principalId: string, recoveryCodeHash: string): 
   const otherC = createId("principal");
   const otherD = createId("principal");
   const seeds = [
-    makeRoom({ id: "room-demo-a81f", code: "LP-A81F", status: "WAITING_FOR_DELIVERY", currentRole: "BUYER", amount: 2_400_000, title: "Mua bàn phím cơ Keychron", createdAt: hoursAgo(5), creatorPrincipalId: principalId, otherPrincipalId: otherA }),
-    makeRoom({ id: "room-demo-b29k", code: "LP-B29K", status: "INSPECTION", currentRole: "SELLER", amount: 6_800_000, title: "Bán màn hình đồ họa 27 inch", createdAt: hoursAgo(7), delivered: true, creatorPrincipalId: principalId, otherPrincipalId: otherB }),
-    makeRoom({ id: "room-demo-c73m", code: "LP-C73M", status: "DISPUTED", currentRole: "BUYER", amount: 1_100_000, title: "Mua phụ kiện máy ảnh", createdAt: hoursAgo(10), dispute: true, creatorPrincipalId: principalId, otherPrincipalId: otherC }),
-    makeRoom({ id: "room-demo-d18q", code: "LP-D18Q", status: "COMPLETED", currentRole: "SELLER", amount: 850_000, title: "Bán bộ phụ kiện bàn làm việc", createdAt: hoursAgo(30), completed: true, delivered: true, creatorPrincipalId: principalId, otherPrincipalId: otherD }),
+    makeRoom({ id: "room-demo-a81f", code: "LP-A81f2", status: "WAITING_FOR_DELIVERY", currentRole: "BUYER", amount: 2_400_000, title: "Mua bàn phím cơ Keychron", createdAt: hoursAgo(5), creatorPrincipalId: principalId, otherPrincipalId: otherA }),
+    makeRoom({ id: "room-demo-b29k", code: "LP-B29k7", status: "INSPECTION", currentRole: "SELLER", amount: 6_800_000, title: "Bán màn hình đồ họa 27 inch", createdAt: hoursAgo(7), delivered: true, creatorPrincipalId: principalId, otherPrincipalId: otherB }),
+    makeRoom({ id: "room-demo-c73m", code: "LP-C73m4", status: "DISPUTED", currentRole: "BUYER", amount: 1_100_000, title: "Mua phụ kiện máy ảnh", createdAt: hoursAgo(10), dispute: true, creatorPrincipalId: principalId, otherPrincipalId: otherC }),
+    makeRoom({ id: "room-demo-d18q", code: "LP-D18q6", status: "COMPLETED", currentRole: "SELLER", amount: 850_000, title: "Bán bộ phụ kiện bàn làm việc", createdAt: hoursAgo(30), completed: true, delivered: true, creatorPrincipalId: principalId, otherPrincipalId: otherD }),
   ];
   // A demo invite room lets the join flow be tested in the same browser without pretending the current principal created it.
-  const inviteSeed = makeRoom({ id: "room-demo-join", code: "LP-DEMO1", status: "WAITING_FOR_PARTICIPANT", amount: 520_000, title: "Giao dịch mẫu để thử tham gia phòng", createdAt: new Date().toISOString(), creatorPrincipalId: otherA, otherPrincipalId: principalId, inviteOnly: true });
+  const inviteSeed = makeRoom({ id: "room-demo-join", code: "LP-Demo1", status: "WAITING_FOR_PARTICIPANT", amount: 520_000, title: "Giao dịch mẫu để thử tham gia phòng", createdAt: new Date().toISOString(), creatorPrincipalId: otherA, otherPrincipalId: principalId, inviteOnly: true });
   inviteSeed.room.creatorPrincipalId = otherA;
   inviteSeed.participants[0].isCurrentPrincipal = false;
   inviteSeed.room.buyerParticipantId = inviteSeed.participants[0].role === "BUYER" ? inviteSeed.participants[0].id : undefined;
@@ -131,7 +133,7 @@ export function createDemoState(principalId: string, recoveryCodeHash: string): 
     if (participant.isCurrentPrincipal) participant.principalId = principalId;
   });
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     principal: {
       id: principalId,
       createdAt: new Date().toISOString(),
@@ -141,6 +143,7 @@ export function createDemoState(principalId: string, recoveryCodeHash: string): 
     },
     participants,
     rooms: all.map((entry) => entry.room),
+    availableRoomCodes: all.filter((entry) => Boolean(entry.room.codeReleasedAt)).map((entry) => entry.room.code),
     messages: [
       { id: createId("message"), roomId: "room-demo-a81f", senderPrincipalId: otherA, senderRole: "SELLER", senderName: "Người bán", text: "Mình đã chuẩn bị hàng, sẽ bàn giao trong hôm nay.", createdAt: hoursAgo(0.6), deliveryStatus: "READ", readAt: hoursAgo(0.55), sequence: 5 },
       { id: createId("message"), roomId: "room-demo-a81f", senderPrincipalId: principalId, senderRole: "BUYER", senderName: "Bạn", text: "Bạn gửi giúp mình mã vận đơn khi bàn giao nhé.", createdAt: hoursAgo(0.3), deliveryStatus: "SENT", sequence: 6 },

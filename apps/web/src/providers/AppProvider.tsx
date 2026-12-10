@@ -17,8 +17,8 @@ import { createRoomAggregate } from "@/application/use-cases/create-room";
 import { createDemoState } from "@/infrastructure/mock/seed";
 import { appRepository } from "@/infrastructure/mock/LocalStorageAppRepository";
 import { MockPaymentProvider } from "@/infrastructure/mock/MockPaymentProvider";
-import { createId, generateRecoveryCode, hashSecret } from "@/lib/ids";
-import { getRoomReferenceCandidates } from "@/lib/room-reference";
+import { createId, createRoomCode, generateRecoveryCode, hashSecret } from "@/lib/ids";
+import { getRoomCodeCandidate, isValidRoomCode } from "@/lib/room-reference";
 
 interface AppContextValue {
   state: DemoState | null;
@@ -87,6 +87,12 @@ function updateRoomActivity(room: TransactionRoom): void {
   room.lastActivityAt = nowIso();
 }
 
+function releaseRoomCode(state: DemoState, room: TransactionRoom): void {
+  if (room.codeReleasedAt) return;
+  room.codeReleasedAt = nowIso();
+  if (!state.availableRoomCodes.includes(room.code)) state.availableRoomCodes.push(room.code);
+}
+
 
 function applyRoomDeadlineTransition(state: DemoState, roomId: string, now: number): boolean {
   const room = state.rooms.find((item) => item.id === roomId);
@@ -94,6 +100,7 @@ function applyRoomDeadlineTransition(state: DemoState, roomId: string, now: numb
   if (!room.paymentVerifiedAt && now >= new Date(room.setupExpiresAt).getTime()) {
     room.status = "EXPIRED";
     room.overduePhase = "SETUP";
+    releaseRoomCode(state, room);
     addEvent(state, roomId, "ROOM_EXPIRED", "Phòng đã hết hạn vì chưa hoàn thành các bước trong một giờ thiết lập.");
     updateRoomActivity(room);
     return true;
@@ -156,9 +163,15 @@ export function AppProvider({
   mockPaymentScenario = mockPaymentProvider,
 }: AppProviderProps) {
   const [state, setState] = useState<DemoState | null>(null);
+  const stateRef = useRef<DemoState | null>(state);
+
   const [hydrated, setHydrated] = useState(false);
   const [pendingRecoveryCode, setPendingRecoveryCode] = useState<string | null>(null);
   const [persistenceWarning, setPersistenceWarning] = useState(false);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     let cancelled = false;
@@ -224,15 +237,27 @@ export function AppProvider({
   }, [state]);
 
   const createRoom = useCallback((input: CreateRoomInput): string => {
-    if (!state) throw new Error("Ứng dụng chưa sẵn sàng.");
-    const aggregate = createRoomAggregate(state.principal.id, input);
-    withStateUpdate(setState, (next) => {
-      next.rooms.unshift(aggregate.room);
-      next.participants.push(aggregate.participant);
-      next.events.push(...aggregate.events);
-    });
+    const latest = stateRef.current;
+    if (!latest) throw new Error("Ứng dụng chưa sẵn sàng.");
+    const next = structuredClone(latest);
+    const unavailableCodes = new Set(
+      next.rooms
+        .filter((room) => !room.codeReleasedAt && isValidRoomCode(room.code))
+        .map((room) => room.code),
+    );
+    const reusableCodes = [...new Set(next.availableRoomCodes.filter(isValidRoomCode))]
+      .filter((code) => !unavailableCodes.has(code));
+    const roomCode = reusableCodes.pop()
+      ?? createRoomCode(new Set([...unavailableCodes, ...reusableCodes]));
+    next.availableRoomCodes = reusableCodes;
+    const aggregate = createRoomAggregate(next.principal.id, input, new Date(), roomCode);
+    next.rooms.unshift(aggregate.room);
+    next.participants.push(aggregate.participant);
+    next.events.push(...aggregate.events);
+    stateRef.current = next;
+    setState(next);
     return aggregate.room.id;
-  }, [state]);
+  }, []);
 
   const updateRoomTerms = useCallback((roomId: string, input: UpdateRoomTermsInput): boolean => {
     if (!state) return false;
@@ -278,36 +303,60 @@ export function AppProvider({
   }, [state]);
 
   const joinRoom = useCallback((input: JoinRoomInput): { roomId?: string; error?: string } => {
-    if (!state) return { error: "Ứng dụng chưa sẵn sàng." };
-    const candidates = getRoomReferenceCandidates(input.codeOrToken);
-    const room = state.rooms.find((item) => candidates.some((candidate) =>
-      item.code.toLowerCase() === candidate.toLowerCase() || item.invitationToken === candidate,
-    ));
-    if (!room) return { error: "Không tìm thấy phòng. Hãy kiểm tra lại mã hoặc đường dẫn mời." };
-    if (currentParticipant(state, room.id)) return { error: "Danh tính hiện tại đã tham gia phòng này." };
-    if (room.buyerParticipantId && room.sellerParticipantId) return { error: "Phòng đã có đủ hai thành viên." };
-    if (["EXPIRED", "CANCELLED", "COMPLETED", "DISPUTED"].includes(room.status) || new Date(room.setupExpiresAt).getTime() <= Date.now()) return { error: "Phòng đã hết hạn hoặc không còn nhận người tham gia." };
-    const role: ParticipantRole = room.buyerParticipantId ? "SELLER" : "BUYER";
+    const latest = stateRef.current;
+    if (!latest) return { error: "Ứng dụng chưa sẵn sàng." };
+
+    const roomCode = getRoomCodeCandidate(input.roomCode);
+    if (!roomCode) return { error: "Mã phòng không đúng định dạng." };
+    const room = latest.rooms.find((item) => item.code === roomCode && !item.codeReleasedAt);
+    if (!room) return { error: "Không tìm thấy phòng hoặc mã không còn hiệu lực." };
+    if (currentParticipant(latest, room.id)) return { error: "Danh tính hiện tại đã tham gia phòng này." };
+    if (room.codeReleasedAt || room.joinCodeClaimedAt || (room.buyerParticipantId && room.sellerParticipantId)) {
+      return { error: "Mã phòng đã được sử dụng hoặc không còn vị trí trống." };
+    }
+    const expiresAt = Date.parse(room.setupExpiresAt);
+    if (room.status !== "WAITING_FOR_PARTICIPANT" || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+      return { error: "Phòng đã hết hạn hoặc không còn nhận người tham gia." };
+    }
+
+    const displayName = input.displayName.trim();
+    if (!displayName) return { error: "Tên hiển thị không được để trống." };
+    const phoneDigits = input.phoneNumber.replace(/\D/g, "");
+    if (phoneDigits.length < 8 || phoneDigits.length > 15) {
+      return { error: "Số điện thoại cần có từ 8 đến 15 chữ số." };
+    }
+
+    // Synchronous compare-and-claim for one browser JS runtime only.
+    // Production must execute this as one atomic backend/database transaction.
+    const next = structuredClone(latest);
+    const target = next.rooms.find((item) => item.id === room.id);
+    const targetExpiry = target ? Date.parse(target.setupExpiresAt) : Number.NaN;
+    if (!target || target.code !== roomCode || target.codeReleasedAt || target.joinCodeClaimedAt
+      || (target.buyerParticipantId && target.sellerParticipantId)
+      || target.status !== "WAITING_FOR_PARTICIPANT" || !Number.isFinite(targetExpiry) || targetExpiry <= Date.now()) {
+      return { error: "Mã phòng vừa được sử dụng hoặc không còn vị trí trống." };
+    }
+
+    const role: ParticipantRole = target.buyerParticipantId ? "SELLER" : "BUYER";
     const participantId = createId("participant");
-    withStateUpdate(setState, (next) => {
-      const target = next.rooms.find((item) => item.id === room.id);
-      if (!target) return;
-      const createdParticipant: Participant = {
-        id: participantId, roomId: target.id, principalId: next.principal.id, role,
-        displayName: input.displayName.trim() || (role === "BUYER" ? "Người mua" : "Người bán"),
-        phoneNumber: input.phoneNumber.trim(), phoneShareConsent: input.phoneShareConsent,
-        termsAcceptedVersion: null, joinedAt: nowIso(), isCurrentPrincipal: true,
-      };
-      next.participants.push(createdParticipant);
-      if (role === "BUYER") target.buyerParticipantId = participantId;
-      else target.sellerParticipantId = participantId;
-      target.status = "TERMS_PENDING";
-      updateRoomActivity(target);
-      addEvent(next, target.id, role === "BUYER" ? "BUYER_JOINED" : "SELLER_JOINED", `${role === "BUYER" ? "Người mua" : "Người bán"} đã tham gia phòng.`);
-      addNotification(next, target.id, "Có người tham gia phòng", `Phòng ${target.code} đã có thành viên mới.`, "ROOM");
+    const joinedAt = nowIso();
+    next.participants.push({
+      id: participantId, roomId: target.id, principalId: next.principal.id, role,
+      displayName, phoneNumber: input.phoneNumber.trim(), phoneShareConsent: input.phoneShareConsent,
+      termsAcceptedVersion: null, joinedAt, isCurrentPrincipal: true,
     });
-    return { roomId: room.id };
-  }, [state]);
+    if (role === "BUYER") target.buyerParticipantId = participantId;
+    else target.sellerParticipantId = participantId;
+    target.joinCodeClaimedAt = joinedAt;
+    target.status = "TERMS_PENDING";
+    updateRoomActivity(target);
+    addEvent(next, target.id, role === "BUYER" ? "BUYER_JOINED" : "SELLER_JOINED", `${role === "BUYER" ? "Người mua" : "Người bán"} đã tham gia phòng.`);
+    addNotification(next, target.id, "Có người tham gia phòng", `Phòng ${target.code} đã có thành viên mới. Mã tham gia đã được sử dụng.`, "ROOM");
+
+    stateRef.current = next;
+    setState(next);
+    return { roomId: target.id };
+  }, []);
 
   const acceptTerms = useCallback((roomId: string) => {
     withStateUpdate(setState, (next) => {
@@ -601,6 +650,7 @@ export function AppProvider({
         next.participants.push(other);
         if (role === "BUYER") room.buyerParticipantId = participantId;
         else room.sellerParticipantId = participantId;
+        room.joinCodeClaimedAt = nowIso();
         room.termsAcceptedBy[role] = room.termsVersion;
         room.status = "WAITING_FOR_PAYMENT";
         addEvent(next, roomId, role === "BUYER" ? "BUYER_JOINED" : "SELLER_JOINED", `${role === "BUYER" ? "Người mua" : "Người bán"} (mô phỏng) đã tham gia phòng.`);
@@ -636,6 +686,7 @@ export function AppProvider({
         addEvent(next, roomId, "COMPLETION_CONFIRMED", `${role === "BUYER" ? "Người mua" : "Người bán"} (mô phỏng) đã xác nhận hoàn tất.`);
       } else if (room.status === "PAYOUT_PROCESSING") {
         room.status = "COMPLETED";
+        releaseRoomCode(next, room);
         addEvent(next, roomId, "SETTLED", "Kết quả thanh toán ra mô phỏng đã được xác nhận.", "Không có tiền thật được chuyển.");
       }
       updateRoomActivity(room);
@@ -682,6 +733,7 @@ export function AppProvider({
       const room = next.rooms.find((item) => item.id === roomId);
       if (!room || !room.isDemo || room.status !== "PAYOUT_PROCESSING" || !room.completionConsents.BUYER || !room.completionConsents.SELLER) return;
       room.status = "COMPLETED";
+      releaseRoomCode(next, room);
       addEvent(next, roomId, "SETTLED", "Thanh toán ra mô phỏng đã được xác nhận.", "Chỉ là dữ liệu demo, không có tiền thật được chuyển.");
       updateRoomActivity(room);
     });

@@ -62,7 +62,7 @@ export function RoomWorkspace({ roomId }: RoomWorkspaceProps) {
   });
   const [formError, setFormError] = useState("");
   const [copiedRoomCode, setCopiedRoomCode] = useState(false);
-  const [copiedInviteLink, setCopiedInviteLink] = useState(false);
+  const [copiedJoinLink, setCopiedJoinLink] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState("");
 
   const room = state?.rooms.find((item) => item.id === roomId);
@@ -154,17 +154,21 @@ export function RoomWorkspace({ roomId }: RoomWorkspaceProps) {
     }
   };
 
-  const copyInvite = async () => {
-    const inviteLink = `${window.location.origin}/join?code=${encodeURIComponent(room.invitationToken)}`;
+  const copyJoinLink = async () => {
+    if (room.joinCodeClaimedAt || room.codeReleasedAt || (room.buyerParticipantId && room.sellerParticipantId)) {
+      setCopyFeedback("Mã tham gia đã được sử dụng hoặc thu hồi.");
+      return;
+    }
+    const joinLink = `${window.location.origin}/join?code=${encodeURIComponent(room.code)}`;
     try {
-      await navigator.clipboard.writeText(inviteLink);
-      setCopiedInviteLink(true);
-      setCopyFeedback("Link mời đã được sao chép. Chỉ chia sẻ link này với người cần tham gia.");
-      window.setTimeout(() => setCopiedInviteLink(false), 1800);
+      await navigator.clipboard.writeText(joinLink);
+      setCopiedJoinLink(true);
+      setCopyFeedback("Link tham gia đã được sao chép. Link sử dụng chính Room Code này.");
+      window.setTimeout(() => setCopiedJoinLink(false), 1800);
       window.setTimeout(() => setCopyFeedback(""), 2200);
     } catch {
-      setCopiedInviteLink(false);
-      setCopyFeedback("Không thể sao chép link mời. Hãy thử lại trên localhost hoặc kết nối HTTPS.");
+      setCopiedJoinLink(false);
+      setCopyFeedback("Không thể sao chép link. Hãy thử lại trên localhost hoặc kết nối HTTPS.");
     }
   };
 
@@ -208,7 +212,7 @@ export function RoomWorkspace({ roomId }: RoomWorkspaceProps) {
         </div>
         <div className="workspace-top__actions">
           <Badge tone={statusMeta?.tone ?? "neutral"} dot>{statusMeta?.label}</Badge>
-          <Button variant="outline" size="sm" leadingIcon={<Icon name="copy" size={14}/>} onClick={copyInvite}>{copiedInviteLink ? "Đã sao chép link" : "Sao chép link mời"}</Button>
+          <Button variant="outline" size="sm" leadingIcon={<Icon name="copy" size={14}/>} onClick={copyJoinLink} disabled={Boolean(room.joinCodeClaimedAt || room.codeReleasedAt || (room.buyerParticipantId && room.sellerParticipantId))}>{room.codeReleasedAt ? "Mã đã thu hồi" : room.joinCodeClaimedAt || (room.buyerParticipantId && room.sellerParticipantId) ? "Mã đã được sử dụng" : copiedJoinLink ? "Đã sao chép link" : "Sao chép link tham gia"}</Button>
         </div>
       </div>
       {room.isDemo && <div className="notice notice--warning"><Icon name="info" size={17}/><p>Đây là phòng dữ liệu mô phỏng. Không có khoản tiền thật, QR thật hoặc lệnh chuyển tiền nào được tạo.</p></div>}
@@ -219,13 +223,13 @@ export function RoomWorkspace({ roomId }: RoomWorkspaceProps) {
           <Card className="room-overview-card">
             <div className="room-code-panel">
               <div className="room-code-panel__content">
-                <span className="room-code-panel__label">Mã phòng · dùng để tra cứu</span>
+                <span className="room-code-panel__label">{room.codeReleasedAt ? "Mã phòng · đã thu hồi" : room.joinCodeClaimedAt ? "Mã phòng · đã được sử dụng" : "Mã phòng · chia sẻ cho người còn lại"}</span>
                 <code className="room-code-panel__value">{room.code}</code>
-                <p className="room-code-panel__hint" aria-live="polite">{copyFeedback || "Mã phòng không thay thế link mời dùng để tham gia phòng."}</p>
+                <p className="room-code-panel__hint" aria-live="polite">{copyFeedback || (room.codeReleasedAt ? "Mã đã trở lại kho và có thể được cấp cho phòng khác." : room.joinCodeClaimedAt ? "Mã đã được dùng để nhận vị trí còn trống; không thể tham gia thêm." : "Chia sẻ mã này. Người đầu tiên xác nhận tham gia thành công sẽ nhận vị trí còn trống.")}</p>
               </div>
               <div className="room-code-panel__action">
-                <Button variant="outline" size="sm" leadingIcon={<Icon name={copiedRoomCode ? "copy-check" : "copy"} size={14}/>} onClick={copyRoomCode}>
-                  {copiedRoomCode ? "Đã sao chép mã" : "Sao chép mã"}
+                <Button variant="outline" size="sm" leadingIcon={<Icon name={copiedRoomCode ? "copy-check" : "copy"} size={14}/>} onClick={copyRoomCode} disabled={Boolean(room.joinCodeClaimedAt || room.codeReleasedAt || (room.buyerParticipantId && room.sellerParticipantId))}>
+                  {room.codeReleasedAt ? "Mã đã thu hồi" : room.joinCodeClaimedAt || (room.buyerParticipantId && room.sellerParticipantId) ? "Mã đã sử dụng" : copiedRoomCode ? "Đã sao chép mã" : "Sao chép mã"}
                 </Button>
               </div>
             </div>
