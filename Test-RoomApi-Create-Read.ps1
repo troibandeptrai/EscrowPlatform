@@ -101,6 +101,12 @@ try {
         displayName = "FE-2 Test Buyer"
         phoneNumber = "0900000000"
         phoneShareConsent = $false
+        bankDestination = @{
+            bankCode = "TEST-BANK-01"
+            bankName = "Synthetic Test Bank"
+            accountNumber = "123456789012"
+            accountHolderName = "TEST ACCOUNT HOLDER"
+        }
     }
 
     $CreatedResponse = Invoke-TestApi `

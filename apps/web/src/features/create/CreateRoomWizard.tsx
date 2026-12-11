@@ -34,6 +34,12 @@ export function CreateRoomWizard() {
     phoneShareConsent: false,
   });
 
+  const [bankValues, setBankValues] = useState({
+    bankCode: "",
+    bankName: "",
+    accountNumber: "",
+    accountHolderName: "",
+  });
   const [error, setError] = useState("");
 
   const amount = Number(amountText.replace(/[.,\s]/g, ""));
@@ -106,6 +112,21 @@ export function CreateRoomWizard() {
       return;
     }
 
+    if (appMode === "api" && (
+      bankValues.bankCode.trim().length < 2
+      || bankValues.bankCode.trim().length > 32
+      || !/^[A-Za-z0-9._-]+$/.test(bankValues.bankCode.trim())
+      || bankValues.bankName.trim().length < 2
+      || bankValues.bankName.trim().length > 120
+      || !/^\d{6,20}$/.test(bankValues.accountNumber)
+      || bankValues.accountHolderName.trim().length < 2
+      || bankValues.accountHolderName.trim().length > 120
+      || !/^[\p{L}\p{M} .'-]+$/u.test(bankValues.accountHolderName.trim())
+    )) {
+      setError("Thông tin tài khoản ngân hàng chưa hợp lệ. Kiểm tra mã ngân hàng, tên ngân hàng, số tài khoản và tên chủ tài khoản.");
+      return;
+    }
+
     const deliveryHours = Number(values.deliveryPeriodHours);
     const inspectionHours = Number(values.inspectionPeriodHours);
 
@@ -139,6 +160,12 @@ export function CreateRoomWizard() {
         displayName: values.displayName.trim(),
         phoneNumber: values.phoneNumber.trim(),
         phoneShareConsent: values.phoneShareConsent,
+        bankDestination: appMode === "api" ? {
+          bankCode: bankValues.bankCode.trim().toUpperCase(),
+          bankName: bankValues.bankName.trim(),
+          accountNumber: bankValues.accountNumber,
+          accountHolderName: bankValues.accountHolderName.trim(),
+        } : undefined,
       });
 
       router.push(`/room/${roomId}?created=1`);
@@ -320,6 +347,65 @@ export function CreateRoomWizard() {
                       required
                     />
                   </div>
+
+                  {appMode === "api" && (
+                    <div className="stack">
+                      <div>
+                        <h3>Thông tin tài khoản ngân hàng của bạn</h3>
+                        <p className="field__hint">
+                          Tài khoản này chỉ gắn với phòng hiện tại. Người mua dùng làm đích hoàn tiền trong tương lai; người bán dùng làm đích nhận payout trong tương lai. Chưa có xác minh quyền sở hữu tài khoản.
+                        </p>
+                      </div>
+                      <div className="field-grid">
+                        <Field
+                          label="Mã ngân hàng / BIN"
+                          name="bankCode"
+                          value={bankValues.bankCode}
+                          onChange={(event) => setBankValues((current) => ({ ...current, bankCode: event.target.value.toUpperCase() }))}
+                          placeholder="Ví dụ: mã định danh ngân hàng"
+                          required
+                          maxLength={32}
+                          autoComplete="off"
+                        />
+                        <Field
+                          label="Tên ngân hàng"
+                          name="bankName"
+                          value={bankValues.bankName}
+                          onChange={(event) => setBankValues((current) => ({ ...current, bankName: event.target.value }))}
+                          placeholder="Nhập tên ngân hàng"
+                          required
+                          maxLength={120}
+                          autoComplete="off"
+                        />
+                      </div>
+                      <div className="field-grid">
+                        <Field
+                          label="Số tài khoản"
+                          name="bankAccountNumber"
+                          value={bankValues.accountNumber}
+                          onChange={(event) => setBankValues((current) => ({ ...current, accountNumber: event.target.value.replace(/\D/g, "").slice(0, 20) }))}
+                          placeholder="6–20 chữ số"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          required
+                          maxLength={20}
+                        />
+                        <Field
+                          label="Tên chủ tài khoản"
+                          name="bankAccountHolderName"
+                          value={bankValues.accountHolderName}
+                          onChange={(event) => setBankValues((current) => ({ ...current, accountHolderName: event.target.value }))}
+                          placeholder="Nhập đúng tên chủ tài khoản"
+                          required
+                          maxLength={120}
+                          autoComplete="off"
+                        />
+                      </div>
+                      <p className="fine-print">
+                        Dữ liệu số tài khoản và tên chủ tài khoản được mã hóa trước khi lưu. Giao diện chỉ hiển thị thông tin đã che sau khi tạo phòng.
+                      </p>
+                    </div>
+                  )}
 
                   <label className="checkbox-row">
                     <input

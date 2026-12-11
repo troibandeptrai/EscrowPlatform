@@ -222,12 +222,20 @@ export interface UpdateRoomTermsInput extends RoomTermsInput {
   amount: number;
 }
 
+export interface BankDestinationInput {
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolderName: string;
+}
+
 export interface CreateRoomInput extends RoomTermsInput {
   role: ParticipantRole;
   amount: number;
   displayName: string;
   phoneNumber: string;
   phoneShareConsent: boolean;
+  bankDestination?: BankDestinationInput;
 }
 
 export interface JoinRoomInput {

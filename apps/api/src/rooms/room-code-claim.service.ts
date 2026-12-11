@@ -7,8 +7,13 @@ import {
 import { createHmac } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
-import { roomParticipants, rooms } from "../database/schema";
+import {
+  participantBankDestinations,
+  roomParticipants,
+  rooms,
+} from "../database/schema";
 import type { ClaimRoomCodeDto } from "./room-code-claim.dto";
+import { encryptBankDestination } from "./bank-destination.crypto";
 import { toPublicRoomId } from "./room-id";
 
 const ROOM_UNAVAILABLE_MESSAGE =
@@ -154,6 +159,7 @@ export class RoomCodeClaimService {
         displayName: creator.displayName,
         role: creator.role,
       },
+      joiningRole: creator.role === "BUYER" ? "SELLER" : "BUYER",
       createdAt: room.createdAt.toISOString(),
       setupExpiresAt: room.setupExpiresAt.toISOString(),
     };
@@ -246,7 +252,7 @@ export class RoomCodeClaimService {
           throw new NotFoundException(ROOM_UNAVAILABLE_MESSAGE);
         }
 
-        await tx.insert(roomParticipants).values({
+        const [participant] = await tx.insert(roomParticipants).values({
           roomId: room.id,
           principalId,
           role: joiningRole,
@@ -255,6 +261,21 @@ export class RoomCodeClaimService {
           phoneShareConsent: input.phoneShareConsent,
           termsAcceptedAt: now,
           isActive: true,
+        }).returning({ id: roomParticipants.id });
+
+        if (!participant) {
+          throw new Error("Claimed participant membership could not be created.");
+        }
+
+        const encryptedBankDestination = encryptBankDestination(
+          input.bankDestination,
+          room.id,
+          participant.id,
+        );
+        await tx.insert(participantBankDestinations).values({
+          roomId: room.id,
+          participantId: participant.id,
+          ...encryptedBankDestination,
         });
 
         return {

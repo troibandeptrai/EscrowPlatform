@@ -18,10 +18,6 @@ function formatRole(role: ParticipantRole): string {
   return role === "BUYER" ? "Người mua" : "Người bán";
 }
 
-function otherRole(role: ParticipantRole): ParticipantRole {
-  return role === "BUYER" ? "SELLER" : "BUYER";
-}
-
 export function ApiJoinRoomPanel() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -34,6 +30,12 @@ export function ApiJoinRoomPanel() {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [phoneShareConsent, setPhoneShareConsent] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [bankValues, setBankValues] = useState({
+    bankCode: "",
+    bankName: "",
+    accountNumber: "",
+    accountHolderName: "",
+  });
 
   const [error, setError] = useState("");
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -91,6 +93,21 @@ export function ApiJoinRoomPanel() {
       return;
     }
 
+    if (
+      bankValues.bankCode.trim().length < 2
+      || bankValues.bankCode.trim().length > 32
+      || !/^[A-Za-z0-9._-]+$/.test(bankValues.bankCode.trim())
+      || bankValues.bankName.trim().length < 2
+      || bankValues.bankName.trim().length > 120
+      || !/^\d{6,20}$/.test(bankValues.accountNumber)
+      || bankValues.accountHolderName.trim().length < 2
+      || bankValues.accountHolderName.trim().length > 120
+      || !/^[\p{L}\p{M} .'-]+$/u.test(bankValues.accountHolderName.trim())
+    ) {
+      setError("Thông tin tài khoản ngân hàng chưa hợp lệ. Kiểm tra các trường bắt buộc.");
+      return;
+    }
+
     setError("");
     setSubmitting(true);
 
@@ -102,6 +119,12 @@ export function ApiJoinRoomPanel() {
         displayName: displayName.trim(),
         phoneNumber: phoneNumber.trim(),
         phoneShareConsent,
+        bankDestination: {
+          bankCode: bankValues.bankCode.trim().toUpperCase(),
+          bankName: bankValues.bankName.trim(),
+          accountNumber: bankValues.accountNumber,
+          accountHolderName: bankValues.accountHolderName.trim(),
+        },
       });
 
       router.push(`/room/${result.roomId}?joined=1`);
@@ -123,11 +146,10 @@ export function ApiJoinRoomPanel() {
     setPhoneNumber("");
     setPhoneShareConsent(false);
     setTermsAccepted(false);
+    setBankValues({ bankCode: "", bankName: "", accountNumber: "", accountHolderName: "" });
   };
 
-  const joiningRole = preview
-    ? otherRole(preview.creator.role)
-    : null;
+  const joiningRole = preview?.joiningRole ?? null;
 
   return (
     <div className="page-stack">
@@ -324,6 +346,60 @@ export function ApiJoinRoomPanel() {
                   hint="Thông tin liên hệ chưa được xác minh OTP."
                   required
                 />
+
+                <div className="stack">
+                  <div>
+                    <p className="field__label">Tài khoản ngân hàng cho vai trò {joiningRole ? formatRole(joiningRole) : "của bạn"}</p>
+                    <p className="field__hint">
+                      Nhập một tài khoản chỉ dành cho phòng này. Tài khoản không dùng làm QR thanh toán; quyền sở hữu chưa được ngân hàng xác minh.
+                    </p>
+                  </div>
+                  <div className="field-grid">
+                    <Field
+                      label="Mã ngân hàng / BIN"
+                      name="bankCode"
+                      value={bankValues.bankCode}
+                      onChange={(event) => setBankValues((current) => ({ ...current, bankCode: event.target.value.toUpperCase() }))}
+                      placeholder="Mã định danh ngân hàng"
+                      required
+                      maxLength={32}
+                      autoComplete="off"
+                    />
+                    <Field
+                      label="Tên ngân hàng"
+                      name="bankName"
+                      value={bankValues.bankName}
+                      onChange={(event) => setBankValues((current) => ({ ...current, bankName: event.target.value }))}
+                      placeholder="Nhập tên ngân hàng"
+                      required
+                      maxLength={120}
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="field-grid">
+                    <Field
+                      label="Số tài khoản"
+                      name="bankAccountNumber"
+                      value={bankValues.accountNumber}
+                      onChange={(event) => setBankValues((current) => ({ ...current, accountNumber: event.target.value.replace(/\D/g, "").slice(0, 20) }))}
+                      placeholder="6–20 chữ số"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      required
+                      maxLength={20}
+                    />
+                    <Field
+                      label="Tên chủ tài khoản"
+                      name="bankAccountHolderName"
+                      value={bankValues.accountHolderName}
+                      onChange={(event) => setBankValues((current) => ({ ...current, accountHolderName: event.target.value }))}
+                      placeholder="Nhập đúng tên chủ tài khoản"
+                      required
+                      maxLength={120}
+                      autoComplete="off"
+                    />
+                  </div>
+                </div>
 
                 <label className="checkbox-row">
                   <input

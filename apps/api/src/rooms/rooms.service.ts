@@ -1,8 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
-import { availableRoomCodes, roomParticipants, rooms } from "../database/schema";
+import {
+  availableRoomCodes,
+  participantBankDestinations,
+  roomParticipants,
+  rooms,
+} from "../database/schema";
 import type { CreateRoomDto } from "./create-room.dto";
+import { encryptBankDestination } from "./bank-destination.crypto";
 import { createRoomCode } from "./room-code";
 import { assertRoomIdInput, toPublicRoomId } from "./room-id";
 
@@ -69,7 +75,7 @@ export class RoomsService {
             setupExpiresAt: new Date(now.getTime() + 60 * 60 * 1000),
           }).returning({ id: rooms.id, code: rooms.code, status: rooms.status, createdAt: rooms.createdAt });
 
-          await tx.insert(roomParticipants).values({
+          const [participant] = await tx.insert(roomParticipants).values({
             roomId: room.id,
             principalId,
             role: input.role,
@@ -77,6 +83,21 @@ export class RoomsService {
             phoneNumber: input.phoneNumber,
             phoneShareConsent: input.phoneShareConsent,
             termsAcceptedAt: now,
+          }).returning({ id: roomParticipants.id });
+
+          if (!participant) {
+            throw new Error("Room creator membership could not be created.");
+          }
+
+          const encryptedBankDestination = encryptBankDestination(
+            input.bankDestination,
+            room.id,
+            participant.id,
+          );
+          await tx.insert(participantBankDestinations).values({
+            roomId: room.id,
+            participantId: participant.id,
+            ...encryptedBankDestination,
           });
 
           return {

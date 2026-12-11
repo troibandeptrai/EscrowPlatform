@@ -9,6 +9,8 @@ import { parsePublicRoomId } from "./room-id";
 import { RoomCodeClaimService } from "./room-code-claim.service";
 import { claimRoomCodeSchema } from "./room-code-claim.dto";
 import { roomCodePreviewSchema } from "./room-code-preview.dto";
+import { bankDestinationSchema } from "./bank-destination.dto";
+import { BankDestinationService } from "./bank-destination.service";
 
 @Controller("rooms")
 export class RoomsController {
@@ -63,6 +65,7 @@ export class RoomsController {
   }
 
   @Post()
+  @UseGuards(EndUserOnlyGuard)
   async create(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
     const parsed = createRoomSchema.safeParse(body);
     if (!parsed.success) {
@@ -89,7 +92,40 @@ export class RoomResourceController {
   constructor(
     private readonly rooms: RoomsService,
     private readonly adminAudit: AdminAuditService,
+    private readonly bankDestinations: BankDestinationService,
   ) {}
+
+  @Get("bank-destination")
+  @UseGuards(EndUserOnlyGuard)
+  async getMyBankDestination(
+    @Param("roomId") roomId: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.bankDestinations.getMine(roomId, request.auth!.principalId);
+  }
+
+  @Post("bank-destination")
+  @UseGuards(EndUserOnlyGuard)
+  async createMyBankDestination(
+    @Param("roomId") roomId: string,
+    @Req() request: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const parsed = bankDestinationSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: "Thông tin tài khoản ngân hàng không hợp lệ.",
+        issues: parsed.error.issues,
+      });
+    }
+
+    return this.bankDestinations.createForMine(
+      roomId,
+      request.auth!.principalId,
+      parsed.data,
+    );
+  }
 
   // Keep all room-scoped REST handlers in this controller so the membership guard
   // protects every current and future handler at the controller boundary.

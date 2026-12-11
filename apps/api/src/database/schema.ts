@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   bigint,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -59,6 +60,28 @@ export const roomParticipants = pgTable("room_participants", {
   uniqueIndex("room_participants_room_role_unique").on(table.roomId, table.role),
   uniqueIndex("room_participants_room_principal_unique").on(table.roomId, table.principalId),
   index("room_participants_principal_active_idx").on(table.principalId, table.isActive),
+  uniqueIndex("room_participants_id_room_unique").on(table.id, table.roomId),
+]);
+
+export const participantBankDestinations = pgTable("participant_bank_destinations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  roomId: uuid("room_id").notNull(),
+  participantId: uuid("participant_id").notNull(),
+  bankCode: varchar("bank_code", { length: 32 }).notNull(),
+  bankName: varchar("bank_name", { length: 120 }).notNull(),
+  encryptedPayload: text("encrypted_payload").notNull(),
+  iv: varchar("iv", { length: 24 }).notNull(),
+  authTag: varchar("auth_tag", { length: 24 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  foreignKey({
+    name: "participant_bank_destinations_room_participant_fk",
+    columns: [table.participantId, table.roomId],
+    foreignColumns: [roomParticipants.id, roomParticipants.roomId],
+  }).onDelete("cascade"),
+  uniqueIndex("participant_bank_destinations_room_participant_unique").on(table.roomId, table.participantId),
+  uniqueIndex("participant_bank_destinations_participant_unique").on(table.participantId),
+  index("participant_bank_destinations_room_idx").on(table.roomId),
 ]);
 
 export const availableRoomCodes = pgTable("available_room_codes", {
@@ -91,6 +114,7 @@ export const schema = {
   browserSessions,
   rooms,
   roomParticipants,
+  participantBankDestinations,
   availableRoomCodes,
   roomCodeClaimRateLimits,
   adminAuditLogs,

@@ -38,6 +38,12 @@ function New-TestRoom {
         displayName = "Lifecycle Test Creator"
         phoneNumber = "0900000000"
         phoneShareConsent = $false
+        bankDestination = @{
+            bankCode = "TEST-BANK-01"
+            bankName = "Synthetic Test Bank"
+            accountNumber = "123456789012"
+            accountHolderName = "TEST ACCOUNT HOLDER"
+        }
     } | ConvertTo-Json -Depth 5
 
     return Invoke-RestMethod `
@@ -170,6 +176,12 @@ $ClaimBody = @{
     displayName = "Preview Test Joiner"
     phoneNumber = "0900000001"
     phoneShareConsent = $false
+    bankDestination = @{
+        bankCode = "TEST-BANK-02"
+        bankName = "Synthetic Test Bank Two"
+        accountNumber = "223456789012"
+        accountHolderName = "SECOND TEST ACCOUNT HOLDER"
+    }
     termsAccepted = $true
 } | ConvertTo-Json -Compress
 $Claim = Invoke-RestMethod `

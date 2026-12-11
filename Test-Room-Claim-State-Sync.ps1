@@ -40,6 +40,12 @@ $createBody = @{
     displayName = 'FE3 Creator'
     phoneNumber = '0901234567'
     phoneShareConsent = $false
+    bankDestination = @{
+        bankCode = 'TEST-BANK-01'
+        bankName = 'Synthetic Test Bank'
+        accountNumber = '123456789012'
+        accountHolderName = 'TEST ACCOUNT HOLDER'
+    }
 } | ConvertTo-Json -Depth 8 -Compress
 
 $created = Invoke-RestMethod -Uri "$ApiBaseUrl/rooms" -Method Post -ContentType 'application/json' -Body $createBody -WebSession $creator.Session -TimeoutSec 15
@@ -53,6 +59,12 @@ $claimBody = @{
     displayName = 'FE3 Claimant'
     phoneNumber = '0912345678'
     phoneShareConsent = $false
+    bankDestination = @{
+        bankCode = 'TEST-BANK-02'
+        bankName = 'Synthetic Test Bank Two'
+        accountNumber = '223456789012'
+        accountHolderName = 'SECOND TEST ACCOUNT HOLDER'
+    }
     termsAccepted = $true
 } | ConvertTo-Json -Depth 5 -Compress
 
