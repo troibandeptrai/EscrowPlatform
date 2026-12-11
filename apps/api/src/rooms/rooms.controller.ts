@@ -99,7 +99,7 @@ export class RoomResourceController {
     @Req() request: AuthenticatedRequest,
   ) {
     const isAdmin = request.auth!.accessLevel === "ADMIN";
-    const room = await this.rooms.getMemberRoom(roomId);
+    const room = await this.rooms.getMemberRoom(roomId, request.auth!.principalId);
 
     // Audit only after confirming the target room exists.
     if (isAdmin) {

@@ -170,8 +170,8 @@ $ClaimBody = @{
     displayName = "Preview Test Joiner"
     phoneNumber = "0900000001"
     phoneShareConsent = $false
+    termsAccepted = $true
 } | ConvertTo-Json -Compress
-
 $Claim = Invoke-RestMethod `
     -Method Post `
     -Uri "$BaseUrl/rooms/claim" `

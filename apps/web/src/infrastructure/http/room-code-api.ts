@@ -237,6 +237,7 @@ class RoomCodeApi {
       displayName: input.displayName,
       phoneNumber: input.phoneNumber,
       phoneShareConsent: input.phoneShareConsent,
+      termsAccepted: true,
     });
 
     return parseClaimResult(result);

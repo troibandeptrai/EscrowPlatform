@@ -1,76 +1,62 @@
 # FE-3 Implementation Status
 
-Date: 2026-12-10
-Branch: feat/room-code-one-time-claim
+Date: 2026-12-11
+Repository: troibandeptrai/EscrowPlatform
+Verification branch: feat/fe3-verification-closeout-2026-12-11
+Pull Request: #8 — feat(fe3): verify participant consent and room lifecycle
 
 ## 1. Current status
 
-**IMPLEMENTED LOCALLY — NOT TESTED**
+**API and extended lifecycle checks: PASS (user-run). Browser E2E: PARTIAL / PENDING. FE-3 remains OPEN.**
 
-FE-3 implementation has reached the point where the frontend API adapter and API-mode join interface have been added and connected to the existing backend endpoints.
-
-The FE-3 Preview → Claim API integration test has NOT been executed.
-No claim is made that the complete FE-3 flow has passed integration or browser testing.
+This document supersedes the earlier IMPLEMENTED LOCALLY — NOT TESTED and NOT RUN checkpoint wording from the 2026-12-10 implementation snapshot. Results are recorded from the user's local test output; they were not independently rerun by CI during this documentation update.
 
 ## 2. Implemented components
 
 ### Frontend
-- `apps/web/src/infrastructure/http/room-code-api.ts`
-  - API adapter for room-code preview and claim.
-- `apps/web/src/features/join/ApiJoinRoomPanel.tsx`
-  - API-mode join interface.
-  - Room Code preview.
-  - Claim form.
-- `apps/web/src/features/join/JoinRoomPanel.tsx`
-  - Selects API-mode or mock-mode join interface.
-  - Existing mock implementation is retained.
+- Room Code preview and claim through API-mode adapters.
+- Explicit invitee checkbox confirming the previewed transaction terms before claim.
+- Room detail participant panel showing the two Buyer/Seller slots, names, join timestamps, terms-acceptance status, and which participant is the current user.
+- Room API parser validates participant data and unique roles.
+- Room detail hook polls for refreshed server-backed room state and reloads when the document becomes visible.
 
 ### Backend
-- Room Code preview endpoint: `POST /api/v1/rooms/lookup`
-- Room Code claim endpoint: `POST /api/v1/rooms/claim`
-- Claim logic and server-side role determination are implemented in the backend source.
+- POST /api/v1/rooms/lookup provides read-only Room Code preview.
+- POST /api/v1/rooms/claim validates explicit terms acceptance and atomically consumes the Room Code while creating the opposite-role membership and moving the room to WAITING_FOR_PAYMENT.
+- terms_accepted_at is persisted for both creator and claimant.
+- Room detail returns a privacy-limited participant summary; it omits principal IDs, phone numbers, and session identifiers.
+- Setup expiry covers WAITING_FOR_PARTICIPANT, TERMS_PENDING, and WAITING_FOR_PAYMENT.
+- Room Code release/reuse is exercised for expired and terminal rooms.
 
-These are implementation notes, not evidence of successful end-to-end execution.
+## 3. User-reported verification evidence — 2026-12-11
 
-## 3. Checks completed
+| Check | Result | Scope / caveat |
+|---|---|---|
+| pnpm check | PASS | Frontend structure, TypeScript, lint, web build, API typecheck/build. |
+| Test-Room-Claim-State-Sync.ps1 | PASS | Roles, membership count, participant names, acceptance timestamps, shared status, and private-field omission. |
+| Test-RoomLifecycle-And-Preview.ps1 | PASS | The lifecycle/preview cases exercised by the user. |
+| Test-RoomCode-Preview-And-Claim.ps1 | PASS | Preview, claim, membership, and consumed-code denial. |
+| Test-RoomCode-OneTime-Claim.ps1 | PASS | Concurrent claimant exclusivity and third-party denial. |
+| Test-FE3-Lifecycle-Hardening.ps1 | PASS | Claimed WAITING_FOR_PAYMENT expiry; COMPLETED/CANCELLED release and pool reuse. Terminal statuses were applied through a guarded local-only DB helper to test the database trigger, not a production business-transition API. |
 
-- The user reported `FULL PROJECT CHECK: PASS`.
-- This confirms the reported project check completed successfully.
-- It does NOT verify the FE-3 API Preview → Claim workflow.
+## 4. Browser verification
 
-## 4. Tests not yet executed
+The user manually confirmed:
+- Buyer/Seller roles were displayed correctly for the two participants.
+- A third person could not join a full room.
+- A previously observed creation delay was not reproduced on a subsequent attempt.
 
-The following script exists but has not been run:
+These results are partial manual spot-checks only. The complete two-profile browser checklist remains pending, including independent browser sessions, post-refresh status verification for both parties, and non-member direct room-read denial.
 
-- `Test-RoomCode-Preview-And-Claim.ps1`
+Checklist: docs/engineering/FE3_BROWSER_E2E_CHECKLIST_2026-12-11.md.
 
-The following FE-3 behaviors remain unverified:
+## 5. Diff and closeout gates
 
-1. Preview returns the expected room information.
-2. Preview does not grant room-read permission.
-3. A valid claimant can successfully claim the vacant participant slot.
-4. The backend determines the joining role.
-5. A claimed Room Code cannot be reused by another person.
-6. A non-member cannot read the room after an unsuccessful claim.
-7. The complete flow works through the browser in API mode.
+- git diff --check is NOT YET CONFIRMED. The captured console output showed line-ending warnings but did not include an explicit exit code.
+- FE-3 remains OPEN until the full two-profile Browser E2E checklist passes and the final diff check/change list is reviewed.
+- Do not treat database-trigger tests as evidence that production completion/cancellation business APIs exist.
+- Do not start FE-4 implementation on main before FE-3 closeout and review of PR #8.
 
-Do not mark these checks as PASS until actual test output confirms them.
+## 6. Next action
 
-## 5. Next session — resume from this exact point
-
-1. Start the local API and verify the health endpoint.
-2. Inspect and execute `Test-RoomCode-Preview-And-Claim.ps1`.
-3. Fix any API contract, DTO, validation, or integration issues found.
-4. Re-run the FE-3 API test and record the actual result.
-5. Perform the browser-level Preview → Claim test.
-6. Only after successful verification, mark FE-3 as tested and proceed to the next milestone.
-
-## 6. Scope boundary
-
-FE-3 is the current stopping point.
-
-Do not start FE-4, transaction workspace expansion, or Admin Console implementation until FE-3 verification is completed.
-
----
-
-**Checkpoint:** Code implementation is present. FE-3 integration verification is pending.
+Complete the two-profile Browser E2E checklist, record actual PASS/FAIL outcomes without secrets or personal data, then re-run git -c core.safecrlf=false diff --check and capture its exit code. Only then update this checkpoint to FE-3 VERIFIED / CLOSED.

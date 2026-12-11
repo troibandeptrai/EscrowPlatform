@@ -17,7 +17,18 @@ export interface ApiRoomSummary {
   codeReleasedAt: string | null;
 }
 
-export type ApiRoomDetail = ApiRoomSummary;
+export interface ApiRoomParticipant {
+  role: ParticipantRole;
+  displayName: string;
+  joinedAt: string;
+  termsAcceptedAt: string | null;
+  termsAccepted: boolean;
+  isCurrentUser: boolean;
+}
+
+export interface ApiRoomDetail extends ApiRoomSummary {
+  participants: ApiRoomParticipant[];
+}
 
 export interface ApiCreatedRoom {
   roomId: string;

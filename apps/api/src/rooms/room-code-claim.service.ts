@@ -232,7 +232,7 @@ export class RoomCodeClaimService {
         // Mark the credential consumed in the same transaction as membership.
         const [claimMarker] = await tx
           .update(rooms)
-          .set({ joinCodeClaimedAt: now })
+          .set({ joinCodeClaimedAt: now, status: "WAITING_FOR_PAYMENT" })
           .where(and(
             eq(rooms.id, room.id),
             isNull(rooms.joinCodeClaimedAt),
@@ -253,6 +253,7 @@ export class RoomCodeClaimService {
           displayName: input.displayName,
           phoneNumber: input.phoneNumber,
           phoneShareConsent: input.phoneShareConsent,
+          termsAcceptedAt: now,
           isActive: true,
         });
 

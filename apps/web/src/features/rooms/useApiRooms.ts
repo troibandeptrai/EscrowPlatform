@@ -132,10 +132,17 @@ export function useApiRoom(roomId: string) {
   // synchronous setState call inside the effect.
   useEffect(() => {
     let active = true;
-    const requestId = ++requestSequence.current;
+    let inFlight = false;
 
-    void roomsApi.getRoom(roomId).then(
-      (room) => {
+    const loadRoom = async () => {
+      if (!active || inFlight || document.visibilityState !== "visible") return;
+
+      inFlight = true;
+      const requestId = ++requestSequence.current;
+
+      try {
+        const room = await roomsApi.getRoom(roomId);
+
         if (!active || requestSequence.current !== requestId) return;
 
         setState({
@@ -144,28 +151,42 @@ export function useApiRoom(roomId: string) {
           loading: false,
           error: null,
         });
-      },
-      (cause: unknown) => {
+      } catch (cause) {
         if (!active || requestSequence.current !== requestId) return;
 
-        setState({
-          roomId,
-          room: null,
-          loading: false,
-          error: getErrorMessage(
-            cause,
-            "Không thể tải chi tiết phòng từ Backend.",
-          ),
-        });
-      },
-    );
+        setState((current) => current.roomId === roomId && current.room
+          ? { ...current, loading: false, error: null }
+          : {
+              roomId,
+              room: null,
+              loading: false,
+              error: getErrorMessage(
+                cause,
+                "Không thể tải chi tiết phòng từ Backend.",
+              ),
+            });
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void loadRoom();
+
+    const pollTimer = window.setInterval(() => {
+      void loadRoom();
+    }, 5_000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") void loadRoom();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       active = false;
-
-      if (requestSequence.current === requestId) {
-        requestSequence.current += 1;
-      }
+      window.clearInterval(pollTimer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      requestSequence.current += 1;
     };
   }, [roomId]);
 

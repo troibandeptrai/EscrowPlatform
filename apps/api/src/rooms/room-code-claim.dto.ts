@@ -11,6 +11,7 @@ export const claimRoomCodeSchema = z.object({
     return digits.length >= 8 && digits.length <= 15;
   }, "Số điện thoại cần có từ 8 đến 15 chữ số."),
   phoneShareConsent: z.boolean(),
+  termsAccepted: z.literal(true),
 });
 
 export type ClaimRoomCodeDto = z.infer<typeof claimRoomCodeSchema>;

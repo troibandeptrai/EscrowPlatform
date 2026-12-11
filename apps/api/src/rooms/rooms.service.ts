@@ -76,6 +76,7 @@ export class RoomsService {
             displayName: input.displayName,
             phoneNumber: input.phoneNumber,
             phoneShareConsent: input.phoneShareConsent,
+            termsAcceptedAt: now,
           });
 
           return {
@@ -156,7 +157,7 @@ export class RoomsService {
       codeReleasedAt: row.codeReleasedAt?.toISOString() ?? null,
     }));
   }
-  async getMemberRoom(publicRoomId: string) {
+  async getMemberRoom(publicRoomId: string, principalId: string) {
     const roomId = assertRoomIdInput(publicRoomId);
 
     // MembershipGuard authorizes ordinary members before this method.
@@ -171,6 +172,32 @@ export class RoomsService {
       throw new NotFoundException("Không tìm thấy phòng hoặc bạn không có quyền truy cập.");
     }
 
+    const participants = await this.database.db.select({
+      principalId: roomParticipants.principalId,
+      role: roomParticipants.role,
+      displayName: roomParticipants.displayName,
+      joinedAt: roomParticipants.joinedAt,
+      termsAcceptedAt: roomParticipants.termsAcceptedAt,
+    }).from(roomParticipants).where(and(
+      eq(roomParticipants.roomId, roomId),
+      eq(roomParticipants.isActive, true),
+    )).orderBy(asc(roomParticipants.role));
+
+    const participantSummaries = participants.map((participant) => {
+      if (participant.role !== "BUYER" && participant.role !== "SELLER") {
+        throw new Error("Room participant has an unsupported role.");
+      }
+
+      return {
+        role: participant.role,
+        displayName: participant.displayName,
+        joinedAt: participant.joinedAt.toISOString(),
+        termsAcceptedAt: participant.termsAcceptedAt?.toISOString() ?? null,
+        termsAccepted: participant.termsAcceptedAt !== null,
+        isCurrentUser: participant.principalId === principalId,
+      };
+    });
+
     return {
       roomId: toPublicRoomId(room.id),
       roomCode: room.codeReleasedAt ? null : room.code,
@@ -181,6 +208,7 @@ export class RoomsService {
       setupExpiresAt: room.setupExpiresAt.toISOString(),
       joinCodeClaimedAt: room.joinCodeClaimedAt?.toISOString() ?? null,
       codeReleasedAt: room.codeReleasedAt?.toISOString() ?? null,
+      participants: participantSummaries,
     };
   }
 }

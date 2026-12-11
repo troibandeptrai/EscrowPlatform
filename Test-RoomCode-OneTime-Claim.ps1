@@ -89,6 +89,7 @@ $ClaimBody = @{
     displayName = "Concurrent Claimant"
     phoneNumber = "0900000001"
     phoneShareConsent = $false
+    termsAccepted = $true
 } | ConvertTo-Json -Compress
 
 # Each job creates and retains its own WebRequestSession.
@@ -261,6 +262,7 @@ $ReuseBody = @{
     displayName = "Third Claimant"
     phoneNumber = "0900000002"
     phoneShareConsent = $false
+    termsAccepted = $true
 } | ConvertTo-Json -Compress
 
 $ReuseStatus = Get-ExpectedFailureStatus {

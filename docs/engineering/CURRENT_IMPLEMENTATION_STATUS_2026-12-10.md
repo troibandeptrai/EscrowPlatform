@@ -1,9 +1,9 @@
 # EscrowPlatform — Current Implementation Status and Handoff
 
-**Snapshot date:** 2026-12-10  
+**Snapshot date:** 2026-12-11
 **Repository:** `troibandeptrai/EscrowPlatform`  
 **Default branch:** `main`  
-**Last verified `main` commit:** `21a22892832fab92cdae396ee5575291a5dc978b`  
+**Last verified `main` commit:** `f9ca614ee005d64fc2dd73a1a5bf73912e5057fe`
 **Status:** Engineering handoff / implementation snapshot. This is not a new product approval.
 
 ---
@@ -30,16 +30,19 @@ The failed PowerShell documentation-sync script discussed immediately before thi
 
 ## 2. Exact current stopping point
 
+**FE-3 API and extended lifecycle checks: PASS (user-reported). Browser E2E: PARTIAL / PENDING. FE-3 remains OPEN.**
 
-**FE-3 — Room Code Preview and One-Time Claim: IMPLEMENTED, NOT TESTED.**
+The user reported successful results on 2026-12-11 for:
+- pnpm check across frontend structure, TypeScript, ESLint, web production build, API typecheck, and API build.
+- Test-Room-Claim-State-Sync.ps1: both participants see WAITING_FOR_PAYMENT, correct server-derived Buyer/Seller roles, persisted terms acceptances, and no principal IDs, phone numbers, or session identifiers in room detail.
+- Test-RoomLifecycle-And-Preview.ps1, Test-RoomCode-Preview-And-Claim.ps1, and Test-RoomCode-OneTime-Claim.ps1 for the cases described in the verification record.
+- Test-FE3-Lifecycle-Hardening.ps1: claimed setup expiry and Room Code release/pool behavior for COMPLETED and CANCELLED.
 
-The frontend API adapter and API-mode join panel are present and connected to the existing backend preview and claim endpoints. The user explicitly stopped before running the dedicated FE-3 integration test.
+The hardening test sets COMPLETED and CANCELLED through a guarded local-only database helper to exercise the database trigger. It does not verify production business-transition APIs.
 
-The following script exists at the repository root:
+The user also manually confirmed correct Buyer/Seller role display and rejection of a third participant. A previously observed creation delay was not reproduced on a subsequent attempt. These are spot-checks, not a complete two-profile Browser E2E pass.
 
-`Test-RoomCode-Preview-And-Claim.ps1`
-
-It has **not** been executed in the current checkpoint. Do not mark any of its assertions as PASS until its actual output is reviewed. The browser-level API-mode Preview → Claim flow has also not been verified end-to-end.
+The full checklist remains docs/engineering/FE3_BROWSER_E2E_CHECKLIST_2026-12-11.md. Do not close FE-3 until the two independent browser profiles, post-refresh state, and isolated non-member denial checks are completed and recorded.
 
 ## 3. Implemented backend scope
 
@@ -104,17 +107,19 @@ The API base URL is a build-time frontend setting. Do not hardcode local hostnam
 
 ## 6. Verification record — distinguish PASS from pending
 
-The following results were reported during the project work. They are recorded as user-reported local results, not as independently rerun CI results in this documentation task.
+All entries below are user-reported local results from 2026-12-11 unless stated otherwise. They are not independently rerun CI results.
 
 | Check | Recorded status | Scope / limitation |
 |---|---|---|
-| `Test-RoomApi-Create-Read.ps1` | **PASS — user reported** | Health/session, room create/list/detail, member access, non-member generic `404`, and no room-list leakage. |
-| One-time claim concurrency test | **PASS — user reported** | Two independent principals; one successful claimant, competing claim rejected, winner receives room access, loser does not. |
-| `Test-RoomLifecycle-And-Preview.ps1` | **PASS — user reported for exercised cases** | Preview non-destructive behavior, claim after preview, setup expiry/history behavior, code release/reuse. Separate direct closure coverage for every terminal status must not be assumed unless separately evidenced. |
-| Full project `pnpm check` | **PASS — user reported** | Static/full project check only; it does not prove FE-3 runtime integration or browser behavior. |
-| `Test-RoomCode-Preview-And-Claim.ps1` | **NOT RUN** | Dedicated FE-3 preview/claim integration test. This is the immediate next verification task. |
-| Browser FE-3 API-mode E2E | **NOT RUN** | Manual/browser-level Preview → Claim verification remains outstanding. |
-| Admin Console browser E2E | **NOT RUN** | Admin frontend is not yet the current milestone. |
+| pnpm check | PASS — user reported | Frontend structure, TypeScript, ESLint, Next.js production build, API typecheck, and API build. |
+| Test-Room-Claim-State-Sync.ps1 | PASS — user reported | Independent principals, opposite server-derived roles, both participant slots, persisted terms acceptance, shared WAITING_FOR_PAYMENT state, and private-field omission. |
+| Test-RoomLifecycle-And-Preview.ps1 | PASS — user reported for exercised cases | Read-only preview, claim, setup expiry, history, release, and pool reuse. |
+| Test-RoomCode-Preview-And-Claim.ps1 | PASS — user reported | Preview allowlist, no membership before claim, successful claim, member access, and consumed-code rejection. |
+| Test-RoomCode-OneTime-Claim.ps1 | PASS — user reported | Concurrent claims; exactly one claimant succeeds; competing and third-party access denied. |
+| Test-FE3-Lifecycle-Hardening.ps1 | PASS — user reported | Claimed WAITING_FOR_PAYMENT expiry; Room Code release for COMPLETED and CANCELLED. Terminal states were set through a guarded local DB helper to test the database trigger only. |
+| Manual browser spot-check | PARTIAL | Correct roles and third-party rejection reported; delay not reproduced. Full two-profile checklist remains pending. |
+| git diff --check | NOT CONFIRMED | Captured output showed LF-to-CRLF warnings but did not include an explicit exit code. Re-run before closeout. |
+| Admin Console browser E2E | NOT RUN | Admin UI and its browser verification are outside FE-3. |
 
 Never convert a user-reported check into a CI badge or independently verified result. Preserve the distinction between code implemented, test script created, test executed, and test passed.
 
@@ -157,14 +162,13 @@ The unified Admin frontend, route guard, operational dashboards, and browser-lev
 
 ## 10. Required next steps — resume in this order
 
-1. Inspect the current local Git state before changing files. Do not overwrite, reset, or discard uncommitted user work.
-2. Start the local API and verify `GET http://127.0.0.1:4000/api/v1/health`.
-3. Inspect `Test-RoomCode-Preview-And-Claim.ps1`, then execute it against the local backend.
-4. Review the actual output. Fix failures at the responsible API/DTO/frontend layer; rerun until the test result is evidenced.
-5. Perform the browser-level API-mode Preview → Claim flow and record its real result.
-6. Only after FE-3 verification passes, update this checkpoint and choose the next milestone with the user. Do not start FE-4 or Admin Console implementation as a substitute for completing FE-3 verification.
+1. Complete FE3_BROWSER_E2E_CHECKLIST_2026-12-11.md with two independent browser profiles; include post-refresh WAITING_FOR_PAYMENT confirmation for both participants.
+2. Verify a third isolated profile cannot read the room or preview/redeem the consumed Room Code.
+3. Re-run git -c core.safecrlf=false diff --check and record its exit code; review the final PR diff and changed-file list.
+4. Reconcile remaining documentation/status discrepancies without changing approved product requirements.
+5. Only after browser checks and diff review pass, mark FE-3 VERIFIED/CLOSED. Then proceed to FE-4 Payment sandbox. Do not merge PR #8 before its review/closeout gates pass.
 
-Do not delete the existing local test data or database as a shortcut. Use isolated test principals/rooms and preserve data unless a specific cleanup is deliberately designed and approved.
+Do not delete local test data or the database as a shortcut. Use isolated test principals/rooms and preserve data unless a specific cleanup is deliberately designed and approved.
 
 ## 11. Older documentation that must be read with care
 
@@ -174,11 +178,23 @@ Some existing documentation still contains stale implementation status or contra
 - `docs/engineering/API_INTEGRATION_CONTRACT.md` contains a malformed control character in the `mock`/`api` introduction, stale mock/localStorage-only wording, and duplicate/conflicting section numbering/status text. Use this handoff for the current implemented frontend/API boundary until that contract is cleaned up.
 - `docs/engineering/FRONTEND_README.md`, `FRONTEND_ARCHITECTURE.md`, and `FRONTEND_VERIFICATION.md` contain earlier mock-only or authoring-stage descriptions that may not reflect the merged API work.
 - `docs/g0/README_G0_v1.2.md` and parts of `docs/g0/Architecture_Contract_G0_v1.2.md` contain implementation-status text that predates the latest backend/frontend slice. Their approved product decisions remain useful, but do not use their stale status paragraphs as proof of what is or is not implemented.
-- `docs/engineering/FE3_IMPLEMENTATION_STATUS_2026-12-10.md` correctly says FE-3 is implemented but not tested. Its branch field records the original feature branch; the implementation has since been merged into `main` by PR #5.
+- `docs/engineering/FE3_IMPLEMENTATION_STATUS_2026-12-10.md` is updated on the PR #8 branch to reflect user-reported API/lifecycle PASS results and the still-pending full Browser E2E.
 - `docs/g0/G0_v1.2_Decision_Log.md` remains the place to consult for approved user decisions. Its implementation checkpoint should be reconciled with actual test output when FE-3 is verified.
 
 Do not mass-edit these older documents during the next FE-3 test task. First verify the code and record test evidence; documentation cleanup can then be planned as a separate, controlled change.
 
 ---
 
-**Continuation rule:** Start the next session by reading this file, confirm the local branch/worktree state, and resume at **FE-3 integration verification — NOT RUN**. Do not claim progress beyond the evidence recorded here.
+**Continuation rule:** FE-3 API and lifecycle checks are user-reported PASS; full two-profile Browser E2E and a confirmed git diff --check exit code are the remaining closeout gates. Do not mark FE-3 closed or begin FE-4 implementation until those gates pass.
+
+## Verification addendum — 2026-12-11
+
+The following local results were subsequently reported by the user and supersede the earlier FE-3 Preview → Claim “NOT RUN” entry above:
+
+- `pnpm check`: PASS (frontend structure, typecheck, lint, web build, API typecheck/build).
+- `Test-Room-Claim-State-Sync.ps1`: PASS; both members and both room lists show `WAITING_FOR_PAYMENT`, both persisted terms acceptances are visible, roles are server-derived, and private fields are not returned.
+- `Test-RoomLifecycle-And-Preview.ps1`: PASS for the exercised `WAITING_FOR_PARTICIPANT` expiry and code-pool cases.
+- `Test-RoomCode-Preview-And-Claim.ps1`: PASS.
+- `Test-RoomCode-OneTime-Claim.ps1`: PASS, including concurrent claimant exclusivity.
+
+The extended lifecycle hardening test was run locally on 2026-12-11 and passed. It covered expiry of a claimed `WAITING_FOR_PAYMENT` room and Room Code release for `COMPLETED` and `CANCELLED`. The latter cases use a guarded local DB helper only to exercise the database trigger; they do not prove the business transition API. Two-profile Browser E2E remains pending. **FE-3 is not yet closed.**

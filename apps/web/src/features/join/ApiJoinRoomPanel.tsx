@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
 import { Icon } from "@/components/ui/Icon";
-import { SectionHeading } from "@/components/ui/SectionHeading";
 import { formatMoney, formatDateTime } from "@/lib/format";
 import { getRoomCodeCandidate } from "@/lib/room-reference";
 import { roomCodeApi } from "@/infrastructure/http/room-code-api";
@@ -34,6 +33,7 @@ export function ApiJoinRoomPanel() {
   const [displayName, setDisplayName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [phoneShareConsent, setPhoneShareConsent] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   const [error, setError] = useState("");
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -73,6 +73,11 @@ export function ApiJoinRoomPanel() {
     event.preventDefault();
 
     if (!preview || submitting) return;
+
+    if (!termsAccepted) {
+      setError("Bạn cần xác nhận đã đọc và đồng ý với toàn bộ điều kiện giao dịch.");
+      return;
+    }
 
     if (!displayName.trim()) {
       setError("Nhập tên hiển thị để hai bên dễ nhận biết.");
@@ -117,6 +122,7 @@ export function ApiJoinRoomPanel() {
     setDisplayName("");
     setPhoneNumber("");
     setPhoneShareConsent(false);
+    setTermsAccepted(false);
   };
 
   const joiningRole = preview
@@ -288,6 +294,16 @@ export function ApiJoinRoomPanel() {
 
                 <div className="divider"/>
 
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(event) => setTermsAccepted(event.target.checked)}
+                    required
+                  />
+                  Tôi xác nhận đã đọc và đồng ý với toàn bộ điều kiện giao dịch ở trên.
+                </label>
+
                 <Field
                   label="Tên hiển thị"
                   name="display-name"
@@ -346,9 +362,9 @@ export function ApiJoinRoomPanel() {
 
                 <Button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !termsAccepted}
                 >
-                  {submitting ? "Đang xác nhận…" : "Xác nhận tham gia"}
+                  {submitting ? "Đang xác nhận…" : "Đồng ý điều kiện và tham gia"}
                 </Button>
               </div>
             </form>
