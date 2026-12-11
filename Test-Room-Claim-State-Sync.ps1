@@ -79,7 +79,7 @@ Assert-Test (@($claimantRoom.participants | Where-Object { $_.displayName -eq 'F
 $creatorUnaccepted = @($creatorRoom.participants | Where-Object { $_.termsAccepted -ne $true -or [string]::IsNullOrWhiteSpace([string]$_.termsAcceptedAt) })
 $claimantUnaccepted = @($claimantRoom.participants | Where-Object { $_.termsAccepted -ne $true -or [string]::IsNullOrWhiteSpace([string]$_.termsAcceptedAt) })
 Assert-Test ($creatorUnaccepted.Count -eq 0) 'Creator sees both persisted terms acceptances'
-Assert-Test ($claimantUnaccepted.Count -eq 0) 'Claimant sees both persisted terms acceptances' 
+Assert-Test ($claimantUnaccepted.Count -eq 0) 'Claimant sees both persisted terms acceptances'
 
 Write-Host "`n===== 5. BOTH ROOM LISTS REFLECT THE NEW STATE =====" -ForegroundColor Cyan
 $creatorRooms = Invoke-RestMethod -Uri "$ApiBaseUrl/rooms" -Method Get -WebSession $creator.Session -TimeoutSec 15
