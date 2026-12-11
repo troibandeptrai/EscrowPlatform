@@ -4,12 +4,13 @@
 > Version: 1.2
 > Supersedes: G0 v1.1 and G0 v1.0
 > Date: 2026-12-08
+> Latest approved amendment: 2026-12-11 (room-scoped participant bank destinations)
 > Product: Web-only MVP; future Zalo integration may consume the same API but is out of MVP scope.
 > Financial mode: mock/sandbox only.
 
 ## 1. Status and authority
 
-This v1.2 contract carries forward all approved G0 v1.1 decisions and adds the unified staff Admin Console, Seller payout destination profiles, controlled manual payout operations, reconciliation, Admin MFA/audit, and expanded security requirements. It supersedes conflicting assumptions in v1.1 and v1.0. The Admin and finance capabilities described here are architecture/product requirements; they do not enable live-money operations in the current prototype.
+This v1.2 contract carries forward all approved G0 v1.1 decisions and adds the unified staff Admin Console, room-scoped participant bank destinations, controlled manual payout operations, reconciliation, Admin MFA/audit, and expanded security requirements. The 2026-12-11 amendment supersedes the earlier profile-based multi-account bank destination design. The Admin and finance capabilities described here are architecture/product requirements; they do not enable live-money operations in the current prototype.
 
 It authorizes product design and local/sandbox implementation only. It does not authorize accepting or holding real funds, operating escrow, or issuing real payouts/refunds.
 
@@ -223,18 +224,19 @@ Minimum event types:
 - Fee config changes are restricted to a protected deployment/secret-management change-control process, audited and outside the Admin Console. This is not a second in-app staff role.
 - Exact calculation method/thresholds/caps remain open; temporary values can be introduced only after user approves a formula.
 
-## 8.1 Seller payout destination profiles
+## 8.1 Room-scoped participant bank destinations
 
-- A Seller may save multiple receiving bank accounts and designate one default account.
-- The Seller selects the receiving account for each room; the selected account is snapshotted as a versioned room payout destination.
-- If the room creator selects Seller, the receiving account is collected before the room is published and the invitation is issued. If the invitee is assigned Seller, the account is collected after the server confirms the assigned role and before the invitee completes Join.
-- Required fields are the bank identifier selected from a maintained bank catalogue, account number, and account-holder name. The platform must not ask for a bank password, PIN, card security code, or banking OTP.
-- Validate field format, but do not claim account ownership is verified unless a supported bank/provider verification capability actually confirms it. Otherwise mark the destination as unverified or manually reviewed.
-- Store payout profiles separately from room destinations. Preserve the exact selected destination version for each room and payout; profile edits must never silently rewrite a historical room destination.
+- Each participant supplies exactly one bank destination for each room. The destination belongs to that participant's membership in that room; it is not a reusable user-profile bank account.
+- Do not implement a profile-level list of saved bank accounts, a default account, or selection/reuse of a destination saved for another room.
+- The room creator enters their own destination during room creation. The invited participant enters their own destination after the backend derives the opposite Buyer/Seller role and before the claim/join flow completes.
+- Required fields are the bank identifier, account number, and account-holder name. The exact bank catalogue source and account-ownership verification capability remain open decisions. Never claim ownership is verified unless a supported bank/provider capability actually confirms it.
+- The Seller's destination is reserved as the intended destination for a future Seller payout. The Buyer's destination is retained only as a potential destination for a future refund workflow if that workflow is separately approved and mutually authorized.
+- Participant bank destinations are not the provider collection account and are not a source for constructing the Buyer payment QR. A Payment Intent/QR is a separate backend/provider-issued object.
+- Preserve the exact room-scoped destination snapshot for that room. It must not be changed by edits to another room or any user profile.
+- A destination change after transaction activation, if permitted by a separately approved workflow, requires step-up authentication, an audit event, notice to the other participant, destination review/re-verification, and a payout/refund hold until review is complete.
 - Encrypt account numbers at rest using keys managed outside the application database. Mask account numbers in normal UI, logs, notifications, exports, and audit records.
-- Full account-number reveal is restricted to an authorized payout action, requires recent re-authentication and a recorded reason, and generates an audit event.
-- After mutual terms acceptance or transaction activation, changing the payout destination requires step-up authentication, an audit event, notification to the other participant, and destination re-verification/review. The existing room snapshot remains immutable. Place payout on hold until the new destination has passed the required review.
-- A destination change must not change the agreed transaction amount, fee quote, or ledger history.
+- Full account-number reveal is restricted to an authorized action, requires recent re-authentication and a recorded reason, and generates an audit event. Never request a bank password, PIN, card security code, or banking OTP.
+- Account ownership remains unverified unless a supported bank/provider capability actually confirms it. Otherwise mark the destination unverified or manually reviewed.
 
 ## 8.2 Unified Admin Console
 
@@ -372,7 +374,7 @@ Use token-bucket or sliding-window policies, generic responses where enumeration
 | Disputes | Dispute state and time-limited, read-only Admin case access |
 | Admin Console | One staff-only `/admin` surface and one `ADMIN` staff role across all Admin functions |
 | Finance Operations | Payout eligibility, maker-checker approval, manual payout records, payout state machine |
-| Seller Payout Destinations | Encrypted Seller bank profiles, profile versions, immutable room destination snapshots |
+| Participant Bank Destinations | Encrypted room-scoped bank destinations for each participant; one destination per participant per room, no reusable profile/default |
 | Reconciliation | Provider/bank reconciliation, exceptions, duplicate prevention, settlement verification |
 | Notifications | In-app, browser, optional verified email |
 | Audit | Admin access, MFA/security events, sensitive-data access, payout and reconciliation actions |
@@ -441,7 +443,7 @@ Exact columns, constraints, and indexes are specified in G3 API/Database Contrac
 - Admin uses a dedicated staff identity/session boundary, mandatory MFA, recent step-up authentication for sensitive actions, and deny-by-default server-side authorization on every request.
 - The Admin Console has one ADMIN role. High-risk payout approval uses two distinct Admin accounts; no actor can approve their own payout request.
 - Dispute ID is never authorization. Each Admin case access is validated server-side, time-scoped, reasoned, read-only, and audited.
-- Seller bank-account data is encrypted at rest, masked by default, versioned, excluded from ordinary logs, and revealed only for an authorized, recently authenticated payout action.
+- Participant bank-destination data is room-scoped (one destination per participant per room), encrypted at rest, masked by default, versioned, excluded from ordinary logs, and revealed only for an authorized, recently authenticated action.
 - Payout and settlement transitions are idempotent and transactionally protected against replay, race conditions, and double payout. SETTLED requires independent reconciliation evidence.
 - IP, User-Agent, and browser fingerprint are non-authoritative risk signals, not identity factors. Apply minimization and retention controls.
 - Production browser source maps are disabled and optimized assets are shipped as a casual-inspection deterrent only; all meaningful security controls remain server-side.
@@ -450,14 +452,14 @@ Exact columns, constraints, and indexes are specified in G3 API/Database Contrac
 
 ## 13. Delivery roadmap (supersedes old foundation-first sequence)
 
-- **G0 v1.2:** Product/architecture baseline including unified Admin Console, Seller payout destinations, manual payout controls, reconciliation, and security requirements.
+- **G0 v1.2:** Product/architecture baseline including unified Admin Console, room-scoped participant bank destinations, manual payout controls, reconciliation, and security requirements.
 - **G1:** Complete the public/user sitemap, journeys, wireframes, design system, and responsive UX specification.
 - **G1.1:** Design the unified staff Admin Console UX, including finance dashboard, payout queue, reconciliation, dispute-ID access, and audit/security views.
 - **G2:** Update the Next.js user frontend using mock data and mock services.
 - **G2.1:** Update the Admin Console frontend prototype using mock finance/payout data; no live bank transfer.
 - **G3:** API contracts, database schema, payout/ledger state machines, and a threat model covering Admin and financial operations.
 - **G4:** Backend foundation, staff identity/MFA, anonymous identity, sessions, and recovery.
-- **G5:** Rooms, terms, transaction state machine, chat, events, realtime, and Seller payout-profile persistence.
+- **G5:** Rooms, terms, transaction state machine, chat, events, realtime, and room-scoped participant bank-destination persistence.
 - **G6:** Payment sandbox, immutable ledger, payout simulation, manual payout records, reconciliation, and refund simulation.
 - **G7:** Notifications, scoped dispute access, unified Admin Console APIs, and protected backend configuration.
 - **G8:** Security testing, end-to-end integration, reconciliation testing, and operational readiness.

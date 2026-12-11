@@ -39,7 +39,11 @@ Status: **PARTIAL MANUAL SPOT-CHECK; FULL CHECKLIST PENDING.** The user reported
 - Do not overwrite or discard the user's pre-existing local changes.
 - No commit, push, merge, reset, rebase, or branch switch is performed by the scripts in this checkpoint.
 
-## 5. FE-3 closeout gate
+## 5. Diff-check result
+
+The captured git diff --check output contained LF-to-CRLF working-copy warnings but did not include an explicit exit code. This record therefore does not mark the diff check as PASS. Re-run git -c core.safecrlf=false diff --check in the local repository and record the exit code and any whitespace findings.
+
+## 6. FE-3 closeout gate
 
 FE-3 must remain **OPEN** until all of the following have actual evidence:
 
