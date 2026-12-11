@@ -52,6 +52,7 @@ export const roomParticipants = pgTable("room_participants", {
   displayName: varchar("display_name", { length: 100 }).notNull(),
   phoneNumber: varchar("phone_number", { length: 32 }).notNull(),
   phoneShareConsent: boolean("phone_share_consent").notNull().default(false),
+  termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
   joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
   isActive: boolean("is_active").notNull().default(true),
 }, (table) => [

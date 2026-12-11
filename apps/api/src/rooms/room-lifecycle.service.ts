@@ -4,7 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from "@nestjs/common";
-import { and, asc, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
 import { rooms } from "../database/schema";
 
@@ -57,10 +57,22 @@ export class RoomLifecycleService implements OnModuleInit, OnModuleDestroy {
       const now = new Date();
 
       return await this.database.db.transaction(async (tx) => {
+        // Repair rooms claimed by the earlier FE-3 implementation, which
+        // consumed the Room Code but left the status at WAITING_FOR_PARTICIPANT.
+        await tx.update(rooms)
+          .set({ status: "WAITING_FOR_PAYMENT" })
+          .where(and(
+            eq(rooms.status, "WAITING_FOR_PARTICIPANT"),
+            isNotNull(rooms.joinCodeClaimedAt),
+            isNull(rooms.codeReleasedAt),
+          ));
+
+
+
         const candidates = await tx.select({
           id: rooms.id,
         }).from(rooms).where(and(
-          eq(rooms.status, "WAITING_FOR_PARTICIPANT"),
+          inArray(rooms.status, ["WAITING_FOR_PARTICIPANT", "TERMS_PENDING", "WAITING_FOR_PAYMENT"]),
           lte(rooms.setupExpiresAt, now),
           isNull(rooms.codeReleasedAt),
         )).orderBy(asc(rooms.setupExpiresAt))
@@ -74,7 +86,7 @@ export class RoomLifecycleService implements OnModuleInit, OnModuleDestroy {
             .set({ status: "EXPIRED" })
             .where(and(
               eq(rooms.id, candidate.id),
-              eq(rooms.status, "WAITING_FOR_PARTICIPANT"),
+              inArray(rooms.status, ["WAITING_FOR_PARTICIPANT", "TERMS_PENDING", "WAITING_FOR_PAYMENT"]),
               lte(rooms.setupExpiresAt, now),
               isNull(rooms.codeReleasedAt),
             ))

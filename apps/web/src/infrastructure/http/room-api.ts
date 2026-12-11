@@ -2,6 +2,7 @@ import type { CreateRoomInput, RoomStatus, RoomTerms } from "@/domain/models";
 import type {
   ApiCreatedRoom,
   ApiRoomDetail,
+  ApiRoomParticipant,
   ApiRoomSummary,
 } from "@/domain/api-room";
 import { apiClient } from "@/infrastructure/http/api-client";
@@ -174,11 +175,49 @@ function parseRoomSummary(value: unknown): ApiRoomSummary {
 
 function parseRoomDetail(value: unknown): ApiRoomDetail {
   const record = asRecord(value, "room detail");
-
-  return parseRoomSummary({
+  const summary = parseRoomSummary({
     ...record,
     role: null,
   });
+
+  if (!Array.isArray(record.participants) || record.participants.length < 1 || record.participants.length > 2) {
+    throw new Error("Backend trả về danh sách thành viên không hợp lệ.");
+  }
+
+  const participants: ApiRoomParticipant[] = record.participants.map((value, index) => {
+    const participant = asRecord(value, `participant ${index + 1}`);
+    const role = participant.role;
+
+    if (role !== "BUYER" && role !== "SELLER") {
+      throw new Error("Backend trả về vai trò thành viên không hợp lệ.");
+    }
+
+    if (typeof participant.isCurrentUser !== "boolean") {
+      throw new Error("Backend trả về cờ thành viên hiện tại không hợp lệ.");
+    }
+
+    if (typeof participant.termsAccepted !== "boolean") {
+      throw new Error("Backend trả về trạng thái đồng ý điều kiện không hợp lệ.");
+    }
+
+    return {
+      role,
+      displayName: requiredString(participant.displayName, `participants[${index}].displayName`),
+      joinedAt: isoDate(participant.joinedAt, `participants[${index}].joinedAt`),
+      termsAcceptedAt: nullableIsoDate(participant.termsAcceptedAt, `participants[${index}].termsAcceptedAt`),
+      termsAccepted: participant.termsAccepted,
+      isCurrentUser: participant.isCurrentUser,
+    };
+  });
+
+  if (new Set(participants.map((participant) => participant.role)).size !== participants.length) {
+    throw new Error("Backend trả về thành viên trùng vai trò.");
+  }
+
+  return {
+    ...summary,
+    participants,
+  };
 }
 
 function parseCreatedRoom(value: unknown): ApiCreatedRoom {

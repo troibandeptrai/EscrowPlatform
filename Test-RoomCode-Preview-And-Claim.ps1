@@ -168,6 +168,7 @@ try {
         displayName = "FE-3 Test Claimant"
         phoneNumber = "0911111111"
         phoneShareConsent = $false
+        termsAccepted = $true
     }
 
     $ClaimResponse = Invoke-TestApi `

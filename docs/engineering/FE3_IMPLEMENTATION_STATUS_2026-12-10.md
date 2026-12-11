@@ -74,3 +74,15 @@ Do not start FE-4, transaction workspace expansion, or Admin Console implementat
 ---
 
 **Checkpoint:** Code implementation is present. FE-3 integration verification is pending.
+
+## Verification addendum — 2026-12-11
+
+The earlier “NOT TESTED” wording above is superseded for the API behaviors exercised by the user on the local worktree:
+
+- `pnpm check`: PASS.
+- `Test-Room-Claim-State-Sync.ps1`: PASS with `WAITING_FOR_PAYMENT` in both members' room details and lists, role synchronization, persisted terms acceptance, and private-field omission.
+- `Test-RoomLifecycle-And-Preview.ps1`: PASS for the cases exercised.
+- `Test-RoomCode-Preview-And-Claim.ps1`: PASS.
+- `Test-RoomCode-OneTime-Claim.ps1`: PASS, including concurrent claim exclusivity.
+
+The extended lifecycle hardening test subsequently passed locally on 2026-12-11, including claimed `WAITING_FOR_PAYMENT` expiry and `COMPLETED`/`CANCELLED` Room Code release through the guarded local DB helper (database-trigger coverage only). The two-profile Browser E2E remains pending; **FE-3 remains open.**

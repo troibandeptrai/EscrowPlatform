@@ -182,3 +182,15 @@ Do not mass-edit these older documents during the next FE-3 test task. First ver
 ---
 
 **Continuation rule:** Start the next session by reading this file, confirm the local branch/worktree state, and resume at **FE-3 integration verification — NOT RUN**. Do not claim progress beyond the evidence recorded here.
+
+## Verification addendum — 2026-12-11
+
+The following local results were subsequently reported by the user and supersede the earlier FE-3 Preview → Claim “NOT RUN” entry above:
+
+- `pnpm check`: PASS (frontend structure, typecheck, lint, web build, API typecheck/build).
+- `Test-Room-Claim-State-Sync.ps1`: PASS; both members and both room lists show `WAITING_FOR_PAYMENT`, both persisted terms acceptances are visible, roles are server-derived, and private fields are not returned.
+- `Test-RoomLifecycle-And-Preview.ps1`: PASS for the exercised `WAITING_FOR_PARTICIPANT` expiry and code-pool cases.
+- `Test-RoomCode-Preview-And-Claim.ps1`: PASS.
+- `Test-RoomCode-OneTime-Claim.ps1`: PASS, including concurrent claimant exclusivity.
+
+The extended lifecycle hardening test was run locally on 2026-12-11 and passed. It covered expiry of a claimed `WAITING_FOR_PAYMENT` room and Room Code release for `COMPLETED` and `CANCELLED`. The latter cases use a guarded local DB helper only to exercise the database trigger; they do not prove the business transition API. Two-profile Browser E2E remains pending. **FE-3 is not yet closed.**

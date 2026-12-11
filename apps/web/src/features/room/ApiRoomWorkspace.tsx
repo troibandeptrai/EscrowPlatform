@@ -50,6 +50,9 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
   }
 
   const status = ROOM_STATUS_META[room.status];
+  const participantsByRole = new Map(
+    room.participants.map((participant) => [participant.role, participant] as const),
+  );
 
   return (
     <div className="page-stack">
@@ -81,6 +84,40 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
             <div className="summary-row"><span>Hết hạn thiết lập</span><strong>{formatDateTime(room.setupExpiresAt)}</strong></div>
             <div className="summary-row"><span>Claim lúc</span><strong>{room.joinCodeClaimedAt ? formatDateTime(room.joinCodeClaimedAt) : "Chưa claim"}</strong></div>
             <div className="summary-row"><span>Room Code được thu hồi</span><strong>{room.codeReleasedAt ? formatDateTime(room.codeReleasedAt) : "Chưa thu hồi"}</strong></div>
+          </Card>
+
+          <Card className="card--md">
+            <div className="panel-title">
+              <div><h2>Thành viên</h2><p>Hai vị trí Buyer và Seller trong phòng.</p></div>
+              <Badge tone={room.participants.length === 2 ? "success" : "warning"}>
+                {room.participants.length}/2 đã tham gia
+              </Badge>
+            </div>
+            <div className="participant-list">
+              {(["BUYER", "SELLER"] as const).map((role) => {
+                const member = participantsByRole.get(role);
+                const roleLabel = role === "BUYER" ? "Người mua" : "Người bán";
+
+                return (
+                  <div className="participant-item" key={role}>
+                    <span className="participant-avatar">
+                      {member?.displayName.slice(0, 1).toUpperCase() ?? (role === "BUYER" ? "M" : "B")}
+                    </span>
+                    <span className="participant-item__copy">
+                      <strong>{member?.displayName ?? `Chưa có ${roleLabel.toLowerCase()}`}</strong>
+                      <span>{roleLabel}{member?.isCurrentUser ? " · Bạn" : ""}</span>
+                      {member && <span>Tham gia lúc {formatDateTime(member.joinedAt)}</span>}
+                      {member && <span>{member.termsAccepted ? "Đã đồng ý điều kiện" : "Chưa đồng ý điều kiện"}</span>}
+                    </span>
+                    <span className="participant-item__right">
+                      {member
+                        ? <Badge tone="success">Đã tham gia</Badge>
+                        : <Badge tone="warning">Đang chờ</Badge>}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </Card>
 
           <Card className="card--md">
