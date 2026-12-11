@@ -91,6 +91,12 @@ try {
         displayName = "FE-3 Test Creator"
         phoneNumber = "0900000000"
         phoneShareConsent = $false
+        bankDestination = @{
+            bankCode = "TEST-BANK-01"
+            bankName = "Synthetic Test Bank"
+            accountNumber = "123456789012"
+            accountHolderName = "TEST ACCOUNT HOLDER"
+        }
     }
 
     $CreatedResponse = Invoke-TestApi `
@@ -168,6 +174,12 @@ try {
         displayName = "FE-3 Test Claimant"
         phoneNumber = "0911111111"
         phoneShareConsent = $false
+        bankDestination = @{
+            bankCode = "TEST-BANK-02"
+            bankName = "Synthetic Test Bank Two"
+            accountNumber = "223456789012"
+            accountHolderName = "SECOND TEST ACCOUNT HOLDER"
+        }
         termsAccepted = $true
     }
 

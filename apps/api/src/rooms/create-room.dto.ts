@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bankDestinationSchema } from "./bank-destination.dto";
 
 export const createRoomSchema = z.object({
   role: z.enum(["BUYER", "SELLER"]),
@@ -12,6 +13,7 @@ export const createRoomSchema = z.object({
   displayName: z.string().trim().min(1).max(100),
   phoneNumber: z.string().trim().min(1).max(32),
   phoneShareConsent: z.boolean(),
+  bankDestination: bankDestinationSchema,
 });
 
 export type CreateRoomDto = z.infer<typeof createRoomSchema>;

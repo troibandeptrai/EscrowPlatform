@@ -243,6 +243,9 @@ function parseCreatedRoom(value: unknown): ApiCreatedRoom {
 
 class RoomApi {
   async create(input: CreateRoomInput): Promise<ApiCreatedRoom> {
+    if (!input.bankDestination) {
+      throw new Error("Cần nhập tài khoản ngân hàng riêng cho phòng giao dịch.");
+    }
     const result = await apiClient.post<unknown>("/rooms", input);
     return parseCreatedRoom(result);
   }

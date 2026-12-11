@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bankDestinationSchema } from "./bank-destination.dto";
 
 export const claimRoomCodeSchema = z.object({
   roomCode: z.string().regex(
@@ -12,6 +13,7 @@ export const claimRoomCodeSchema = z.object({
   }, "Số điện thoại cần có từ 8 đến 15 chữ số."),
   phoneShareConsent: z.boolean(),
   termsAccepted: z.literal(true),
+  bankDestination: bankDestinationSchema,
 });
 
 export type ClaimRoomCodeDto = z.infer<typeof claimRoomCodeSchema>;

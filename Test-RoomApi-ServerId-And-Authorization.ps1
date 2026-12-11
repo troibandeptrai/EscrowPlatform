@@ -48,6 +48,12 @@ $RoomBody = @{
     displayName = "Smoke Test Buyer"
     phoneNumber = "0900000000"
     phoneShareConsent = $false
+    bankDestination = @{
+        bankCode = "TEST-BANK-01"
+        bankName = "Synthetic Test Bank"
+        accountNumber = "123456789012"
+        accountHolderName = "TEST ACCOUNT HOLDER"
+    }
 } | ConvertTo-Json -Depth 5
 
 $Created = Invoke-RestMethod -Method Post -Uri "$BaseUrl/rooms" -WebSession $SessionA -ContentType "application/json" -Body $RoomBody

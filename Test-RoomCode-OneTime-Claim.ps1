@@ -66,6 +66,12 @@ $RoomBody = @{
     displayName = "Claim Test Creator"
     phoneNumber = "0900000000"
     phoneShareConsent = $false
+    bankDestination = @{
+        bankCode = "TEST-BANK-01"
+        bankName = "Synthetic Test Bank"
+        accountNumber = "123456789012"
+        accountHolderName = "TEST ACCOUNT HOLDER"
+    }
 } | ConvertTo-Json -Depth 5
 
 $CreatedRoom = Invoke-RestMethod `
@@ -89,6 +95,12 @@ $ClaimBody = @{
     displayName = "Concurrent Claimant"
     phoneNumber = "0900000001"
     phoneShareConsent = $false
+    bankDestination = @{
+        bankCode = "TEST-BANK-02"
+        bankName = "Synthetic Test Bank Two"
+        accountNumber = "223456789012"
+        accountHolderName = "SECOND TEST ACCOUNT HOLDER"
+    }
     termsAccepted = $true
 } | ConvertTo-Json -Compress
 
@@ -262,6 +274,12 @@ $ReuseBody = @{
     displayName = "Third Claimant"
     phoneNumber = "0900000002"
     phoneShareConsent = $false
+    bankDestination = @{
+        bankCode = "TEST-BANK-03"
+        bankName = "Synthetic Test Bank Three"
+        accountNumber = "323456789012"
+        accountHolderName = "THIRD TEST ACCOUNT HOLDER"
+    }
     termsAccepted = $true
 } | ConvertTo-Json -Compress
 

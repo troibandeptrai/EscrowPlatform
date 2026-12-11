@@ -1,4 +1,5 @@
 import type {
+  BankDestinationInput,
   ParticipantRole,
   RoomStatus,
   RoomTerms,
@@ -36,6 +37,7 @@ export interface ApiRoomCodePreview {
     displayName: string;
     role: ParticipantRole;
   };
+  joiningRole: ParticipantRole;
   createdAt: string;
   setupExpiresAt: string;
 }
@@ -165,6 +167,10 @@ function parsePreview(value: unknown): ApiRoomCodePreview {
   if (creatorRole !== "BUYER" && creatorRole !== "SELLER") {
     throw new Error("Backend trả về vai trò người tạo không hợp lệ.");
   }
+  const joiningRole = record.joiningRole;
+  if (joiningRole !== "BUYER" && joiningRole !== "SELLER") {
+    throw new Error("Backend không trả về vai trò participant sẽ claim.");
+  }
 
   return {
     roomId,
@@ -184,6 +190,7 @@ function parsePreview(value: unknown): ApiRoomCodePreview {
       displayName: creatorName,
       role: creatorRole,
     },
+    joiningRole,
     createdAt: validDate(record.createdAt, "createdAt"),
     setupExpiresAt: validDate(
       record.setupExpiresAt,
@@ -230,6 +237,7 @@ class RoomCodeApi {
     displayName: string;
     phoneNumber: string;
     phoneShareConsent: boolean;
+    bankDestination: BankDestinationInput;
   }): Promise<ApiRoomClaimResult> {
     // Deliberately do not accept roomId or role from the client.
     const result = await apiClient.post<unknown>("/rooms/claim", {
@@ -238,6 +246,7 @@ class RoomCodeApi {
       phoneNumber: input.phoneNumber,
       phoneShareConsent: input.phoneShareConsent,
       termsAccepted: true,
+      bankDestination: input.bankDestination,
     });
 
     return parseClaimResult(result);

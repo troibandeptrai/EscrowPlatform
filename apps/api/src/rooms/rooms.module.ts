@@ -6,9 +6,10 @@ import { AdminAuditService } from "./admin-audit.service";
 import { EndUserOnlyGuard } from "./end-user-only.guard";
 import { RoomCodeClaimService } from "./room-code-claim.service";
 import { RoomLifecycleService } from "./room-lifecycle.service";
+import { BankDestinationService } from "./bank-destination.service";
 
 @Module({
   controllers: [RoomsController, RoomResourceController],
-  providers: [RoomsService, RoomMembershipGuard, RoomCodeClaimService, AdminAuditService, EndUserOnlyGuard, RoomLifecycleService],
+  providers: [RoomsService, RoomMembershipGuard, RoomCodeClaimService, AdminAuditService, EndUserOnlyGuard, RoomLifecycleService, BankDestinationService],
 })
 export class RoomsModule {}

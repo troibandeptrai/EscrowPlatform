@@ -9,6 +9,7 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useApiRoom } from "@/features/rooms/useApiRooms";
 import { ROOM_STATUS_META } from "@/domain/rules";
 import { formatDateTime, formatMoney } from "@/lib/format";
+import { BankDestinationPanel } from "@/features/room/BankDestinationPanel";
 
 interface ApiRoomWorkspaceProps {
   roomId: string;
@@ -65,7 +66,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
       <SectionHeading
         eyebrow="Dữ liệu phòng từ Backend"
         title={room.terms.title}
-        description="Chi tiết được truy xuất từ API có kiểm tra phiên và membership. Các thao tác nghiệp vụ sẽ được tích hợp ở FE-4."
+        description="Chi tiết được truy xuất từ API có kiểm tra phiên và membership. Tài khoản ngân hàng của bạn được lưu riêng theo phòng và chỉ hiển thị dạng che."
         action={<Badge tone={status.tone} dot>{status.label}</Badge>}
       />
 
@@ -120,6 +121,8 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
             </div>
           </Card>
 
+          <BankDestinationPanel roomId={room.roomId} roomStatus={room.status} />
+
           <Card className="card--md">
             <div className="panel-title"><div><h2>Điều kiện giao dịch</h2><p>Dữ liệu điều kiện đã được lưu ở Backend.</p></div></div>
             <div className="terms-detail-list">
@@ -142,7 +145,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
             </div>
             <div className="notice notice--warning">
               <Icon name="info" size={17}/>
-              <p>Điều kiện, chat, thanh toán, bàn giao và tranh chấp chưa có đầy đủ API thao tác. Không có nút nào ở trang này giả lập thành công.</p>
+              <p>Thanh toán, chat, bàn giao và tranh chấp chưa có đầy đủ API thao tác. Không có nút nào ở trang này giả lập thành công.</p>
             </div>
             <Button block variant="outline" onClick={() => void reload()}>
               <Icon name="refresh" size={14}/> Tải lại dữ liệu
