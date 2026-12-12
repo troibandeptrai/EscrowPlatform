@@ -85,6 +85,20 @@ class BankDestinationApi {
     );
     return parseSafeResponse(result);
   }
+
+  async updateMine(
+    roomId: string,
+    input: BankDestinationInput,
+  ): Promise<MyBankDestinationResponse> {
+    const result = await apiClient.request<unknown>(
+      `/rooms/${encodeURIComponent(roomId)}/bank-destination`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      },
+    );
+    return parseSafeResponse(result);
+  }
 }
 
 export const bankDestinationApi = new BankDestinationApi();

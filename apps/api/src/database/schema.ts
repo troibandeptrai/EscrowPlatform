@@ -84,6 +84,24 @@ export const participantBankDestinations = pgTable("participant_bank_destination
   index("participant_bank_destinations_room_idx").on(table.roomId),
 ]);
 
+export const bankDestinationAuditLogs = pgTable("bank_destination_audit_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  actorPrincipalId: uuid("actor_principal_id").notNull()
+    .references(() => principals.id, { onDelete: "restrict" }),
+  roomId: uuid("room_id").notNull(),
+  participantId: uuid("participant_id").notNull(),
+  action: varchar("action", { length: 64 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  foreignKey({
+    name: "bank_destination_audit_logs_room_participant_fk",
+    columns: [table.participantId, table.roomId],
+    foreignColumns: [roomParticipants.id, roomParticipants.roomId],
+  }).onDelete("restrict"),
+  index("bank_destination_audit_logs_room_created_idx").on(table.roomId, table.createdAt),
+  index("bank_destination_audit_logs_actor_created_idx").on(table.actorPrincipalId, table.createdAt),
+]);
+
 export const availableRoomCodes = pgTable("available_room_codes", {
   code: varchar("code", { length: 8 }).primaryKey(),
   releasedAt: timestamp("released_at", { withTimezone: true }).notNull().defaultNow(),
@@ -115,6 +133,7 @@ export const schema = {
   rooms,
   roomParticipants,
   participantBankDestinations,
+  bankDestinationAuditLogs,
   availableRoomCodes,
   roomCodeClaimRateLimits,
   adminAuditLogs,
