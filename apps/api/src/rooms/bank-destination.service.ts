@@ -18,6 +18,7 @@ import {
   toSafeBankDestination,
 } from "./bank-destination.crypto";
 import { assertRoomIdInput, toPublicRoomId } from "./room-id";
+import { BankCatalogueService } from "./bank-catalogue.service";
 
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === "object"
@@ -26,9 +27,20 @@ function isUniqueViolation(error: unknown): boolean {
     && error.code === "23505";
 }
 
+export function canUpdateBankDestination(
+  roomStatus: string,
+  creatorPrincipalId: string,
+  principalId: string,
+): boolean {
+  return roomStatus === "WAITING_FOR_PARTICIPANT" && creatorPrincipalId === principalId;
+}
+
 @Injectable()
 export class BankDestinationService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly bankCatalogue: BankCatalogueService,
+  ) {}
 
   async getMine(publicRoomId: string, principalId: string) {
     const roomId = assertRoomIdInput(publicRoomId);
@@ -99,6 +111,7 @@ export class BankDestinationService {
     input: BankDestinationDto,
   ) {
     const roomId = assertRoomIdInput(publicRoomId);
+    const bankDestination = await this.bankCatalogue.validateDestination(input);
 
     try {
       await this.database.db.transaction(async (tx) => {
@@ -155,7 +168,7 @@ export class BankDestinationService {
           );
         }
 
-        const encrypted = encryptBankDestination(input, roomId, participant.id);
+        const encrypted = encryptBankDestination(bankDestination, roomId, participant.id);
         await tx.insert(participantBankDestinations).values({
           roomId,
           participantId: participant.id,
@@ -180,6 +193,7 @@ export class BankDestinationService {
     input: BankDestinationDto,
   ) {
     const roomId = assertRoomIdInput(publicRoomId);
+    const bankDestination = await this.bankCatalogue.validateDestination(input);
 
     await this.database.db.transaction(async (tx) => {
       // Lock the room first so destination updates serialize with room lifecycle changes.
@@ -212,12 +226,12 @@ export class BankDestinationService {
         );
       }
 
-      // The creator may edit during setup; both active participants may edit before payment.
-      const allowed = room.status === "WAITING_FOR_PAYMENT"
-        || (
-          room.status === "WAITING_FOR_PARTICIPANT"
-          && room.creatorPrincipalId === principalId
-        );
+      // Only the creator may change their destination before the second participant joins.
+      const allowed = canUpdateBankDestination(
+        room.status,
+        room.creatorPrincipalId,
+        principalId,
+      );
       if (!allowed) {
         throw new ConflictException(
           "Không thể thay đổi tài khoản ngân hàng sau khi phòng rời trạng thái thiết lập hoặc chờ thanh toán.",
@@ -237,7 +251,7 @@ export class BankDestinationService {
         );
       }
 
-      const encrypted = encryptBankDestination(input, roomId, participant.id);
+      const encrypted = encryptBankDestination(bankDestination, roomId, participant.id);
       const updated = await tx.update(participantBankDestinations)
         .set(encrypted)
         .where(and(

@@ -4,6 +4,7 @@ import { DatabaseModule } from "./database/database.module";
 import { IdentityModule } from "./identity/identity.module";
 import { SessionGuard } from "./identity/session.guard";
 import { RoomsModule } from "./rooms/rooms.module";
+import { PaymentsModule } from "./payments/payments.module";
 import { Public } from "./common/public.decorator";
 
 @Controller("health")
@@ -16,7 +17,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [DatabaseModule, IdentityModule, RoomsModule],
+  imports: [DatabaseModule, IdentityModule, RoomsModule, PaymentsModule],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: SessionGuard }],
 })

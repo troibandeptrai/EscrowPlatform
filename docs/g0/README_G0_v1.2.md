@@ -20,21 +20,15 @@ The Admin Console is one staff-only product surface at `/admin` with one `ADMIN`
 
 Room Code is the only invitation credential: `LP-` plus five case-sensitive alphanumeric characters. The first successful invitee claim consumes it. When a room is completed, expired, or cancelled, its code returns to the reusable pool; closed-room history remains internal and is no longer found by that code. No separate Invitation Token exists. See the 2026-12-10 amendment in the Decision Log.
 
-## Current implementation checkpoint — 2026-12-10
+## Current implementation checkpoint - 2026-12-12
 
-- Frontend remains a local mock/localStorage prototype; backend integration
-  is not yet complete.
-- The local NestJS/PostgreSQL backend vertical slice includes server-issued
-  Room IDs, browser sessions, membership-checked room reads, and the
-  authenticated Room Code One-Time Claim endpoint.
-- The claim concurrency smoke test passed with two independent principals:
-  one winner and one rejected claimant.
-- API smoke test passed all seven checks; full project `pnpm check` passed.
-+
-  adapter migration, and Admin UI integration remain outstanding.
-- The approved Admin rule is global room read access independent of
-  participant membership. Admin must not become a Buyer/Seller participant
-  or gain financial mutation rights merely through read access.
+- FE-3 Room Code Preview/One-Time Claim, participant consent, lifecycle, and full two-profile Browser E2E are VERIFIED / CLOSED based on user-reported checks and confirmation on 2026-12-12.
+- FE-4A room-scoped bank destinations and searchable catalogue/update UX have been merged.
+- FE-4A.1 bank-catalogue server validation and restricted destination-update policy have passed the user-run hardening test, API typecheck/build, full `pnpm check`, `git diff --check`, and browser checks on local branch `fix/fe4a-bank-destination-hardening-2026-12-12`.
+- FE-4A.1 remains local and uncommitted/unpushed. No DB migration was added in FE-4A.1.
+- The current frontend/API supports server-backed identity and room creation/list/detail/claim flows. Mock-only/demo areas must still be distinguished from API-backed functionality.
+- FE-4B is the next engineering milestone: backend Mock Payment Provider and Payment Intent. No live payment, custody, refund, payout, or settlement is authorized.
+
 
 ## Important financial boundary
 

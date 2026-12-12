@@ -6,7 +6,11 @@ import {
 } from "@nestjs/common";
 import { and, asc, eq, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
-import { rooms } from "../database/schema";
+import {
+  paymentIntentEvents,
+  paymentIntents,
+  rooms,
+} from "../database/schema";
 
 const SWEEP_INTERVAL_MS = 15_000;
 const SWEEP_BATCH_SIZE = 100;
@@ -43,9 +47,13 @@ export class RoomLifecycleService implements OnModuleInit, OnModuleDestroy {
         }
       })
       .catch((error: unknown) => {
-        this.logger.error(
-          error instanceof Error ? error.stack : String(error),
-        );
+        if (process.env.NODE_ENV === "production") {
+          this.logger.error("Room lifecycle processing failed.");
+        } else {
+          this.logger.error(
+            error instanceof Error ? error.stack : String(error),
+          );
+        }
       });
   }
 
@@ -82,6 +90,15 @@ export class RoomLifecycleService implements OnModuleInit, OnModuleDestroy {
         let expiredCount = 0;
 
         for (const candidate of candidates) {
+          const detectedIntent = await tx.select({
+            id: paymentIntents.id,
+          }).from(paymentIntents).where(and(
+            eq(paymentIntents.roomId, candidate.id),
+            eq(paymentIntents.status, "DETECTED"),
+          )).limit(1).for("update");
+
+          if (detectedIntent.length > 0) continue;
+
           const updated = await tx.update(rooms)
             .set({ status: "EXPIRED" })
             .where(and(
@@ -91,6 +108,41 @@ export class RoomLifecycleService implements OnModuleInit, OnModuleDestroy {
               isNull(rooms.codeReleasedAt),
             ))
             .returning({ id: rooms.id });
+
+          if (updated.length > 0) {
+            const intentsToExpire = await tx.select({
+              id: paymentIntents.id,
+              status: paymentIntents.status,
+            }).from(paymentIntents).where(and(
+              eq(paymentIntents.roomId, candidate.id),
+              inArray(paymentIntents.status, ["CREATED", "PENDING"]),
+            )).for("update");
+
+            for (const intent of intentsToExpire) {
+              const [expiredIntent] = await tx.update(paymentIntents)
+                .set({
+                  status: "EXPIRED",
+                  updatedAt: now,
+                })
+                .where(and(
+                  eq(paymentIntents.id, intent.id),
+                  eq(paymentIntents.status, intent.status),
+                ))
+                .returning({ id: paymentIntents.id });
+
+              if (!expiredIntent) continue;
+
+              await tx.insert(paymentIntentEvents).values({
+                paymentIntentId: intent.id,
+                roomId: candidate.id,
+                actorPrincipalId: null,
+                eventType: "PAYMENT_INTENT_EXPIRED",
+                fromStatus: intent.status,
+                toStatus: "EXPIRED",
+                metadata: { reason: "ROOM_SETUP_EXPIRED" },
+              });
+            }
+          }
 
           expiredCount += updated.length;
         }

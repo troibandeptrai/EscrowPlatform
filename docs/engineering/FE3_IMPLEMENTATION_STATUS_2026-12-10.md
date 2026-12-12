@@ -7,7 +7,7 @@ Pull Request: #8 — feat(fe3): verify participant consent and room lifecycle
 
 ## 1. Current status
 
-**API and extended lifecycle checks: PASS (user-run). Browser E2E: PARTIAL / PENDING. FE-3 remains OPEN.**
+**FE-3 VERIFIED / CLOSED - API, lifecycle, and full two-profile Browser E2E PASS (user-reported).**
 
 This document supersedes the earlier IMPLEMENTED LOCALLY — NOT TESTED and NOT RUN checkpoint wording from the 2026-12-10 implementation snapshot. Results are recorded from the user's local test output; they were not independently rerun by CI during this documentation update.
 
@@ -46,14 +46,14 @@ The user manually confirmed:
 - A third person could not join a full room.
 - A previously observed creation delay was not reproduced on a subsequent attempt.
 
-These results are partial manual spot-checks only. The complete two-profile browser checklist remains pending, including independent browser sessions, post-refresh status verification for both parties, and non-member direct room-read denial.
+On 2026-12-12, the user confirmed that every scenario in the full two-profile browser checklist passed: isolated sessions, preview without membership, claim with server-derived opposite role, shared WAITING_FOR_PAYMENT after refresh, non-member room-read denial, and consumed-code preview/reuse denial. This is recorded as user-reported manual acceptance evidence.
 
 Checklist: docs/engineering/FE3_BROWSER_E2E_CHECKLIST_2026-12-11.md.
 
 ## 5. Diff and closeout gates
 
-- git diff --check is NOT YET CONFIRMED. The captured console output showed line-ending warnings but did not include an explicit exit code.
-- FE-3 remains OPEN until the full two-profile Browser E2E checklist passes and the final diff check/change list is reviewed.
+- `git -c core.safecrlf=false diff --check`: PASS on the current local FE-4A.1 branch on 2026-12-12 (exit code 0). PR #8 containing the FE-3 source changes is merged.
+- The user confirmed the full two-profile Browser E2E checklist PASS on 2026-12-12, and the current branch diff check returned exit code 0. FE-3 is VERIFIED / CLOSED.
 - Do not treat database-trigger tests as evidence that production completion/cancellation business APIs exist.
 - Do not start FE-4 implementation on main before FE-3 closeout and review of PR #8.
 

@@ -1,4 +1,5 @@
 # EscrowPlatform — Current Implementation Status and Handoff
+> **Current-status notice (2026-12-12):** This dated snapshot is superseded by [`SESSION_HANDOFF_2026-12-12_FE3_FE4A_CLOSEOUT.md`](SESSION_HANDOFF_2026-12-12_FE3_FE4A_CLOSEOUT.md). FE-3 is now verified/closed based on the user's full Browser E2E confirmation. FE-4A.1 hardening and its tests are complete on a local, uncommitted branch. Do not use the older stopping point or next-step list below as the current work queue.
 
 **Snapshot date:** 2026-12-11
 **Repository:** `troibandeptrai/EscrowPlatform`  

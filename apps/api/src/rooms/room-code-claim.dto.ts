@@ -14,6 +14,6 @@ export const claimRoomCodeSchema = z.object({
   phoneShareConsent: z.boolean(),
   termsAccepted: z.literal(true),
   bankDestination: bankDestinationSchema,
-});
+}).strict();
 
 export type ClaimRoomCodeDto = z.infer<typeof claimRoomCodeSchema>;

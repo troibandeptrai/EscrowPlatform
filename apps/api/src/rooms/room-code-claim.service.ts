@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
 import {
@@ -14,7 +14,9 @@ import {
 } from "../database/schema";
 import type { ClaimRoomCodeDto } from "./room-code-claim.dto";
 import { encryptBankDestination } from "./bank-destination.crypto";
+import { BankCatalogueService } from "./bank-catalogue.service";
 import { toPublicRoomId } from "./room-id";
+import { decryptParticipantPersonalData, encryptParticipantPersonalData } from "../common/personal-data.crypto";
 
 const ROOM_UNAVAILABLE_MESSAGE =
   "Không tìm thấy phòng hoặc bạn không thể tham gia phòng này.";
@@ -35,7 +37,10 @@ export class RoomCodeClaimService {
   private readonly rateLimitSecret: string;
   private lastCleanupAt = 0;
 
-  constructor(private readonly database: DatabaseService) {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly bankCatalogue: BankCatalogueService,
+  ) {
     const configuredSecret = process.env.ROOM_CODE_RATE_LIMIT_SECRET;
 
     if (
@@ -120,8 +125,11 @@ export class RoomCodeClaimService {
 
     const activeParticipants = await this.database.db.select({
       principalId: roomParticipants.principalId,
+      id: roomParticipants.id,
       role: roomParticipants.role,
-      displayName: roomParticipants.displayName,
+      encryptedPersonalDataPayload: roomParticipants.encryptedPersonalDataPayload,
+      personalDataIv: roomParticipants.personalDataIv,
+      personalDataAuthTag: roomParticipants.personalDataAuthTag,
     }).from(roomParticipants).where(and(
       eq(roomParticipants.roomId, room.id),
       eq(roomParticipants.isActive, true),
@@ -137,8 +145,12 @@ export class RoomCodeClaimService {
       throw new NotFoundException(ROOM_UNAVAILABLE_MESSAGE);
     }
 
-    const terms = room.terms;
     const creator = activeParticipants[0];
+    const creatorPersonalData = decryptParticipantPersonalData(
+      creator,
+      room.id,
+      creator.id,
+    );
 
     // Explicit allowlist: never return phone numbers, principal IDs,
     // session information, or arbitrary database fields.
@@ -147,16 +159,9 @@ export class RoomCodeClaimService {
       roomCode: room.code,
       status: room.status,
       amount: room.amount,
-      terms: {
-        title: terms.title,
-        description: terms.description,
-        deliveryConditions: terms.deliveryConditions,
-        deliveryPeriodHours: terms.deliveryPeriodHours,
-        inspectionPeriodHours: terms.inspectionPeriodHours,
-        additionalTerms: terms.additionalTerms,
-      },
+      terms: room.terms,
       creator: {
-        displayName: creator.displayName,
+        displayName: creatorPersonalData.displayName,
         role: creator.role,
       },
       joiningRole: creator.role === "BUYER" ? "SELLER" : "BUYER",
@@ -176,6 +181,7 @@ export class RoomCodeClaimService {
       throw new NotFoundException(ROOM_UNAVAILABLE_MESSAGE);
     }
 
+    const bankDestination = await this.bankCatalogue.validateDestination(input.bankDestination);
     const now = new Date();
 
     try {
@@ -252,12 +258,17 @@ export class RoomCodeClaimService {
           throw new NotFoundException(ROOM_UNAVAILABLE_MESSAGE);
         }
 
+        const participantId = randomUUID();
+        const encryptedPersonalData = encryptParticipantPersonalData({
+          displayName: input.displayName,
+          phoneNumber: input.phoneNumber,
+        }, room.id, participantId);
         const [participant] = await tx.insert(roomParticipants).values({
+          id: participantId,
           roomId: room.id,
           principalId,
           role: joiningRole,
-          displayName: input.displayName,
-          phoneNumber: input.phoneNumber,
+          ...encryptedPersonalData,
           phoneShareConsent: input.phoneShareConsent,
           termsAcceptedAt: now,
           isActive: true,
@@ -268,7 +279,7 @@ export class RoomCodeClaimService {
         }
 
         const encryptedBankDestination = encryptBankDestination(
-          input.bankDestination,
+          bankDestination,
           room.id,
           participant.id,
         );

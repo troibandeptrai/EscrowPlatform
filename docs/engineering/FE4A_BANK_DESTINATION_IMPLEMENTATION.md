@@ -31,3 +31,13 @@
 ## Verification
 
 Run the migration, `pnpm check`, the FE-4A test script, the read-only local DB ciphertext inspection, and the existing FE-3 API tests after the patch is applied. The tests use synthetic bank records only. Passing local tests is not proof of bank account ownership, provider connectivity, or live-money capability.
+
+---
+
+## Superseding implementation status - 2026-12-12
+
+The original status above describes the initial FE-4A implementation before PR #11. It is retained as historical context. PR #11 subsequently delivered the searchable catalogue and destination update UI/API. FE-4A.1 on the local branch adds independent backend bank-catalogue validation and restricts PATCH to the room creator while the room is `WAITING_FOR_PARTICIPANT`; PATCH is rejected once the second participant joins. The original POST backfill remains limited to a missing destination.
+
+The user reported PASS for the FE-4A.1 hardening test, API typecheck/build, full `pnpm check`, `git diff --check`, and the corresponding browser scenarios on 2026-12-12. The FE-4A.1 branch is local and has not been committed or pushed. Bank account ownership is not verified, and all financial operations remain mock/sandbox only.
+
+See `FE4A_BANK_DESTINATION_UPDATE_IMPLEMENTATION_2026-12-12.md` and `SESSION_HANDOFF_2026-12-12_FE3_FE4A_CLOSEOUT.md` for the current policy and handoff.

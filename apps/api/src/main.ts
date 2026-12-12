@@ -3,8 +3,10 @@ import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import cookieParser from "cookie-parser";
 import { AppModule } from "./app.module";
+import { assertPersonalDataEncryptionKeyConfigured } from "./common/personal-data.crypto";
 
 async function bootstrap(): Promise<void> {
+  assertPersonalDataEncryptionKeyConfigured();
   const app = await NestFactory.create(AppModule);
   app.use(cookieParser());
 
@@ -38,6 +40,10 @@ async function bootstrap(): Promise<void> {
 }
 
 void bootstrap().catch((error: unknown) => {
-  process.stderr.write(`${error instanceof Error ? error.stack : String(error)}\n`);
+  if (process.env.NODE_ENV === "production") {
+    process.stderr.write("Escrow API startup failed. Check restricted server diagnostics.\n");
+  } else {
+    process.stderr.write(`${error instanceof Error ? error.stack : String(error)}\n`);
+  }
   process.exitCode = 1;
 });

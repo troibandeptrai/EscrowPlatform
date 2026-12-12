@@ -54,8 +54,7 @@ export function BankDestinationPanel({ roomId, roomStatus }: BankDestinationPane
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
   const [formError, setFormError] = useState<{ roomId: string; message: string } | null>(null);
   const error = formError?.roomId === roomId ? formError.message : loadError;
-  const canEditSavedDestination =
-    roomStatus === "WAITING_FOR_PARTICIPANT" || roomStatus === "WAITING_FOR_PAYMENT";
+  const canEditSavedDestination = roomStatus === "WAITING_FOR_PARTICIPANT";
   const editing = editingRoomId === roomId && canEditSavedDestination;
 
   const updateValues = (patch: Partial<BankDestinationInput>) => {
@@ -186,7 +185,7 @@ export function BankDestinationPanel({ roomId, roomStatus }: BankDestinationPane
               Chỉnh sửa tài khoản
             </Button>
           ) : (
-            <p className="fine-print">Tài khoản không thể thay đổi ở trạng thái phòng hiện tại.</p>
+            <p className="fine-print">Tài khoản được khóa sau khi người còn lại tham gia. Thay đổi sau thời điểm này cần quy trình xác minh riêng.</p>
           )}
         </div>
       )}

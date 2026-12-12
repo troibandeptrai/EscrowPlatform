@@ -4,11 +4,13 @@ A web-first transaction coordination platform. The current project baseline is d
 
 ## Current status
 
-- G0 architecture/product baseline: v1.2 consolidated, with a Room Code lifecycle amendment dated 2026-12-10.
-- Current invitation rule: one `LP-` code with five case-sensitive alphanumeric characters; first successful claim consumes it, and closed rooms release it to the reusable pool.
-- Next phase: finish G1 user-flow alignment, then G1.1 unified Admin Console UX and subsequent mock frontend work.
-- Backend and live payment integration are intentionally deferred.
-- Public brand name is undecided; `escrow-platform` is a technical working name only.
+- G0 v1.2 remains the approved product and architecture baseline. Live-money operations are not authorized.
+- FE-3 Room Code Preview/One-Time Claim, participant consent, lifecycle, and full two-profile Browser E2E are VERIFIED / CLOSED based on user-reported test results and the user's confirmation on 2026-12-12.
+- FE-4A room-scoped bank destinations and FE-4A catalogue/update UI were merged through PR #9 and PR #11.
+- FE-4A.1 security hardening is implemented and user-tested on local branch `fix/fe4a-bank-destination-hardening-2026-12-12`. All current work remains local and uncommitted/unpushed.
+- FE-4A.1 hardening tests and the relevant API/browser checks were user-reported PASS. The latest repository-wide `pnpm check` also passed after the FE-4B lifecycle changes.
+- FE-4B backend foundation is implemented locally: Payment Intent persistence, provider-neutral service, Mock Provider, fee-quote fail-closed behavior, and room-lifecycle synchronization. Policy, PostgreSQL, lifecycle, and HTTP/session tests passed on 2026-12-12.
+
 
 ## Documentation
 
@@ -31,4 +33,4 @@ See [`docs/g0/`](docs/g0/) for the approved G0 baseline:
 
 ## Next step
 
-Complete G1 user-flow alignment for the reusable Room Code, then design the unified Admin Console in G1.1. Continue frontend/backend work only against the approved contracts; live-money flows remain disabled.
+Continue FE-4B by approving and versioning the fee policy, retaining the integration tests as repeatable regression coverage, and designing provider callbacks and reconciliation. Keep frontend payment integration and all live-money operations disabled until their separate reviews are complete.
