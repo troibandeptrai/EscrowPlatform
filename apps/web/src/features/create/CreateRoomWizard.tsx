@@ -12,6 +12,7 @@ import { Icon } from "@/components/ui/Icon";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { formatMoney } from "@/lib/format";
 import { estimatePrototypeFee } from "@/domain/policies/fee-policy";
+import { BankDestinationFields } from "@/features/bank/BankDestinationFields";
 
 export function CreateRoomWizard() {
   const router = useRouter();
@@ -123,7 +124,7 @@ export function CreateRoomWizard() {
       || bankValues.accountHolderName.trim().length > 120
       || !/^[\p{L}\p{M} .'-]+$/u.test(bankValues.accountHolderName.trim())
     )) {
-      setError("Thông tin tài khoản ngân hàng chưa hợp lệ. Kiểm tra mã ngân hàng, tên ngân hàng, số tài khoản và tên chủ tài khoản.");
+      setError("Thông tin tài khoản ngân hàng chưa hợp lệ. Vui lòng chọn ngân hàng và kiểm tra số tài khoản, tên chủ tài khoản.");
       return;
     }
 
@@ -356,54 +357,11 @@ export function CreateRoomWizard() {
                           Tài khoản này chỉ gắn với phòng hiện tại. Người mua dùng làm đích hoàn tiền trong tương lai; người bán dùng làm đích nhận payout trong tương lai. Chưa có xác minh quyền sở hữu tài khoản.
                         </p>
                       </div>
-                      <div className="field-grid">
-                        <Field
-                          label="Mã ngân hàng / BIN"
-                          name="bankCode"
-                          value={bankValues.bankCode}
-                          onChange={(event) => setBankValues((current) => ({ ...current, bankCode: event.target.value.toUpperCase() }))}
-                          placeholder="Ví dụ: mã định danh ngân hàng"
-                          required
-                          maxLength={32}
-                          autoComplete="off"
-                        />
-                        <Field
-                          label="Tên ngân hàng"
-                          name="bankName"
-                          value={bankValues.bankName}
-                          onChange={(event) => setBankValues((current) => ({ ...current, bankName: event.target.value }))}
-                          placeholder="Nhập tên ngân hàng"
-                          required
-                          maxLength={120}
-                          autoComplete="off"
-                        />
-                      </div>
-                      <div className="field-grid">
-                        <Field
-                          label="Số tài khoản"
-                          name="bankAccountNumber"
-                          value={bankValues.accountNumber}
-                          onChange={(event) => setBankValues((current) => ({ ...current, accountNumber: event.target.value.replace(/\D/g, "").slice(0, 20) }))}
-                          placeholder="6–20 chữ số"
-                          inputMode="numeric"
-                          autoComplete="off"
-                          required
-                          maxLength={20}
-                        />
-                        <Field
-                          label="Tên chủ tài khoản"
-                          name="bankAccountHolderName"
-                          value={bankValues.accountHolderName}
-                          onChange={(event) => setBankValues((current) => ({ ...current, accountHolderName: event.target.value }))}
-                          placeholder="Nhập đúng tên chủ tài khoản"
-                          required
-                          maxLength={120}
-                          autoComplete="off"
-                        />
-                      </div>
-                      <p className="fine-print">
-                        Dữ liệu số tài khoản và tên chủ tài khoản được mã hóa trước khi lưu. Giao diện chỉ hiển thị thông tin đã che sau khi tạo phòng.
-                      </p>
+                      <BankDestinationFields
+                        idPrefix="create-room-bank"
+                        values={bankValues}
+                        onChange={(patch) => setBankValues((current) => ({ ...current, ...patch }))}
+                      />
                     </div>
                   )}
 

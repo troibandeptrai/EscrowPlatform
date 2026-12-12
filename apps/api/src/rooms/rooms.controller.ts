@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../common/authenticated-request";
 import { createRoomSchema } from "./create-room.dto";
 import { RoomMembershipGuard } from "./room-membership.guard";
@@ -121,6 +121,29 @@ export class RoomResourceController {
     }
 
     return this.bankDestinations.createForMine(
+      roomId,
+      request.auth!.principalId,
+      parsed.data,
+    );
+  }
+
+  @Patch("bank-destination")
+  @UseGuards(EndUserOnlyGuard)
+  async updateMyBankDestination(
+    @Param("roomId") roomId: string,
+    @Req() request: AuthenticatedRequest,
+    @Body() body: unknown,
+  ) {
+    const parsed = bankDestinationSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        code: "VALIDATION_ERROR",
+        message: "Thông tin tài khoản ngân hàng không hợp lệ.",
+        issues: parsed.error.issues,
+      });
+    }
+
+    return this.bankDestinations.updateForMine(
       roomId,
       request.auth!.principalId,
       parsed.data,

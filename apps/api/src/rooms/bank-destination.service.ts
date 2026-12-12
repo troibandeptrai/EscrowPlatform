@@ -7,6 +7,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
 import {
+  bankDestinationAuditLogs,
   participantBankDestinations,
   roomParticipants,
   rooms,
@@ -169,6 +170,97 @@ export class BankDestinationService {
       }
       throw error;
     }
+
+    return this.getMine(publicRoomId, principalId);
+  }
+
+  async updateForMine(
+    publicRoomId: string,
+    principalId: string,
+    input: BankDestinationDto,
+  ) {
+    const roomId = assertRoomIdInput(publicRoomId);
+
+    await this.database.db.transaction(async (tx) => {
+      // Lock the room first so destination updates serialize with room lifecycle changes.
+      const [room] = await tx.select({
+        id: rooms.id,
+        creatorPrincipalId: rooms.creatorPrincipalId,
+        status: rooms.status,
+      }).from(rooms)
+        .where(eq(rooms.id, roomId))
+        .limit(1)
+        .for("update");
+
+      if (!room) {
+        throw new NotFoundException(
+          "Không tìm thấy phòng hoặc bạn không có quyền truy cập.",
+        );
+      }
+
+      const [participant] = await tx.select({
+        id: roomParticipants.id,
+      }).from(roomParticipants).where(and(
+        eq(roomParticipants.roomId, roomId),
+        eq(roomParticipants.principalId, principalId),
+        eq(roomParticipants.isActive, true),
+      )).limit(1);
+
+      if (!participant) {
+        throw new NotFoundException(
+          "Không tìm thấy phòng hoặc bạn không có quyền truy cập.",
+        );
+      }
+
+      // The creator may edit during setup; both active participants may edit before payment.
+      const allowed = room.status === "WAITING_FOR_PAYMENT"
+        || (
+          room.status === "WAITING_FOR_PARTICIPANT"
+          && room.creatorPrincipalId === principalId
+        );
+      if (!allowed) {
+        throw new ConflictException(
+          "Không thể thay đổi tài khoản ngân hàng sau khi phòng rời trạng thái thiết lập hoặc chờ thanh toán.",
+        );
+      }
+
+      const [existing] = await tx.select({
+        id: participantBankDestinations.id,
+      }).from(participantBankDestinations).where(and(
+        eq(participantBankDestinations.roomId, roomId),
+        eq(participantBankDestinations.participantId, participant.id),
+      )).limit(1).for("update");
+
+      if (!existing) {
+        throw new NotFoundException(
+          "Chưa có tài khoản ngân hàng để cập nhật.",
+        );
+      }
+
+      const encrypted = encryptBankDestination(input, roomId, participant.id);
+      const updated = await tx.update(participantBankDestinations)
+        .set(encrypted)
+        .where(and(
+          eq(participantBankDestinations.id, existing.id),
+          eq(participantBankDestinations.roomId, roomId),
+          eq(participantBankDestinations.participantId, participant.id),
+        ))
+        .returning({ id: participantBankDestinations.id });
+
+      if (updated.length !== 1) {
+        throw new ConflictException(
+          "Tài khoản ngân hàng đã thay đổi bởi một yêu cầu khác. Vui lòng tải lại phòng.",
+        );
+      }
+
+      // Audit metadata intentionally excludes account details and cryptographic material.
+      await tx.insert(bankDestinationAuditLogs).values({
+        actorPrincipalId: principalId,
+        roomId,
+        participantId: participant.id,
+        action: "BANK_DESTINATION_UPDATED",
+      });
+    });
 
     return this.getMine(publicRoomId, principalId);
   }
