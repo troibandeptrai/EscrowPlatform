@@ -26,7 +26,7 @@ Consequently, the customer-facing POST route is structurally present but cannot 
 - Seller and Buyer may read the safe current status; room membership is checked at the controller boundary and again in the service.
 - Raw Idempotency-Key values are not persisted; only SHA-256 hashes are stored.
 - `PENDING` cannot transition directly to `CONFIRMED` under the state policy. There is no public mark-as-paid route and no webhook route in this slice.
-- Provider/network callback verification, replay protection for provider events, and amount reconciliation remain FE-4C work.
+- FE-4C provider-neutral webhook inbox, test-only HMAC verification, replay protection, deduplication, reconciliation, retry, and manual-review foundation are implemented and covered by PostgreSQL integration tests. Production provider-specific verification remains gated until a provider is selected.
 
 ## Verification performed (2026-12-12)
 

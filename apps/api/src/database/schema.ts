@@ -180,6 +180,33 @@ export const paymentIntentEvents = pgTable("payment_intent_events", {
   index("payment_intent_events_room_created_idx").on(table.roomId, table.createdAt),
 ]);
 
+export const paymentProviderEventInbox = pgTable("payment_provider_event_inbox", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  provider: varchar("provider", { length: 32 }).notNull(),
+  providerEventId: varchar("provider_event_id", { length: 128 }).notNull(),
+  eventType: varchar("event_type", { length: 64 }).notNull(),
+  providerReference: varchar("provider_reference", { length: 128 }).notNull(),
+  amount: bigint("amount", { mode: "number" }).notNull(),
+  currency: varchar("currency", { length: 3 }).notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  payloadHash: varchar("payload_hash", { length: 64 }).notNull(),
+  signedAt: timestamp("signed_at", { withTimezone: true }).notNull(),
+  processingStatus: varchar("processing_status", { length: 24 }).notNull().default("RECEIVED"),
+  attemptCount: integer("attempt_count").notNull().default(0),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  processingLeaseUntil: timestamp("processing_lease_until", { withTimezone: true }),
+  processingClaimToken: uuid("processing_claim_token"),
+  lastErrorCode: varchar("last_error_code", { length: 64 }),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  processedAt: timestamp("processed_at", { withTimezone: true }),
+}, (table) => [
+  uniqueIndex("payment_provider_event_inbox_provider_event_unique")
+    .on(table.provider, table.providerEventId),
+  index("payment_provider_event_inbox_due_idx")
+    .on(table.processingStatus, table.nextAttemptAt, table.receivedAt),
+  index("payment_provider_event_inbox_reference_idx")
+    .on(table.provider, table.providerReference, table.receivedAt),
+]);
 export const bankDestinationAuditLogs = pgTable("bank_destination_audit_logs", {
   id: uuid("id").defaultRandom().primaryKey(),
   actorPrincipalId: uuid("actor_principal_id").notNull()
@@ -232,6 +259,7 @@ export const schema = {
   feeQuotes,
   paymentIntents,
   paymentIntentEvents,
+  paymentProviderEventInbox,
   bankDestinationAuditLogs,
   availableRoomCodes,
   roomCodeClaimRateLimits,

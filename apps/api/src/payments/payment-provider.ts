@@ -13,6 +13,10 @@ export interface PaymentRequestResult {
 
 export interface ProviderStatusObservation {
   status: "PENDING" | "DETECTED" | "FAILED";
+  providerReference: string;
+  amount: number;
+  currency: "VND";
+  /** Time this authoritative status lookup was performed, not payment occurrence time. */
   observedAt: Date;
 }
 

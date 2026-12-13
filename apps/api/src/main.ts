@@ -7,7 +7,7 @@ import { assertPersonalDataEncryptionKeyConfigured } from "./common/personal-dat
 
 async function bootstrap(): Promise<void> {
   assertPersonalDataEncryptionKeyConfigured();
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   app.use(cookieParser());
 
   const trustProxyRaw = process.env.TRUST_PROXY_HOPS ?? "0";

@@ -33,4 +33,4 @@ See [`docs/g0/`](docs/g0/) for the approved G0 baseline:
 
 ## Next step
 
-Continue FE-4B by approving and versioning the fee policy, retaining the integration tests as repeatable regression coverage, and designing provider callbacks and reconciliation. Keep frontend payment integration and all live-money operations disabled until their separate reviews are complete.
+FE-4C webhook inbox and reconciliation foundation implemented locally. The HMAC protocol is test-only; production provider integration remains disabled until a provider is selected and its official verification specification is implemented. Next: select a provider and complete provider-specific signature verification and authoritative lookup. Keep live-money operations disabled.
