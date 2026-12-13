@@ -167,3 +167,33 @@ Do not change any item to PASS based only on a committed test script. Record the
 ## 6. Safety and scope boundary
 
 FE-4A is a destination-data feature. It does not implement collection of transaction funds, payment QR generation, provider settlement, automatic refunds, or live seller payouts. Buyer and seller bank destinations are stored separately for possible future workflows; the current feature does not move money.
+
+---
+
+## Superseding implementation update - 2026-12-12
+
+This section supersedes the pre-implementation status in Sections 3 and 5 above. The original gap assessment remains as a historical record of the `100e1ea` baseline; it is not the current implementation status.
+
+### Completed in FE-4A / FE-4A.1
+
+- PR #9 introduced room-scoped participant bank destinations; PR #11 merged the searchable bank catalogue and destination update UI/API into `main`.
+- The bank selector is used in room creation, Room Code claim, and the saved-destination panel. Users select by bank name and do not manually enter a Bank ID/BIN.
+- The frontend bank catalogue is sourced through the VietQR `/v3/banks` endpoint via the Next.js route. The FE-4A.1 backend service independently validates the provider response and canonicalizes the submitted bank code/name pair before persistence.
+- Backend catalogue data is cached in memory for 24 hours. Provider failure or malformed catalogue data fails closed; unknown codes and code/name mismatches are rejected.
+- Destination updates use PATCH with transactional room/destination locking and an audit row. The approved local FE-4A.1 policy permits only the room creator to update their own existing destination while the room is `WAITING_FOR_PARTICIPANT`. Once the second participant joins and the room enters `WAITING_FOR_PAYMENT`, PATCH is rejected. The UI hides the edit action after the cutoff.
+- The original POST path for a participant who has no saved destination remains a one-time backfill path; it is not an update of an existing destination.
+
+### User-reported verification on 2026-12-12
+
+- `pnpm --filter @escrow/api exec tsx scripts/test-bank-destination-hardening.ts`: PASS.
+- `pnpm api:typecheck`: PASS.
+- `pnpm api:build`: PASS.
+- `pnpm check`: PASS, including frontend structure, web typecheck/lint/build, API typecheck/build.
+- `git -c core.safecrlf=false diff --check`: PASS (exit 0).
+- User confirmed the FE-4A.1 browser scenarios passed, including creator-only pre-join update, PATCH rejection after the second participant joins, and rejection of invalid bank catalogue values.
+
+These are user-run results, not an independently executed CI run. The FE-4A.1 hardening changes are currently local on `fix/fe4a-bank-destination-hardening-2026-12-12`; they have not been committed or pushed as of this update.
+
+### Remaining explicit limitation
+
+Neither catalogue validation nor the saved-destination workflow verifies that a bank account belongs to the named participant or is eligible to receive funds. No bank ownership-verification integration is present. FE-4A does not collect, hold, refund, or pay out money.

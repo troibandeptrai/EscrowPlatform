@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
 import {
@@ -9,7 +10,9 @@ import {
 } from "../database/schema";
 import type { CreateRoomDto } from "./create-room.dto";
 import { encryptBankDestination } from "./bank-destination.crypto";
+import { BankCatalogueService } from "./bank-catalogue.service";
 import { createRoomCode } from "./room-code";
+import { decryptParticipantPersonalData, encryptParticipantPersonalData } from "../common/personal-data.crypto";
 import { assertRoomIdInput, toPublicRoomId } from "./room-id";
 
 function isUniqueViolation(error: unknown): boolean {
@@ -18,13 +21,18 @@ function isUniqueViolation(error: unknown): boolean {
 
 @Injectable()
 export class RoomsService {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly bankCatalogue: BankCatalogueService,
+  ) {}
 
   async create(principalId: string, input: CreateRoomDto) {
     const phoneDigits = input.phoneNumber.replace(/\D/g, "");
     if (phoneDigits.length < 8 || phoneDigits.length > 15) {
       throw new BadRequestException("Số điện thoại cần có từ 8 đến 15 chữ số.");
     }
+
+    const bankDestination = await this.bankCatalogue.validateDestination(input.bankDestination);
 
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
@@ -59,28 +67,37 @@ export class RoomsService {
           }
 
           const now = new Date();
+          const roomId = randomUUID();
+          const participantId = randomUUID();
+          const terms = {
+            title: input.title,
+            description: input.description,
+            deliveryConditions: input.deliveryConditions,
+            deliveryPeriodHours: input.deliveryPeriodHours,
+            inspectionPeriodHours: input.inspectionPeriodHours,
+            additionalTerms: input.additionalTerms,
+          };
+          const encryptedPersonalData = encryptParticipantPersonalData({
+            displayName: input.displayName,
+            phoneNumber: input.phoneNumber,
+          }, roomId, participantId);
+
           const [room] = await tx.insert(rooms).values({
+            id: roomId,
             code,
             creatorPrincipalId: principalId,
             status: "WAITING_FOR_PARTICIPANT",
             amount: input.amount,
-            terms: {
-              title: input.title,
-              description: input.description,
-              deliveryConditions: input.deliveryConditions,
-              deliveryPeriodHours: input.deliveryPeriodHours,
-              inspectionPeriodHours: input.inspectionPeriodHours,
-              additionalTerms: input.additionalTerms,
-            },
+            terms,
             setupExpiresAt: new Date(now.getTime() + 60 * 60 * 1000),
           }).returning({ id: rooms.id, code: rooms.code, status: rooms.status, createdAt: rooms.createdAt });
 
           const [participant] = await tx.insert(roomParticipants).values({
+            id: participantId,
             roomId: room.id,
             principalId,
             role: input.role,
-            displayName: input.displayName,
-            phoneNumber: input.phoneNumber,
+            ...encryptedPersonalData,
             phoneShareConsent: input.phoneShareConsent,
             termsAcceptedAt: now,
           }).returning({ id: roomParticipants.id });
@@ -90,7 +107,7 @@ export class RoomsService {
           }
 
           const encryptedBankDestination = encryptBankDestination(
-            input.bankDestination,
+            bankDestination,
             room.id,
             participant.id,
           );
@@ -196,7 +213,10 @@ export class RoomsService {
     const participants = await this.database.db.select({
       principalId: roomParticipants.principalId,
       role: roomParticipants.role,
-      displayName: roomParticipants.displayName,
+      encryptedPersonalDataPayload: roomParticipants.encryptedPersonalDataPayload,
+      personalDataIv: roomParticipants.personalDataIv,
+      personalDataAuthTag: roomParticipants.personalDataAuthTag,
+      id: roomParticipants.id,
       joinedAt: roomParticipants.joinedAt,
       termsAcceptedAt: roomParticipants.termsAcceptedAt,
     }).from(roomParticipants).where(and(
@@ -209,9 +229,14 @@ export class RoomsService {
         throw new Error("Room participant has an unsupported role.");
       }
 
+      const personalData = decryptParticipantPersonalData(
+        participant,
+        roomId,
+        participant.id,
+      );
       return {
         role: participant.role,
-        displayName: participant.displayName,
+        displayName: personalData.displayName,
         joinedAt: participant.joinedAt.toISOString(),
         termsAcceptedAt: participant.termsAcceptedAt?.toISOString() ?? null,
         termsAccepted: participant.termsAcceptedAt !== null,

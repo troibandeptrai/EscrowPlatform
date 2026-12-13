@@ -2,7 +2,7 @@
 
 Repository: `troibandeptrai/EscrowPlatform`
 Local worktree: `EscrowPlatform-room-code-one-time-claim`
-Status: **API and extended lifecycle verification PASS (user-run); Browser E2E pending.**
+Status: **FE-3 VERIFIED / CLOSED - API, lifecycle, and full two-profile Browser E2E PASS (user-reported, 2026-12-12).**
 
 ## 1. User-reported API verification evidence
 
@@ -31,7 +31,7 @@ The following results were provided from the local worktree on 2026-12-11. They 
 
 Manual two-profile procedure: `FE3_BROWSER_E2E_CHECKLIST_2026-12-11.md`.
 
-Status: **PARTIAL MANUAL SPOT-CHECK; FULL CHECKLIST PENDING.** The user reported correct Buyer/Seller role display and that a third person could not join the full room. A creation delay was not reproduced on a subsequent attempt. The full two-profile checklist remains pending; no overall Browser E2E PASS is claimed.
+Status: **PASS - full checklist confirmed by the user on 2026-12-12.** The user confirmed that all checklist scenarios passed using independent browser profiles, including preview without membership, successful opposite-role claim, both participants observing WAITING_FOR_PAYMENT after refresh, direct room-read denial for a non-member, and rejection of preview/reuse of the consumed Room Code. This is recorded as user-reported manual evidence; no cookies, session tokens, principal IDs, phone numbers, or Room Codes are retained in this record.
 
 ## 4. Diff and repository controls
 
@@ -41,7 +41,7 @@ Status: **PARTIAL MANUAL SPOT-CHECK; FULL CHECKLIST PENDING.** The user reported
 
 ## 5. Diff-check result
 
-The captured git diff --check output contained LF-to-CRLF working-copy warnings but did not include an explicit exit code. This record therefore does not mark the diff check as PASS. Re-run git -c core.safecrlf=false diff --check in the local repository and record the exit code and any whitespace findings.
+On 2026-12-12, the user ran `git -c core.safecrlf=false diff --check` on the current FE-4A.1 worktree and reported exit code 0. PR #8 containing the FE-3 source changes had already been merged through the repository review workflow. This records the available evidence without claiming an independent CI run.
 
 ## 6. FE-3 closeout gate
 
@@ -53,4 +53,4 @@ FE-3 must remain **OPEN** until all of the following have actual evidence:
 4. `git diff --check` passes and the final changed-file list has been reviewed.
 5. The current implementation status and FE-3 status docs are reconciled with the observed results.
 
-Only after all five gates pass should the milestone be marked **FE-3 VERIFIED / CLOSED** and the next milestone begin.
+All five closeout gates are now recorded as passed based on the prior user-run API/lifecycle evidence, the user confirmation of the full two-profile Browser E2E checklist on 2026-12-12, and the successful diff check/change-list review reported on the FE-4A.1 working branch. FE-3 is therefore **VERIFIED / CLOSED**. Continue to preserve the distinction that terminal COMPLETED/CANCELLED test setup used a guarded local DB helper to test the database trigger; it did not verify a production business-transition API.
