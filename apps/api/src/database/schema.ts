@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  check,
   boolean,
   bigint,
   foreignKey,
@@ -207,6 +208,105 @@ export const paymentProviderEventInbox = pgTable("payment_provider_event_inbox",
   index("payment_provider_event_inbox_reference_idx")
     .on(table.provider, table.providerReference, table.receivedAt),
 ]);
+export const ledgerAccounts = pgTable("ledger_accounts", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  code: varchar("code", { length: 64 }).notNull(),
+  name: varchar("name", { length: 120 }).notNull(),
+  accountClass: varchar("account_class", { length: 16 }).notNull(),
+  normalSide: varchar("normal_side", { length: 8 }).notNull(),
+  currency: varchar("currency", { length: 3 }).notNull().default("VND"),
+  status: varchar("status", { length: 16 }).notNull().default("ACTIVE"),
+  isSystem: boolean("is_system").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("ledger_accounts_currency_code_unique").on(table.currency, table.code),
+  index("ledger_accounts_status_class_idx").on(table.status, table.accountClass),
+]);
+
+export const ledgerJournals = pgTable("ledger_journals", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  journalKind: varchar("journal_kind", { length: 16 }).notNull().default("STANDARD"),
+  currency: varchar("currency", { length: 3 }).notNull(),
+  totalAmount: bigint("total_amount", { mode: "bigint" }).notNull(),
+  sourceType: varchar("source_type", { length: 64 }).notNull(),
+  sourceId: varchar("source_id", { length: 128 }).notNull(),
+  postingCode: varchar("posting_code", { length: 64 }).notNull(),
+  sourceFingerprint: varchar("source_fingerprint", { length: 64 }).notNull(),
+  postingFingerprint: varchar("posting_fingerprint", { length: 64 }).notNull(),
+  postingRuleVersion: varchar("posting_rule_version", { length: 64 }).notNull(),
+  description: varchar("description", { length: 240 }),
+  effectiveAt: timestamp("effective_at", { withTimezone: true }).notNull(),
+  postedAt: timestamp("posted_at", { withTimezone: true }).notNull().defaultNow(),
+  createdTxId: bigint("created_txid", { mode: "bigint" }).notNull().default(sql`txid_current()`),
+  reversalOfJournalId: uuid("reversal_of_journal_id"),
+  adjustmentOfJournalId: uuid("adjustment_of_journal_id"),
+  reasonCode: varchar("reason_code", { length: 64 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("ledger_journals_source_identity_unique").on(
+    table.sourceType,
+    table.sourceId,
+    table.postingCode,
+  ),
+  uniqueIndex("ledger_journals_one_full_reversal_idx")
+    .on(table.reversalOfJournalId)
+    .where(sql`${table.reversalOfJournalId} is not null`),
+  foreignKey({
+    name: "ledger_journals_reversal_fk",
+    columns: [table.reversalOfJournalId],
+    foreignColumns: [table.id],
+  }).onDelete("restrict"),
+  foreignKey({
+    name: "ledger_journals_adjustment_fk",
+    columns: [table.adjustmentOfJournalId],
+    foreignColumns: [table.id],
+  }).onDelete("restrict"),
+  index("ledger_journals_effective_idx").on(table.effectiveAt, table.id),
+  index("ledger_journals_source_idx").on(table.sourceType, table.sourceId),
+  index("ledger_journals_kind_posted_idx").on(table.journalKind, table.postedAt),
+  check(
+    "ledger_journals_source_id_system_reference_check",
+    sql`${table.sourceId} ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'`,
+  ),
+  check(
+    "ledger_journals_description_system_code_check",
+    sql`${table.description} IS NULL OR ${table.description} ~ '^[A-Z][A-Z0-9_]{0,63}$'`,
+  ),
+  check(
+    "ledger_journals_posting_rule_version_system_code_check",
+    sql`${table.postingRuleVersion} ~ '^[A-Z][A-Z0-9_]{0,63}$'`,
+  ),
+]);
+
+export const ledgerEntryLines = pgTable("ledger_entry_lines", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  journalId: uuid("journal_id").notNull(),
+  lineNumber: integer("line_number").notNull(),
+  accountId: uuid("account_id").notNull(),
+  side: varchar("side", { length: 8 }).notNull(),
+  amount: bigint("amount", { mode: "bigint" }).notNull(),
+  memo: varchar("memo", { length: 240 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  foreignKey({
+    name: "ledger_entry_lines_journal_fk",
+    columns: [table.journalId],
+    foreignColumns: [ledgerJournals.id],
+  }).onDelete("restrict"),
+  foreignKey({
+    name: "ledger_entry_lines_account_fk",
+    columns: [table.accountId],
+    foreignColumns: [ledgerAccounts.id],
+  }).onDelete("restrict"),
+  uniqueIndex("ledger_entry_lines_journal_line_unique").on(table.journalId, table.lineNumber),
+  index("ledger_entry_lines_account_created_idx").on(table.accountId, table.createdAt),
+  index("ledger_entry_lines_journal_idx").on(table.journalId, table.lineNumber),
+  check(
+    "ledger_entry_lines_memo_system_code_check",
+    sql`${table.memo} IS NULL OR ${table.memo} ~ '^[A-Z][A-Z0-9_]{0,63}$'`,
+  ),
+]);
+
 export const bankDestinationAuditLogs = pgTable("bank_destination_audit_logs", {
   id: uuid("id").defaultRandom().primaryKey(),
   actorPrincipalId: uuid("actor_principal_id").notNull()
@@ -263,5 +363,8 @@ export const schema = {
   bankDestinationAuditLogs,
   availableRoomCodes,
   roomCodeClaimRateLimits,
+  ledgerAccounts,
+  ledgerJournals,
+  ledgerEntryLines,
   adminAuditLogs,
 };

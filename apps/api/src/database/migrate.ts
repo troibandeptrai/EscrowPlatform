@@ -98,6 +98,68 @@ async function main(): Promise<void> {
           await assertSensitiveMigrationTarget(client);
         }
 
+                if (name === "0013_immutable_ledger.sql") {
+          if (
+            process.env.NODE_ENV === "production"
+            || process.env.LOWPAY_CONFIRM_LEDGER_MIGRATION !== "true"
+          ) {
+            process.stdout.write(`Database migration ${name}: DEFERRED (requires explicit disposable test-database confirmation)\n`);
+            continue;
+          }
+
+          const expectedDatabaseName = process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME?.trim();
+          if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)
+              || !/(^|_)test(_|$)/i.test(expectedDatabaseName)) {
+            throw new Error("Set LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME to the exact disposable test database name before applying migration 0013.");
+          }
+          const actualLedgerDatabase = await client.query<{ database_name: string }>(
+            "SELECT current_database() AS database_name",
+          );
+          if (actualLedgerDatabase.rows[0]?.database_name !== expectedDatabaseName) {
+            throw new Error("Connected database does not match LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME; refusing Ledger migration.");
+          }
+          let ledgerDatabaseHost: string;
+          try {
+            ledgerDatabaseHost = new URL(connectionString).hostname.toLowerCase();
+          } catch {
+            throw new Error("DATABASE_URL must be a valid PostgreSQL URL.");
+          }
+          if (!/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(ledgerDatabaseHost)) {
+            throw new Error("FE-4D migration 0013 is restricted to a loopback disposable database.");
+          }
+        }
+        if (name === "0014_ledger_security_hardening.sql") {
+          if (
+            process.env.NODE_ENV === "production"
+            || process.env.LOWPAY_CONFIRM_LEDGER_MIGRATION !== "true"
+            || process.env.LOWPAY_CONFIRM_LEDGER_TEST_DATABASE !== "true"
+          ) {
+            process.stdout.write(`Database migration ${name}: DEFERRED (requires explicit disposable test-database confirmation)\n`);
+            continue;
+          }
+
+          const expectedDatabaseName = process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME?.trim();
+          if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)
+              || !/(^|_)test(_|$)/i.test(expectedDatabaseName)) {
+            throw new Error("Set LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME to the exact disposable test database name before applying migration 0014.");
+          }
+          const actualLedgerDatabase = await client.query<{ database_name: string }>(
+            "SELECT current_database() AS database_name",
+          );
+          if (actualLedgerDatabase.rows[0]?.database_name !== expectedDatabaseName) {
+            throw new Error("Connected database does not match LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME; refusing Ledger migration 0014.");
+          }
+          let ledgerDatabaseHost: string;
+          try {
+            ledgerDatabaseHost = new URL(connectionString).hostname.toLowerCase();
+          } catch {
+            throw new Error("DATABASE_URL must be a valid PostgreSQL URL.");
+          }
+          if (!/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(ledgerDatabaseHost)) {
+            throw new Error("FE-4D migration 0014 is restricted to a loopback disposable database.");
+          }
+        }
+
         const migration = await readFile(
           resolve(migrationDirectory, name),
           "utf8",

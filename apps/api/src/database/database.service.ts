@@ -2,17 +2,35 @@ import { Injectable, OnModuleDestroy } from "@nestjs/common";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { schema } from "./schema";
+import { assertDisposableDatabaseTarget } from "./disposable-database.policy";
 
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
   private readonly pool: Pool;
+  private readonly connectionString: string;
   readonly db: NodePgDatabase<typeof schema>;
 
   constructor() {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error("DATABASE_URL is required.");
+    this.connectionString = connectionString;
     this.pool = new Pool({ connectionString, max: 10, connectionTimeoutMillis: 5_000 });
     this.db = drizzle(this.pool, { schema });
+  }
+
+  async assertLedgerTestDatabaseTarget(): Promise<void> {
+    const expectedDatabaseName = assertDisposableDatabaseTarget({
+      nodeEnvironment: process.env.NODE_ENV,
+      confirmation: process.env.LOWPAY_CONFIRM_LEDGER_TEST_DATABASE,
+      connectionString: this.connectionString,
+      expectedDatabaseName: process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME,
+    });
+    const result = await this.pool.query<{ database_name: string }>(
+      "SELECT current_database() AS database_name",
+    );
+    if (result.rows[0]?.database_name !== expectedDatabaseName) {
+      throw new Error("Connected PostgreSQL database does not match the expected disposable Ledger test database.");
+    }
   }
 
   async consumeRoomCodeClaimAttempt(
