@@ -500,3 +500,72 @@ FE-4D chỉ được đánh dấu hoàn tất khi các invariant double-entry, a
 - Không bật bất kỳ luồng tiền thật nào trong các phase này.
 
 **Next milestone:** FE-4D — Immutable Double-Entry Ledger & Fee Accounting.
+
+## 15. FE-4D implementation and verification update - 2026-12-14
+
+> This section supersedes the earlier FE-4D kickoff status and next-milestone statements in this document. The implementation is on `feat/fe4d-ledger-domain-contract`; it has not been merged into `main`.
+
+### 15.1 Current status
+
+**Implementation and user-run verification: PASS. Final source-security review: OPEN. Not approved for merge or production.**
+
+Repository snapshot at handoff:
+
+- Branch: `feat/fe4d-ledger-domain-contract`.
+- Base HEAD before this milestone commit: `c0a5e0dbaa24d126aad8494d0d244d6c4dadf01c`.
+- `main` and `origin/main` remain at the same base commit; this milestone is kept isolated on its feature branch.
+- No production account mapping, live-money posting, refund, payout or settlement has been enabled.
+
+### 15.2 Implemented source
+
+- `0013_immutable_ledger.sql`: additive `ledger_accounts`, `ledger_journals` and `ledger_entry_lines` schema; VND/integer constraints; source identity uniqueness; references and indexes; deferred double-entry balance verification; append-only UPDATE/DELETE/TRUNCATE guards; same-transaction journal/line enforcement; account identity guard; exact full-reversal line validation; Fee Quote and Payment Intent commercial snapshot immutability.
+- `0014_ledger_security_hardening.sql`: PostgreSQL trigger rejects `ADJUSTMENT` while its policy is unapproved; new writes must use UUID source IDs and symbolic metadata values. Existing rows are not rewritten by the `NOT VALID` constraints.
+- `ledger.policy.ts`: positive PostgreSQL BIGINT amounts, VND-only rule, balanced journal validation, deterministic posting fingerprint, source metadata validation, separate Fee Collected/Revenue Recognized milestones, Adjustment fail-closed policy.
+- `ledger-posting.service.ts`: internal atomic posting, database-backed source idempotency, posting/source fingerprint conflict detection, account currency/status checks and test-only posting gate.
+- `ledger-reversal.service.ts`: exact full reversal with explicit `effectiveAt`, unique full-reversal handling and idempotent retry. Reversal does not mean refund or payout.
+- `payment-ledger.bridge.ts`: read-only validation of confirmed Payment Intent, backend confirmation event, processed provider inbox event and Fee Quote snapshot. It does not create a journal; fee collection and revenue recognition remain `NOT_ESTABLISHED`.
+- `disposable-database.policy.ts`, database service and migration runner: explicit test database identity and loopback checks before test-only Ledger operations/migrations.
+- Drizzle schema, `LedgerModule`, package scripts and root `pnpm check` were updated. No public Ledger CRUD/posting endpoint was added.
+
+### 15.3 Verification evidence
+
+User-run verification on disposable PostgreSQL database `escrow_platform_ledger_test_20261214_125615_8dbb1ad5`:
+
+- Migration `0013_immutable_ledger.sql`: already applied and recognized as `SKIP` on final rerun.
+- Migration `0014_ledger_security_hardening.sql`: applied successfully; recognized as `SKIP` on final rerun.
+- Migrations `0009_sensitive_data_encryption.sql` and `0010_remove_legacy_plaintext_sensitive_data.sql`: remained `DEFERRED`, as required; this FE-4D run did not execute them.
+- `pnpm check`: PASS, including frontend structure (56 TS/TSX files, 7 routes, 48 icons), frontend typecheck/lint/build, API typecheck/build and Ledger policy tests.
+- `pnpm --filter @escrow/api test:ledger:policy`: PASS.
+- `pnpm --filter @escrow/api test:ledger:postgres`: PASS - balance, idempotency, append-only, Adjustment gate and metadata privacy.
+- `pnpm --filter @escrow/api test:ledger:services`: PASS - posting, idempotency, concurrency, inactive-account reversal, reversal retry, Payment Bridge verification and snapshot immutability.
+- Final runner reported `FE-4D final hardening verification: PASS`. The disposable database was retained; no database was dropped.
+
+These are local/user-run results, not a claim that an independent GitHub Actions CI workflow has run them. PostgreSQL and service integration suites are invoked by the FE-4D runner; root `pnpm check` currently includes deterministic Ledger policy tests, not those two database suites.
+
+### 15.4 Security findings still open
+
+**P1 - database host override validation.** The current safety policy checks `new URL(connectionString).hostname`, but the `pg` connection-string parser supports a query-string `host` override. The declared URL hostname can therefore be loopback while the actual PostgreSQL client target is remote. `current_database()` confirms the database name, not the connected server address. Before merge, harden the common connection-string validation used by migration and posting, reject unsafe host overrides, and verify the actual server address on the same connection used for the protected operation. Add a regression case with a loopback authority and a remote `?host=` parameter. Until then, the test-only target gate is not considered fully verified.
+
+**P2 - metadata patterns are not a semantic allowlist.** Regex shape checks block ordinary free text but still accept arbitrary uppercase strings, including strings that could encode personal data. Replace the generic pattern with field-specific, source-controlled symbolic-code allowlists and mirror the rule in PostgreSQL.
+
+**P2 - source event integrity dependency.** The Payment Ledger Bridge consumes `payment_intent_events` and `payment_provider_event_inbox`. Confirm that immutable source evidence (event identity, transition, provider reference, amount, currency and payload hash) cannot be rewritten through application/database paths. Preserve only the operational fields that must change during inbox processing. Complete this before enabling posting from FE-4C sources.
+
+**P2 - missing regression cases.** Add explicit tests for posting rollback when line insertion fails; two concurrent full-reversal attempts with different source identities for the same original journal; and direct SQL attempts to insert an incorrectly constructed reversal. Current service tests verify same-source retry and normal full-reversal behavior but do not establish all three cases.
+
+**P2 - CI coverage.** Keep PostgreSQL and service integration tests durable and wire them into a CI job using a disposable PostgreSQL service, or document an equally enforceable required verification workflow. Do not treat a local runner PASS as independent CI evidence.
+
+### 15.5 Security priority for subsequent milestones
+
+Security is the top acceptance priority across LowPay. Threat modeling and verification must explicitly cover server takeover/RCE, privilege escalation, unauthorized database changes, API credential/session compromise, IDOR and replay/concurrency abuse.
+
+Bank-beneficiary substitution is a critical financial threat, especially for Seller payout. Before any payout capability is enabled, verify server-side authorization and participant/room binding; immutable or fully auditable destination change history; state-based change restrictions; protection against stale/concurrent requests and mass assignment; integrity of the bank catalogue/API source; independent confirmation of the intended beneficiary where supported; and fail-closed behavior when destination integrity is uncertain. UI checks or a successful bank-list API response are not security controls by themselves. Never expose bank destination details in Ledger metadata or logs.
+
+### 15.6 FE-4D closeout decision and next milestone
+
+- FE-4D implementation and local verification are recorded as complete for this feature branch.
+- FE-4D final security approval remains open until the P1 host-override issue is fixed and P2 findings are addressed or explicitly accepted with a documented reason.
+- Do not merge this branch into `main`, deploy it to production, seed production accounts, or enable live-money operations based only on the current test results.
+- FE-4E may begin with its Domain Contract and Threat Model while FE-4D hardening remains tracked. Refund remains mock/sandbox only, requires consent from both Buyer and Seller, and must not invent the still-open request initiator or provider refund capability.
+- FE-4F payout work must treat bank-beneficiary substitution and unauthorized bank destination changes as critical threat scenarios. No real payout is enabled.
+
+**Next milestone:** FE-4E - Refund Workflow (Domain Contract and Threat Model first; mock/sandbox only).
