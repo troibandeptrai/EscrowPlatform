@@ -2,34 +2,67 @@ import { Injectable, OnModuleDestroy } from "@nestjs/common";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { schema } from "./schema";
-import { assertDisposableDatabaseTarget } from "./disposable-database.policy";
+import { assertExpectedPostgresBackend, isLoopbackPostgresHost } from "./disposable-database.policy";
 
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
   private readonly pool: Pool;
-  private readonly connectionString: string;
   readonly db: NodePgDatabase<typeof schema>;
 
   constructor() {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error("DATABASE_URL is required.");
-    this.connectionString = connectionString;
     this.pool = new Pool({ connectionString, max: 10, connectionTimeoutMillis: 5_000 });
     this.db = drizzle(this.pool, { schema });
   }
 
-  async assertLedgerTestDatabaseTarget(): Promise<void> {
-    const expectedDatabaseName = assertDisposableDatabaseTarget({
-      nodeEnvironment: process.env.NODE_ENV,
-      confirmation: process.env.LOWPAY_CONFIRM_LEDGER_TEST_DATABASE,
-      connectionString: this.connectionString,
-      expectedDatabaseName: process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME,
-    });
-    const result = await this.pool.query<{ database_name: string }>(
-      "SELECT current_database() AS database_name",
-    );
-    if (result.rows[0]?.database_name !== expectedDatabaseName) {
-      throw new Error("Connected PostgreSQL database does not match the expected disposable Ledger test database.");
+  async withLedgerTestTransaction<T>(
+    expectedDatabaseName: string,
+    work: (database: NodePgDatabase<typeof schema>) => Promise<T>,
+  ): Promise<T> {
+    const client = await this.pool.connect();
+    try {
+      // Use the parsed connection settings from this exact checked-out pg client.
+      const effectiveHost = (client as unknown as {
+        connectionParameters?: { host?: unknown };
+      }).connectionParameters?.host;
+      if (!isLoopbackPostgresHost(effectiveHost)) {
+        throw new Error("Ledger posting requires an effective loopback PostgreSQL connection host.");
+      }
+
+      const target = await client.query<{
+        database_name: string;
+        server_address: string | null;
+        server_port: number | null;
+      }>(
+        "SELECT current_database() AS database_name, host(inet_server_addr()) AS server_address, inet_server_port() AS server_port",
+      );
+      if (target.rows[0]?.database_name !== expectedDatabaseName) {
+        throw new Error("Connected PostgreSQL database does not match the expected disposable Ledger test database.");
+      }
+      assertExpectedPostgresBackend({
+        serverAddress: target.rows[0]?.server_address,
+        serverPort: target.rows[0]?.server_port,
+        expectedAddress: process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_ADDRESS,
+        expectedPort: process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_PORT,
+      });
+
+      await client.query("BEGIN");
+      try {
+        const connectionDb = drizzle(client, { schema });
+        const result = await work(connectionDb);
+        await client.query("COMMIT");
+        return result;
+      } catch (error) {
+        try {
+          await client.query("ROLLBACK");
+        } catch {
+          // Preserve the original transaction failure.
+        }
+        throw error;
+      }
+    } finally {
+      client.release();
     }
   }
 

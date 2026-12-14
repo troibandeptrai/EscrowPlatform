@@ -9,7 +9,7 @@ import {
   computePostingFingerprint,
   LedgerDomainError,
 } from "../src/ledger/ledger.policy";
-import { assertDisposableDatabaseTarget } from "../src/database/disposable-database.policy";
+import { assertDisposableDatabaseTarget, assertExpectedPostgresBackend, isLoopbackPostgresAddress, isLoopbackPostgresHost } from "../src/database/disposable-database.policy";
 
 const accountA = "11111111-1111-4111-8111-111111111111";
 const accountB = "22222222-2222-4222-8222-222222222222";
@@ -93,6 +93,63 @@ assert.throws(() => assertDisposableDatabaseTarget({
   connectionString: "postgres://example.invalid/test_db",
   expectedDatabaseName: "test_db",
 }));
+assert.throws(() => assertDisposableDatabaseTarget({
+  nodeEnvironment: "test",
+  confirmation: "true",
+  connectionString: "postgres://localhost/test_db?host=remote.example",
+  expectedDatabaseName: "test_db",
+}), /override/i);
+assert.throws(() => assertDisposableDatabaseTarget({
+  nodeEnvironment: "test",
+  confirmation: "true",
+  connectionString: "postgres://localhost/test_db?hostaddr=203.0.113.10",
+  expectedDatabaseName: "test_db",
+}), /override/i);
+assert.throws(() => assertDisposableDatabaseTarget({
+  nodeEnvironment: "test",
+  confirmation: "true",
+  connectionString: "postgres://localhost/test_db?service=remote",
+  expectedDatabaseName: "test_db",
+}), /override/i);
+assert.throws(() => assertDisposableDatabaseTarget({
+  nodeEnvironment: "test",
+  confirmation: "true",
+  connectionString: "postgres://localhost/test_db?Host=remote.example",
+  expectedDatabaseName: "test_db",
+}), /override/i);
+assert.equal(isLoopbackPostgresHost("localhost"), true);
+assert.equal(isLoopbackPostgresHost("127.0.0.1"), true);
+assert.equal(isLoopbackPostgresHost("::1"), true);
+assert.equal(isLoopbackPostgresHost("remote.example"), false);
+assert.equal(isLoopbackPostgresHost("127.999.0.1"), false);
+assert.equal(isLoopbackPostgresAddress("127.0.0.1"), true);
+assert.equal(isLoopbackPostgresAddress("127.255.255.254"), true);
+assert.equal(isLoopbackPostgresAddress("::1"), true);
+assert.equal(isLoopbackPostgresAddress("localhost"), false);
+assert.equal(isLoopbackPostgresAddress("203.0.113.10"), false);
+assert.equal(isLoopbackPostgresAddress(null), false);
+assert.doesNotThrow(() => assertExpectedPostgresBackend({
+  serverAddress: "172.21.0.2",
+  serverPort: 5432,
+  expectedAddress: "172.21.0.2",
+  expectedPort: "5432",
+}));
+assert.throws(() => assertExpectedPostgresBackend({
+  serverAddress: "172.21.0.3",
+  serverPort: 5432,
+  expectedAddress: "172.21.0.2",
+  expectedPort: "5432",
+}), /pinned test server identity/i);
+assert.throws(() => assertExpectedPostgresBackend({
+  serverAddress: "172.21.0.2",
+  serverPort: 5433,
+  expectedAddress: "172.21.0.2",
+  expectedPort: "5432",
+}), /pinned test server identity/i);
+assert.throws(() => assertExpectedPostgresBackend({
+  serverAddress: "172.21.0.2",
+  serverPort: 5432,
+}), /expected PostgreSQL backend/i);
 assert.throws(() => assertDisposableDatabaseTarget({
   nodeEnvironment: "test",
   confirmation: "true",

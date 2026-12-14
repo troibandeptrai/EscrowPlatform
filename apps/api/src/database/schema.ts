@@ -165,7 +165,7 @@ export const paymentIntentEvents = pgTable("payment_intent_events", {
   paymentIntentId: uuid("payment_intent_id").notNull(),
   roomId: uuid("room_id").notNull().references(() => rooms.id, { onDelete: "restrict" }),
   actorPrincipalId: uuid("actor_principal_id")
-    .references(() => principals.id, { onDelete: "set null" }),
+    .references(() => principals.id, { onDelete: "restrict" }),
   eventType: varchar("event_type", { length: 64 }).notNull(),
   fromStatus: varchar("from_status", { length: 32 }),
   toStatus: varchar("to_status", { length: 32 }).notNull(),

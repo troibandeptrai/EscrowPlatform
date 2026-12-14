@@ -1,6 +1,7 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
+import { assertDisposableDatabaseTarget } from "../database/disposable-database.policy";
 import { ledgerAccounts, ledgerEntryLines, ledgerJournals } from "../database/schema";
 import {
   assertLedgerPostingCommand,
@@ -25,7 +26,12 @@ export class LedgerPostingService {
     options: { allowInactiveAccounts?: boolean } = {},
   ): Promise<LedgerPostResult> {
     assertLedgerPostingEnabled(process.env);
-    await this.database.assertLedgerTestDatabaseTarget();
+    const expectedDatabaseName = assertDisposableDatabaseTarget({
+      nodeEnvironment: process.env.NODE_ENV,
+      confirmation: process.env.LOWPAY_CONFIRM_LEDGER_TEST_DATABASE,
+      connectionString: process.env.DATABASE_URL,
+      expectedDatabaseName: process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME,
+    });
     assertLedgerPostingCommand(command);
     if (command.journalKind === "ADJUSTMENT") {
       throw new LedgerDomainError(
@@ -43,7 +49,7 @@ export class LedgerPostingService {
       postingCode: command.postingCode,
     };
 
-    return this.database.db.transaction(async (tx) => {
+    return this.database.withLedgerTestTransaction(expectedDatabaseName, async (tx) => {
       const [existing] = await tx.select().from(ledgerJournals).where(and(
         eq(ledgerJournals.sourceType, sourceIdentity.sourceType),
         eq(ledgerJournals.sourceId, sourceIdentity.sourceId),
