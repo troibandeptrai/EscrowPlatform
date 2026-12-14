@@ -569,3 +569,45 @@ Bank-beneficiary substitution is a critical financial threat, especially for Sel
 - FE-4F payout work must treat bank-beneficiary substitution and unauthorized bank destination changes as critical threat scenarios. No real payout is enabled.
 
 **Next milestone:** FE-4E - Refund Workflow (Domain Contract and Threat Model first; mock/sandbox only).
+## 16. FE-4E Refund Workflow kickoff - 2026-12-14
+
+> This section supersedes the earlier FE-4D branch/merge statements in sections 15.1 and 15.6. FE-4D PR #14 is merged into main; its security findings remain open.
+
+### 16.1 Repository baseline
+
+- `main` merge commit: `f6fb824f15f14a9f874915f26e5c939602af56e9` (PR #14).
+- FE-4E working branch: `feat/fe4e-refund-workflow`.
+- FE-4D P1/P2 findings in section 15.4 remain open; merge is not equivalent to security approval.
+- `main` was observed unprotected with required status-check enforcement disabled; branch protection and required CI checks remain repository governance work.
+
+### 16.2 Confirmed FE-4E decisions
+
+- Buyer or Seller may initiate a refund request; both Buyer and Seller must explicitly consent before Admin processing.
+- The initiating participant action is recorded as that participant's explicit consent; the other participant must consent separately.
+- Refund amount equals the original Payment Intent `transaction_amount` only. The intermediary fee is excluded. Example: transaction 1,000,000 VND + fee 10,000 VND => refund 1,000,000 VND.
+- Buyer is the beneficiary. The existing room-scoped Buyer bank destination is reused; FE-4E does not rebuild bank-data entry.
+- Admin processes `BUYER_REFUND` using a shared disbursement core designed for later `SELLER_PAYOUT` reuse in FE-4F.
+- No Payment Provider refund API is assumed. All operations remain mock/sandbox/simulation only; no real money movement is enabled.
+
+### 16.3 Existing bank-destination source review
+
+- `participant_bank_destinations` is room/participant scoped and encrypted using AES-256-GCM.
+- Participant read path returns masked account details and is restricted to the current participant.
+- Current bank-destination routes use `EndUserOnlyGuard`; they are not an Admin beneficiary-reveal API.
+- FE-4E must add a narrow Admin-only reveal action linked to a refund/disbursement, with immutable beneficiary snapshot and an audit event. Do not weaken current guards or accept client-supplied beneficiary data.
+
+### 16.4 FE-4E.0 baseline
+
+- Domain Contract and Threat Model: `docs/engineering/FE4E_REFUND_WORKFLOW_DOMAIN_CONTRACT_2026-12-14.md`.
+- No migration or runtime code is included in FE-4E.0.
+- Next slice: FE-4E.1 Refund Request, consent evidence, eligibility policy and PostgreSQL constraints.
+- Pending-consent expiry/cancellation semantics, exact eligible room states, maker-checker applicability and future manual-transfer evidence remain explicit open policy items.
+
+### 16.5 Security gates
+
+- Do not allow refunds without confirmed payment evidence and two-party consent.
+- Do not use `total_amount`; do not refund the intermediary fee.
+- Do not permit wrong-room, wrong-role, client-supplied or mutable beneficiary data.
+- Do not retry ambiguous transfer outcomes automatically.
+- Keep Ledger posting disabled and do not equate accounting reversal with money returned to Buyer.
+- Resolve inherited FE-4D findings before enabling sensitive posting or any live-money path.

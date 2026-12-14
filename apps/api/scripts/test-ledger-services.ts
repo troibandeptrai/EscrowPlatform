@@ -27,6 +27,12 @@ function configureDisposableDatabase(): string {
     throw new Error("Ledger test database URL and exact database name are required.");
   }
 
+  const expectedServerAddress = process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_ADDRESS;
+  const expectedServerPort = Number(process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_PORT);
+  if (!expectedServerAddress || !Number.isInteger(expectedServerPort) || expectedServerPort < 1 || expectedServerPort > 65535) {
+    throw new Error("Exact disposable PostgreSQL backend address and port are required.");
+  }
+
   const url = new URL(connectionString);
   if (!/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(url.hostname)) {
     throw new Error("Ledger service tests require a loopback PostgreSQL host.");
@@ -50,6 +56,7 @@ async function seedConfirmedPayment(pool: Pool, suffix: string): Promise<{
   paymentIntentId: string;
   providerEventId: string;
   feeQuoteId: string;
+  auditActorPrincipalId: string;
 }> {
   const buyerPrincipal = (await pool.query<{ id: string }>(
     "INSERT INTO principals (access_level) VALUES ('USER') RETURNING id",
@@ -121,6 +128,17 @@ async function seedConfirmedPayment(pool: Pool, suffix: string): Promise<{
     ) VALUES ($1, $2, NULL, 'PAYMENT_CONFIRMED', 'DETECTED', 'CONFIRMED', $3::jsonb)
   `, [paymentIntentId, roomId, JSON.stringify({ provider: "mock", providerEventId })]);
 
+  const auditActorPrincipalId = (await pool.query<{ id: string }>(
+    "INSERT INTO principals (access_level) VALUES ('USER') RETURNING id",
+  )).rows[0]?.id;
+  assert.ok(auditActorPrincipalId);
+
+  await pool.query(`
+    INSERT INTO payment_intent_events (
+      payment_intent_id, room_id, actor_principal_id, event_type, to_status, metadata
+    ) VALUES ($1, $2, $3, 'INTEGRATION_TEST_AUDIT_ACTOR', 'RECORDED', '{}'::jsonb)
+  `, [paymentIntentId, roomId, auditActorPrincipalId]);
+
   await pool.query(`
     INSERT INTO payment_provider_event_inbox (
       provider, provider_event_id, event_type, provider_reference,
@@ -136,17 +154,34 @@ async function seedConfirmedPayment(pool: Pool, suffix: string): Promise<{
     createHash("sha256").update(`payload-${suffix}`).digest("hex"),
   ]);
 
-  return { paymentIntentId, providerEventId, feeQuoteId };
+  return { paymentIntentId, providerEventId, feeQuoteId, auditActorPrincipalId };
 }
 
 async function main(): Promise<void> {
   const connectionString = configureDisposableDatabase();
   const database = new DatabaseService();
-  const pool = new Pool({ connectionString, max: 4 });
+  const pool = new Pool({ connectionString, max: 1 });
 
   try {
-    const current = await pool.query<{ name: string }>("SELECT current_database() AS name");
+    const current = await pool.query<{
+      name: string;
+      server_address: string | null;
+      server_port: number;
+    }>(
+      "SELECT current_database() AS name, host(inet_server_addr()) AS server_address, inet_server_port() AS server_port",
+    );
+
     assert.equal(current.rows[0]?.name, process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME);
+    assert.equal(
+      current.rows[0]?.server_address,
+      process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_ADDRESS,
+      "Ledger service tests connected to an unexpected PostgreSQL backend address.",
+    );
+    assert.equal(
+      Number(current.rows[0]?.server_port),
+      Number(process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_PORT),
+      "Ledger service tests connected to an unexpected PostgreSQL backend port.",
+    );
 
     const posting = new LedgerPostingService(database);
     const reversal = new LedgerReversalService(database, posting);
@@ -312,6 +347,13 @@ async function main(): Promise<void> {
 
     const paymentFixture = await seedConfirmedPayment(pool, suffix);
     const paymentIntentId = paymentFixture.paymentIntentId;
+
+    await assert.rejects(
+      pool.query("DELETE FROM principals WHERE id = $1", [paymentFixture.auditActorPrincipalId]),
+      /foreign key|violates/i,
+      "Principal identity referenced by immutable payment evidence must be retained.",
+    );
+
     const bridge = new PaymentLedgerBridge(database);
     const ledgerCountBeforeBridge = await database.db.select({ id: ledgerJournals.id }).from(ledgerJournals);
 
@@ -328,17 +370,28 @@ async function main(): Promise<void> {
       [paymentFixture.providerEventId],
     );
 
-    await pool.query(
-      "UPDATE payment_intent_events SET metadata = $2::jsonb WHERE payment_intent_id = $1 AND event_type = 'PAYMENT_CONFIRMED'",
-      [paymentIntentId, JSON.stringify({ provider: "mock", providerEventId: "\u0001invalid" })],
-    );
     await assert.rejects(
-      bridge.resolveConfirmedCandidate(paymentIntentId),
-      (error: unknown) => isLedgerError(error, "LEDGER_SOURCE_NOT_VERIFIED"),
+      pool.query(
+        "UPDATE payment_intent_events SET metadata = metadata || '{\"tampered\":true}'::jsonb WHERE payment_intent_id = $1 AND event_type = 'PAYMENT_CONFIRMED'",
+        [paymentIntentId],
+      ),
+      /append-only/i,
+      "Payment confirmation evidence must reject metadata rewrites.",
     );
-    await pool.query(
-      "UPDATE payment_intent_events SET metadata = $2::jsonb WHERE payment_intent_id = $1 AND event_type = 'PAYMENT_CONFIRMED'",
-      [paymentIntentId, JSON.stringify({ provider: "mock", providerEventId: paymentFixture.providerEventId })],
+
+    await assert.rejects(
+      pool.query(
+        "DELETE FROM payment_intent_events WHERE payment_intent_id = $1 AND event_type = 'PAYMENT_CONFIRMED'",
+        [paymentIntentId],
+      ),
+      /append-only/i,
+      "Payment confirmation evidence must reject deletion.",
+    );
+
+    await assert.rejects(
+      pool.query("TRUNCATE TABLE payment_intent_events"),
+      /cannot be truncated/i,
+      "Payment confirmation evidence must reject truncation.",
     );
 
     await pool.query(
@@ -367,18 +420,6 @@ async function main(): Promise<void> {
       [paymentIntentId],
     );
 
-    await pool.query(
-      "UPDATE payment_intent_events SET from_status = 'PENDING' WHERE payment_intent_id = $1 AND event_type = 'PAYMENT_CONFIRMED'",
-      [paymentIntentId],
-    );
-    await assert.rejects(
-      bridge.resolveConfirmedCandidate(paymentIntentId),
-      (error: unknown) => isLedgerError(error, "LEDGER_SOURCE_NOT_VERIFIED"),
-    );
-    await pool.query(
-      "UPDATE payment_intent_events SET from_status = 'DETECTED' WHERE payment_intent_id = $1 AND event_type = 'PAYMENT_CONFIRMED'",
-      [paymentIntentId],
-    );
 
     const candidate = await bridge.resolveConfirmedCandidate(paymentIntentId);
     assert.equal(candidate.feeQuoted, true);

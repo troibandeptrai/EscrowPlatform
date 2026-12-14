@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Pool, type PoolClient } from "pg";
+import { assertExpectedPostgresBackend, assertNoPostgresHostOverrides, isLoopbackPostgresAddress } from "../src/database/disposable-database.policy";
 
 function requireDisposableDatabaseUrl(): string {
   if (process.env.NODE_ENV === "production") {
@@ -14,9 +15,11 @@ function requireDisposableDatabaseUrl(): string {
   if (!connectionString || !expectedDatabase) {
     throw new Error("LOWPAY_LEDGER_TEST_DATABASE_URL and LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME are required.");
   }
+  assertNoPostgresHostOverrides(connectionString);
   const url = new URL(connectionString);
-  if (!/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(url.hostname)) {
-    throw new Error("Ledger test database must use a loopback host.");
+  const urlHost = url.hostname.replace(/^\[|\]$/g, "");
+  if (!isLoopbackPostgresAddress(urlHost)) {
+    throw new Error("Ledger test database must use a literal loopback IP address.");
   }
   const databaseFromUrl = decodeURIComponent(url.pathname.replace(/^\//, ""));
   if (databaseFromUrl !== expectedDatabase || !/(^|_)test(_|$)/i.test(databaseFromUrl)) {
@@ -85,11 +88,177 @@ async function insertJournal(
   return existing.rows[0].id;
 }
 
-async function main(): Promise<void> {
-  const pool = new Pool({ connectionString: requireDisposableDatabaseUrl(), max: 5 });
+async function assertProviderInboxImmutability(pool: Pool): Promise<void> {
+  const client = await pool.connect();
+
   try {
-    const database = await pool.query<{ name: string }>("SELECT current_database() AS name");
-    assert.equal(database.rows[0]?.name, process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME);
+    await client.query("BEGIN");
+
+    const providerEventId = randomUUID();
+    const inserted = await client.query<{ id: string }>(`
+      INSERT INTO payment_provider_event_inbox (
+        provider,
+        provider_event_id,
+        event_type,
+        provider_reference,
+        amount,
+        currency,
+        occurred_at,
+        payload_hash,
+        signed_at,
+        processing_status,
+        attempt_count,
+        received_at
+      ) VALUES (
+        'TEST_PROVIDER',
+        $1,
+        'PAYMENT_CONFIRMED',
+        $2,
+        10000,
+        'VND',
+        now(),
+        repeat('a', 64),
+        now(),
+        'RECEIVED',
+        0,
+        now()
+      )
+      RETURNING id
+    `, [providerEventId, `TEST_REF_${providerEventId}`]);
+
+    const inboxId = inserted.rows[0]?.id;
+    assert.ok(inboxId, "Provider inbox test row must be inserted.");
+
+    // All seven explicitly permitted operational fields must remain mutable.
+    const claimToken = randomUUID();
+    await client.query(`
+      UPDATE payment_provider_event_inbox
+      SET
+        processing_status = 'PROCESSING',
+        attempt_count = attempt_count + 1,
+        next_attempt_at = now(),
+        processing_lease_until = now() + interval '1 minute',
+        processing_claim_token = $2::uuid,
+        last_error_code = 'TEST_RETRY',
+        processed_at = now()
+      WHERE id = $1
+    `, [inboxId, claimToken]);
+
+    const operational = await client.query<{
+      processing_status: string;
+      attempt_count: number;
+      processing_claim_token: string;
+      last_error_code: string;
+    }>(`
+      SELECT
+        processing_status,
+        attempt_count,
+        processing_claim_token,
+        last_error_code
+      FROM payment_provider_event_inbox
+      WHERE id = $1
+    `, [inboxId]);
+
+    assert.equal(operational.rows[0]?.processing_status, "PROCESSING");
+    assert.equal(operational.rows[0]?.attempt_count, 1);
+    assert.equal(operational.rows[0]?.processing_claim_token, claimToken);
+    assert.equal(operational.rows[0]?.last_error_code, "TEST_RETRY");
+
+    async function expectGuardRejection(
+      sql: string,
+      values: unknown[],
+      label: string,
+    ): Promise<void> {
+      await client.query("SAVEPOINT provider_inbox_guard_test");
+
+      try {
+        await assert.rejects(
+          client.query(sql, values),
+          (error: unknown) => {
+            assert.equal(
+              (error as { code?: string }).code,
+              "23514",
+              `${label}: expected SQLSTATE 23514`,
+            );
+            return true;
+          },
+          label,
+        );
+      } finally {
+        await client.query("ROLLBACK TO SAVEPOINT provider_inbox_guard_test");
+        await client.query("RELEASE SAVEPOINT provider_inbox_guard_test");
+      }
+    }
+
+    // Immutable evidence and identity fields must reject updates.
+    const immutableUpdates = [
+      ["id", "id = gen_random_uuid()"],
+      ["provider", "provider = 'TAMPERED'"],
+      ["provider_event_id", "provider_event_id = 'TAMPERED'"],
+      ["event_type", "event_type = 'TAMPERED'"],
+      ["provider_reference", "provider_reference = 'TAMPERED'"],
+      ["amount", "amount = amount + 1"],
+      ["currency", "currency = 'USD'"],
+      ["occurred_at", "occurred_at = occurred_at + interval '1 second'"],
+      ["payload_hash", "payload_hash = repeat('f', 64)"],
+      ["signed_at", "signed_at = signed_at + interval '1 second'"],
+      ["received_at", "received_at = received_at + interval '1 second'"],
+    ] as const;
+
+    for (const [field, expression] of immutableUpdates) {
+      await expectGuardRejection(
+        `UPDATE payment_provider_event_inbox SET ${expression} WHERE id = $1`,
+        [inboxId],
+        `Provider inbox immutable field ${field}`,
+      );
+    }
+
+    await expectGuardRejection(
+      "DELETE FROM payment_provider_event_inbox WHERE id = $1",
+      [inboxId],
+      "Provider inbox DELETE must be rejected",
+    );
+
+    await expectGuardRejection(
+      "TRUNCATE TABLE payment_provider_event_inbox",
+      [],
+      "Provider inbox TRUNCATE must be rejected",
+    );
+
+    process.stdout.write(
+      "Provider inbox immutability tests: PASS (7 operational fields, 11 immutable fields, DELETE, TRUNCATE)\n",
+    );
+  } finally {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // The transaction may already have been rolled back.
+    }
+    client.release();
+  }
+}
+async function main(): Promise<void> {
+  const pool = new Pool({ connectionString: requireDisposableDatabaseUrl(), max: 1 });
+  try {
+    const targetClient = await pool.connect();
+    try {
+      const database = await targetClient.query<{
+        name: string;
+        server_address: string | null;
+        server_port: number | null;
+      }>(
+        "SELECT current_database() AS name, host(inet_server_addr()) AS server_address, inet_server_port() AS server_port",
+      );
+      assert.equal(database.rows[0]?.name, process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME);
+      assertExpectedPostgresBackend({
+        serverAddress: database.rows[0]?.server_address,
+        serverPort: database.rows[0]?.server_port,
+        expectedAddress: process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_ADDRESS,
+        expectedPort: process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_PORT,
+      });
+    } finally {
+      targetClient.release();
+    }
     const tables = await pool.query<{ table_name: string }>(`
       SELECT table_name FROM information_schema.tables
       WHERE table_schema = 'public'
@@ -97,6 +266,25 @@ async function main(): Promise<void> {
     `);
     assert.equal(tables.rowCount, 3, "Apply migration 0013 before running Ledger PostgreSQL tests.");
 
+    const inboxMigration = await pool.query<{ name: string }>(
+      "SELECT name FROM schema_migrations WHERE name = $1",
+      ["0016_strict_payment_inbox_immutability.sql"],
+    );
+    assert.equal(
+      inboxMigration.rowCount,
+      1,
+      "Apply migration 0016 before running provider inbox immutability tests.",
+    );
+
+    const inboxTable = await pool.query<{ table_name: string }>(`
+      SELECT table_name
+      FROM information_schema.tables
+      WHERE table_schema = 'public'
+        AND table_name = 'payment_provider_event_inbox'
+    `);
+    assert.equal(inboxTable.rowCount, 1, "Provider inbox table must exist.");
+
+    await assertProviderInboxImmutability(pool);
     const suffix = `A${randomUUID().replace(/-/g, "").slice(0, 19).toUpperCase()}`;
     const debitAccount = await pool.query<{ id: string }>(`
       INSERT INTO ledger_accounts (code, name, account_class, normal_side, currency, is_system)

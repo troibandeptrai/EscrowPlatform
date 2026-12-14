@@ -15,11 +15,30 @@ export interface FullReversalCommand {
   effectiveAt: Date;
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object"
-    && error !== null
-    && "code" in error
-    && error.code === "23505";
+function isFullReversalUniqueViolation(error: unknown): boolean {
+  const visited = new Set<object>();
+  let current: unknown = error;
+
+  while (
+    typeof current === "object"
+    && current !== null
+    && !visited.has(current)
+  ) {
+    visited.add(current);
+
+    if (
+      "code" in current
+      && current.code === "23505"
+      && "constraint" in current
+      && current.constraint === "ledger_journals_one_full_reversal_idx"
+    ) {
+      return true;
+    }
+
+    current = "cause" in current ? current.cause : undefined;
+  }
+
+  return false;
 }
 
 @Injectable()
@@ -111,7 +130,7 @@ export class LedgerReversalService {
     } catch (error) {
       // Two distinct requests may race for the unique full-reversal slot.
       // Convert the database uniqueness result into a stable domain outcome.
-      if (!isUniqueViolation(error)) throw error;
+      if (!isFullReversalUniqueViolation(error)) throw error;
       const [racedReversal] = await this.database.db.select().from(ledgerJournals)
         .where(eq(ledgerJournals.reversalOfJournalId, original.id)).limit(1);
       if (racedReversal) {
