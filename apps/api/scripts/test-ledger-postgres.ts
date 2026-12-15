@@ -147,23 +147,31 @@ async function assertProviderInboxImmutability(pool: Pool): Promise<void> {
     const operational = await client.query<{
       processing_status: string;
       attempt_count: number;
+      next_attempt_at: Date | null;
+      processing_lease_until: Date | null;
       processing_claim_token: string;
       last_error_code: string;
+      processed_at: Date | null;
     }>(`
       SELECT
         processing_status,
         attempt_count,
+        next_attempt_at,
+        processing_lease_until,
         processing_claim_token,
-        last_error_code
+        last_error_code,
+        processed_at
       FROM payment_provider_event_inbox
       WHERE id = $1
     `, [inboxId]);
 
     assert.equal(operational.rows[0]?.processing_status, "PROCESSING");
     assert.equal(operational.rows[0]?.attempt_count, 1);
+    assert.ok(operational.rows[0]?.next_attempt_at instanceof Date);
+    assert.ok(operational.rows[0]?.processing_lease_until instanceof Date);
     assert.equal(operational.rows[0]?.processing_claim_token, claimToken);
     assert.equal(operational.rows[0]?.last_error_code, "TEST_RETRY");
-
+    assert.ok(operational.rows[0]?.processed_at instanceof Date);
     async function expectGuardRejection(
       sql: string,
       values: unknown[],
@@ -192,27 +200,56 @@ async function assertProviderInboxImmutability(pool: Pool): Promise<void> {
 
     // Immutable evidence and identity fields must reject updates.
     const immutableUpdates = [
-      ["id", "id = gen_random_uuid()"],
-      ["provider", "provider = 'TAMPERED'"],
-      ["provider_event_id", "provider_event_id = 'TAMPERED'"],
-      ["event_type", "event_type = 'TAMPERED'"],
-      ["provider_reference", "provider_reference = 'TAMPERED'"],
-      ["amount", "amount = amount + 1"],
-      ["currency", "currency = 'USD'"],
-      ["occurred_at", "occurred_at = occurred_at + interval '1 second'"],
-      ["payload_hash", "payload_hash = repeat('f', 64)"],
-      ["signed_at", "signed_at = signed_at + interval '1 second'"],
-      ["received_at", "received_at = received_at + interval '1 second'"],
+      { field: "id", expression: "id = $2::uuid", values: [inboxId, randomUUID()] },
+      { field: "provider", expression: "provider = 'TAMPERED'", values: [inboxId] },
+      { field: "provider_event_id", expression: "provider_event_id = 'TAMPERED'", values: [inboxId] },
+      { field: "event_type", expression: "event_type = 'TAMPERED'", values: [inboxId] },
+      { field: "provider_reference", expression: "provider_reference = 'TAMPERED'", values: [inboxId] },
+      { field: "amount", expression: "amount = amount + 1", values: [inboxId] },
+      { field: "currency", expression: "currency = 'USD'", values: [inboxId] },
+      { field: "occurred_at", expression: "occurred_at = occurred_at + interval '1 second'", values: [inboxId] },
+      { field: "payload_hash", expression: "payload_hash = repeat('f', 64)", values: [inboxId] },
+      { field: "signed_at", expression: "signed_at = signed_at + interval '1 second'", values: [inboxId] },
+      { field: "received_at", expression: "received_at = received_at + interval '1 second'", values: [inboxId] },
     ] as const;
 
-    for (const [field, expression] of immutableUpdates) {
+    for (const update of immutableUpdates) {
       await expectGuardRejection(
-        `UPDATE payment_provider_event_inbox SET ${expression} WHERE id = $1`,
-        [inboxId],
-        `Provider inbox immutable field ${field}`,
+        `UPDATE payment_provider_event_inbox SET ${update.expression} WHERE id = $1`,
+        [...update.values],
+        `Provider inbox immutable field ${update.field}`,
       );
     }
 
+    await expectGuardRejection(
+      "UPDATE payment_provider_event_inbox SET processing_status = 'RETRY_WAIT', provider = 'TAMPERED' WHERE id = $1",
+      [inboxId],
+      "Mixed operational and immutable update must be rejected",
+    );
+
+    const inboxAfterMixedUpdate = await client.query<{
+      provider: string;
+      processing_status: string;
+    }>(`
+      SELECT provider, processing_status
+      FROM payment_provider_event_inbox
+      WHERE id = $1
+    `, [inboxId]);
+
+    assert.equal(inboxAfterMixedUpdate.rows[0]?.provider, "TEST_PROVIDER");
+    assert.equal(inboxAfterMixedUpdate.rows[0]?.processing_status, "PROCESSING");
+
+    // A future column must be immutable unless explicitly allowlisted.
+    await client.query(`
+      ALTER TABLE payment_provider_event_inbox
+      ADD COLUMN fe4e_test_future_evidence text
+    `);
+
+    await expectGuardRejection(
+      "UPDATE payment_provider_event_inbox SET fe4e_test_future_evidence = 'TAMPERED' WHERE id = $1",
+      [inboxId],
+      "Future provider inbox columns must be immutable by default",
+    );
     await expectGuardRejection(
       "DELETE FROM payment_provider_event_inbox WHERE id = $1",
       [inboxId],
@@ -227,6 +264,156 @@ async function assertProviderInboxImmutability(pool: Pool): Promise<void> {
 
     process.stdout.write(
       "Provider inbox immutability tests: PASS (7 operational fields, 11 immutable fields, DELETE, TRUNCATE)\n",
+    );
+  } finally {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // The transaction may already have been rolled back.
+    }
+    client.release();
+  }
+}
+async function assertPaymentIntentEventImmutability(pool: Pool): Promise<void> {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const principal = await client.query<{ id: string }>(
+      "INSERT INTO principals DEFAULT VALUES RETURNING id",
+    );
+    const principalId = principal.rows[0].id;
+
+    const roomCode = `LP-${randomUUID().replace(/-/g, "").slice(0, 5).toUpperCase()}`;
+    const room = await client.query<{ id: string }>(`
+      INSERT INTO rooms (
+        code, creator_principal_id, amount, terms, setup_expires_at
+      )
+      VALUES ($1, $2, 10000, '{}'::jsonb, now() + interval '1 hour')
+      RETURNING id
+    `, [roomCode, principalId]);
+    const roomId = room.rows[0].id;
+
+    const participant = await client.query<{ id: string }>(`
+      INSERT INTO room_participants (
+        room_id, principal_id, role, display_name, phone_number
+      )
+      VALUES ($1, $2, 'BUYER', 'Integration Test Buyer', '0000000000')
+      RETURNING id
+    `, [roomId, principalId]);
+    const participantId = participant.rows[0].id;
+
+    const feeQuote = await client.query<{ id: string }>(`
+      INSERT INTO fee_quotes (
+        room_id, buyer_participant_id, terms_fingerprint,
+        transaction_amount, fee_amount, total_amount,
+        currency, policy_version, expires_at
+      )
+      VALUES (
+        $1, $2, $3, 10000, 500, 10500,
+        'VND', 'INTEGRATION_TEST_V1', now() + interval '1 hour'
+      )
+      RETURNING id
+    `, [roomId, participantId, "a".repeat(64)]);
+    const feeQuoteId = feeQuote.rows[0].id;
+
+    const paymentIntent = await client.query<{ id: string }>(`
+      INSERT INTO payment_intents (
+        room_id, buyer_participant_id, fee_quote_id,
+        terms_fingerprint, transaction_amount, fee_amount, total_amount,
+        currency, provider, status, idempotency_key_hash,
+        request_hash, expires_at
+      )
+      VALUES (
+        $1, $2, $3, $4, 10000, 500, 10500,
+        'VND', 'mock', 'CREATED', $5, $6,
+        now() + interval '1 hour'
+      )
+      RETURNING id
+    `, [
+      roomId,
+      participantId,
+      feeQuoteId,
+      "a".repeat(64),
+      "b".repeat(64),
+      "c".repeat(64),
+    ]);
+    const paymentIntentId = paymentIntent.rows[0].id;
+
+    const event = await client.query<{ id: string }>(`
+      INSERT INTO payment_intent_events (
+        payment_intent_id, room_id, actor_principal_id,
+        event_type, from_status, to_status, metadata
+      )
+      VALUES (
+        $1, $2, $3, 'PAYMENT_INTENT_CREATED',
+        NULL, 'CREATED', '{"source":"integration-test"}'::jsonb
+      )
+      RETURNING id
+    `, [paymentIntentId, roomId, principalId]);
+    const eventId = event.rows[0].id;
+
+    async function expectGuardRejection(
+      sql: string,
+      values: unknown[],
+      label: string,
+    ): Promise<void> {
+      await client.query("SAVEPOINT payment_event_guard_test");
+
+      try {
+        await assert.rejects(
+          client.query(sql, values),
+          (error: unknown) => {
+            assert.equal(
+              (error as { code?: string }).code,
+              "23514",
+              `${label}: expected SQLSTATE 23514`,
+            );
+            return true;
+          },
+          label,
+        );
+      } finally {
+        await client.query("ROLLBACK TO SAVEPOINT payment_event_guard_test");
+        await client.query("RELEASE SAVEPOINT payment_event_guard_test");
+      }
+    }
+
+    const immutableUpdates = [
+      { field: "id", expression: "id = $2::uuid", values: [eventId, randomUUID()] },
+      { field: "payment_intent_id", expression: "payment_intent_id = $2::uuid", values: [eventId, randomUUID()] },
+      { field: "room_id", expression: "room_id = $2::uuid", values: [eventId, randomUUID()] },
+      { field: "actor_principal_id", expression: "actor_principal_id = NULL", values: [eventId] },
+      { field: "event_type", expression: "event_type = 'TAMPERED'", values: [eventId] },
+      { field: "from_status", expression: "from_status = 'PENDING'", values: [eventId] },
+      { field: "to_status", expression: "to_status = 'FAILED'", values: [eventId] },
+      { field: "metadata", expression: "metadata = '{\"tampered\":true}'::jsonb", values: [eventId] },
+      { field: "created_at", expression: "created_at = created_at + interval '1 second'", values: [eventId] },
+    ] as const;
+
+    for (const update of immutableUpdates) {
+      await expectGuardRejection(
+        `UPDATE payment_intent_events SET ${update.expression} WHERE id = $1`,
+        [...update.values],
+        `Payment Intent event immutable field ${update.field}`,
+      );
+    }
+
+    await expectGuardRejection(
+      "DELETE FROM payment_intent_events WHERE id = $1",
+      [eventId],
+      "Payment Intent event DELETE must be rejected",
+    );
+
+    await expectGuardRejection(
+      "TRUNCATE TABLE payment_intent_events",
+      [],
+      "Payment Intent event TRUNCATE must be rejected",
+    );
+
+    process.stdout.write(
+      "Payment Intent event immutability tests: PASS (9 immutable fields, DELETE, TRUNCATE)\n",
     );
   } finally {
     try {
@@ -266,15 +453,51 @@ async function main(): Promise<void> {
     `);
     assert.equal(tables.rowCount, 3, "Apply migration 0013 before running Ledger PostgreSQL tests.");
 
-    const inboxMigration = await pool.query<{ name: string }>(
-      "SELECT name FROM schema_migrations WHERE name = $1",
-      ["0016_strict_payment_inbox_immutability.sql"],
+    const evidenceMigrations = await pool.query<{ name: string }>(
+      "SELECT name FROM schema_migrations WHERE name = ANY($1::text[])",
+      [[
+        "0015_immutable_payment_evidence.sql",
+        "0016_strict_payment_inbox_immutability.sql",
+      ]],
     );
-    assert.equal(
-      inboxMigration.rowCount,
-      1,
-      "Apply migration 0016 before running provider inbox immutability tests.",
+
+    assert.deepEqual(
+      evidenceMigrations.rows.map((row) => row.name).sort(),
+      [
+        "0015_immutable_payment_evidence.sql",
+        "0016_strict_payment_inbox_immutability.sql",
+      ].sort(),
+      "Apply migrations 0015 and 0016 before running payment evidence tests.",
     );
+
+    const expectedEvidenceTriggers = [
+      "payment_intent_events_immutable_guard",
+      "payment_intent_events_truncate_guard",
+      "payment_provider_event_inbox_identity_guard",
+      "payment_provider_event_inbox_truncate_guard",
+    ];
+
+    const evidenceTriggers = await pool.query<{ tgname: string }>(`
+      SELECT t.tgname
+      FROM pg_trigger t
+      JOIN pg_class c ON c.oid = t.tgrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE NOT t.tgisinternal
+        AND n.nspname = 'public'
+        AND c.relname IN (
+          'payment_intent_events',
+          'payment_provider_event_inbox'
+        )
+        AND t.tgname = ANY($1::text[])
+        AND t.tgenabled IN ('O', 'A')
+    `, [expectedEvidenceTriggers]);
+
+    assert.deepEqual(
+      evidenceTriggers.rows.map((row) => row.tgname).sort(),
+      [...expectedEvidenceTriggers].sort(),
+      "All four payment evidence immutability triggers must be installed.",
+    );
+
 
     const inboxTable = await pool.query<{ table_name: string }>(`
       SELECT table_name
@@ -285,6 +508,7 @@ async function main(): Promise<void> {
     assert.equal(inboxTable.rowCount, 1, "Provider inbox table must exist.");
 
     await assertProviderInboxImmutability(pool);
+    await assertPaymentIntentEventImmutability(pool);
     const suffix = `A${randomUUID().replace(/-/g, "").slice(0, 19).toUpperCase()}`;
     const debitAccount = await pool.query<{ id: string }>(`
       INSERT INTO ledger_accounts (code, name, account_class, normal_side, currency, is_system)

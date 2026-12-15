@@ -611,3 +611,89 @@ Bank-beneficiary substitution is a critical financial threat, especially for Sel
 - Do not retry ambiguous transfer outcomes automatically.
 - Keep Ledger posting disabled and do not equate accounting reversal with money returned to Buyer.
 - Resolve inherited FE-4D findings before enabling sensitive posting or any live-money path.
+
+## 17. FE-4E PostgreSQL Evidence Hardening - 2026-12-15
+
+### 17.1 Scope and status
+
+**Status: PASS - user-run local verification completed.**
+
+This verification slice hardens and tests immutable payment evidence and provider inbox records before proceeding with the Refund Request implementation.
+
+No refund API, refund disbursement, live payment, or real-money operation was enabled in this slice.
+
+### 17.2 Database migration verification
+
+Disposable PostgreSQL test database:
+
+- Database: `escrow_platform_test_fe4e`
+- PostgreSQL: 18.7
+- Client endpoint: `127.0.0.1:55433`
+- Backend identity pinned to `172.17.0.2:5432`
+
+Migration results:
+
+- `0001` through `0008`: PASS.
+- `0009_sensitive_data_encryption.sql`: DEFERRED.
+- `0010_remove_legacy_plaintext_sensitive_data.sql`: DEFERRED.
+- `0011` through `0016`: PASS.
+
+Migrations 0009 and 0010 were not rerun against the development database. Their previously completed development-database work remains separate from this fresh disposable test database.
+
+### 17.3 PostgreSQL integration evidence
+
+`pnpm --filter @escrow/api test:ledger:postgres`: PASS.
+
+Verified cases:
+
+- Provider inbox: seven operational fields, eleven immutable fields, DELETE and TRUNCATE rejection.
+- Mixed operational and immutable update rejection.
+- Future provider inbox columns are immutable by default.
+- Payment Intent event: nine immutable fields, DELETE and TRUNCATE rejection.
+- Existing FE-4D ledger PostgreSQL checks: balance, idempotency, append-only, adjustment gate and metadata privacy.
+
+A test-harness PostgreSQL array parameter binding defect was fixed by passing the two migration names as one array parameter.
+
+### 17.4 Repository quality gate
+
+`pnpm check`: PASS.
+
+Included:
+
+- Frontend structure verification: 56 TypeScript/TSX files, seven required routes and 48 icon definitions.
+- Frontend typecheck, lint and production build.
+- API typecheck and build.
+- Ledger policy tests.
+
+Additional `git diff --check`: PASS. Git emitted only the LF-to-CRLF working-copy warning.
+
+These are user-run local results. They do not claim independent CI execution.
+
+### 17.5 Changed files and repository state
+
+Known modified file:
+
+- `apps/api/scripts/test-ledger-postgres.ts`
+
+The local test file includes durable regression coverage for Payment Intent event immutability, provider inbox mixed updates and future-column immutability.
+
+No commit or push is included in this verification.
+
+### 17.6 Closeout and next step
+
+**FE-4E Phase 1 verification: COMPLETE.**
+
+Do not repeat the migration or PostgreSQL verification unless relevant source, schema or test behavior changes.
+
+Next implementation slice:
+
+**FE-4E.1 - Refund Request, two-party consent evidence, eligibility policy and PostgreSQL constraints.**
+
+Continue to enforce the existing decisions:
+
+- Buyer or Seller may initiate a refund request.
+- Both participants must explicitly consent before Admin processing.
+- Refund amount is the original Payment Intent transaction amount only; intermediary fee is excluded.
+- Buyer is the refund beneficiary.
+- Beneficiary data must come from the existing room-scoped encrypted Buyer bank destination, never client-supplied data.
+- All operations remain mock/sandbox/simulation only.
