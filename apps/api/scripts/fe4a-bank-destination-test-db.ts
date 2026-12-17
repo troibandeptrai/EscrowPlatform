@@ -90,8 +90,12 @@ async function main(): Promise<void> {
       encrypted_payload: string;
       iv: string;
       auth_tag: string;
+      bank_code: string;
+      bank_name: string;
+      encryption_version: number;
     }>(
-      `SELECT p.id AS participant_id, p.role, d.encrypted_payload, d.iv, d.auth_tag
+      `SELECT p.id AS participant_id, p.role, d.encrypted_payload, d.iv, d.auth_tag,
+              d.bank_code, d.bank_name, d.encryption_version
        FROM participant_bank_destinations AS d
        INNER JOIN room_participants AS p
          ON p.id = d.participant_id AND p.room_id = d.room_id
@@ -116,10 +120,11 @@ async function main(): Promise<void> {
       assert(!ciphertext.includes(Buffer.from(expected.accountNumber, "utf8")), "Plain account number found in encrypted payload.");
       assert(!ciphertext.includes(Buffer.from(expected.accountHolderName, "utf8")), "Plain account-holder name found in encrypted payload.");
 
-      const aad = Buffer.from(
-        `escrow:bank-destination:v1:${roomId}:${row.participant_id}`,
-        "utf8",
-      );
+      const aad = row.encryption_version === 1
+        ? Buffer.from(`escrow:bank-destination:v1:${roomId}:${row.participant_id}`, "utf8")
+        : Buffer.from(JSON.stringify([
+            "escrow:bank-destination:v2", roomId, row.participant_id, row.bank_code, row.bank_name,
+          ]), "utf8");
       const plaintext = decryptPayload(ciphertext, iv, authTag, aad, encryptionKey);
       assert(
         typeof plaintext === "object" && plaintext !== null && !Array.isArray(plaintext),
@@ -128,6 +133,12 @@ async function main(): Promise<void> {
       const decrypted = plaintext as Record<string, unknown>;
       assert(decrypted.accountNumber === expected.accountNumber, "Decrypted account number does not match the synthetic test value.");
       assert(decrypted.accountHolderName === expected.accountHolderName, "Decrypted account-holder name does not match the synthetic test value.");
+      if (row.encryption_version === 2) {
+        assert(decrypted.bankCode === row.bank_code, "Authenticated bank code does not match the database column.");
+        assert(decrypted.bankName === row.bank_name, "Authenticated bank name does not match the database column.");
+      } else {
+        assert(row.encryption_version === 1, "Unsupported bank destination encryption version.");
+      }
 
       const alteredTag = Buffer.from(authTag);
       alteredTag[0] = (alteredTag[0] ?? 0) ^ 0x01;

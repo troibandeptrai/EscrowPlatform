@@ -94,7 +94,7 @@ export class RoomLifecycleService implements OnModuleInit, OnModuleDestroy {
             id: paymentIntents.id,
           }).from(paymentIntents).where(and(
             eq(paymentIntents.roomId, candidate.id),
-            eq(paymentIntents.status, "DETECTED"),
+            inArray(paymentIntents.status, ["DETECTED", "CONFIRMED"]),
           )).limit(1).for("update");
 
           if (detectedIntent.length > 0) continue;

@@ -16,7 +16,9 @@
     "test:sql-injection-db": "tsx scripts/test-sql-injection-db.ts",
     "test:ledger:policy": "tsx scripts/test-ledger-policy.ts",
     "test:ledger:postgres": "tsx scripts/test-ledger-postgres.ts",
-    "test:ledger:services": "tsx scripts/test-ledger-services.ts"
+    "test:ledger:services": "tsx scripts/test-ledger-services.ts",
+    "test:resolution:policy": "tsx scripts/test-payment-intent-resolution-policy.ts",
+    "test:bank-destination:integrity-v2": "tsx scripts/test-bank-destination-integrity-v2.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",

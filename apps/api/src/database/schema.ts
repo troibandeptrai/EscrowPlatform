@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  smallint,
   jsonb,
   pgTable,
   text,
@@ -74,6 +75,7 @@ export const participantBankDestinations = pgTable("participant_bank_destination
   encryptedPayload: text("encrypted_payload").notNull(),
   iv: varchar("iv", { length: 24 }).notNull(),
   authTag: varchar("auth_tag", { length: 24 }).notNull(),
+  encryptionVersion: smallint("encryption_version").notNull().default(1),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   foreignKey({
@@ -207,6 +209,76 @@ export const paymentProviderEventInbox = pgTable("payment_provider_event_inbox",
     .on(table.processingStatus, table.nextAttemptAt, table.receivedAt),
   index("payment_provider_event_inbox_reference_idx")
     .on(table.provider, table.providerReference, table.receivedAt),
+]);
+export const paymentIntentResolutions = pgTable("payment_intent_resolutions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  paymentIntentId: uuid("payment_intent_id").notNull(),
+  roomId: uuid("room_id").notNull(),
+  buyerParticipantId: uuid("buyer_participant_id").notNull(),
+  sellerParticipantId: uuid("seller_participant_id").notNull(),
+  buyerChoice: varchar("buyer_choice", { length: 16 }),
+  sellerChoice: varchar("seller_choice", { length: 16 }),
+  status: varchar("status", { length: 24 }).notNull().default("PENDING"),
+  outcome: varchar("outcome", { length: 16 }),
+  version: integer("version").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+}, (table) => [
+  foreignKey({
+    name: "payment_intent_resolutions_payment_intent_room_fk",
+    columns: [table.paymentIntentId, table.roomId],
+    foreignColumns: [paymentIntents.id, paymentIntents.roomId],
+  }).onDelete("restrict"),
+  foreignKey({
+    name: "payment_intent_resolutions_buyer_room_fk",
+    columns: [table.buyerParticipantId, table.roomId],
+    foreignColumns: [roomParticipants.id, roomParticipants.roomId],
+  }).onDelete("restrict"),
+  foreignKey({
+    name: "payment_intent_resolutions_seller_room_fk",
+    columns: [table.sellerParticipantId, table.roomId],
+    foreignColumns: [roomParticipants.id, roomParticipants.roomId],
+  }).onDelete("restrict"),
+  uniqueIndex("payment_intent_resolutions_one_per_intent_unique").on(table.paymentIntentId),
+  index("payment_intent_resolutions_room_created_idx").on(table.roomId, table.createdAt),
+  check("payment_intent_resolutions_version_check", sql`${table.version} >= 0`),
+]);
+
+export const paymentIntentResolutionEvents = pgTable("payment_intent_resolution_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  resolutionId: uuid("resolution_id").notNull().references(() => paymentIntentResolutions.id, { onDelete: "restrict" }),
+  paymentIntentId: uuid("payment_intent_id").notNull(),
+  roomId: uuid("room_id").notNull(),
+  actorParticipantId: uuid("actor_participant_id").notNull(),
+  actorPrincipalId: uuid("actor_principal_id").notNull().references(() => principals.id, { onDelete: "restrict" }),
+  actorRole: varchar("actor_role", { length: 8 }).notNull(),
+  version: integer("version").notNull(),
+  eventType: varchar("event_type", { length: 16 }).notNull(),
+  choiceBefore: varchar("choice_before", { length: 16 }),
+  choiceAfter: varchar("choice_after", { length: 16 }).notNull(),
+  resultStatus: varchar("result_status", { length: 24 }).notNull(),
+  resultOutcome: varchar("result_outcome", { length: 16 }),
+  idempotencyKeyHash: varchar("idempotency_key_hash", { length: 64 }).notNull(),
+  requestHash: varchar("request_hash", { length: 64 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  foreignKey({
+    name: "payment_intent_resolution_events_intent_room_fk",
+    columns: [table.paymentIntentId, table.roomId],
+    foreignColumns: [paymentIntents.id, paymentIntents.roomId],
+  }).onDelete("restrict"),
+  foreignKey({
+    name: "payment_intent_resolution_events_actor_room_fk",
+    columns: [table.actorParticipantId, table.roomId],
+    foreignColumns: [roomParticipants.id, roomParticipants.roomId],
+  }).onDelete("restrict"),
+  uniqueIndex("payment_intent_resolution_events_resolution_version_unique").on(table.resolutionId, table.version),
+  uniqueIndex("payment_intent_resolution_events_actor_idempotency_unique").on(
+    table.resolutionId, table.actorParticipantId, table.idempotencyKeyHash,
+  ),
+  index("payment_intent_resolution_events_room_created_idx").on(table.roomId, table.createdAt),
+  index("payment_intent_resolution_events_actor_created_idx").on(table.actorPrincipalId, table.createdAt),
 ]);
 export const ledgerAccounts = pgTable("ledger_accounts", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -360,6 +432,8 @@ export const schema = {
   paymentIntents,
   paymentIntentEvents,
   paymentProviderEventInbox,
+  paymentIntentResolutions,
+  paymentIntentResolutionEvents,
   bankDestinationAuditLogs,
   availableRoomCodes,
   roomCodeClaimRateLimits,
