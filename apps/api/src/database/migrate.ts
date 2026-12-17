@@ -76,6 +76,36 @@ async function assertLedgerMigrationTarget(
   });
 }
 
+async function assertFe4e1MigrationTarget(
+  client: PoolClient,
+  connectionString: string,
+  expectedDatabaseName: string,
+  migrationName: string,
+): Promise<void> {
+  assertNoPostgresHostOverrides(connectionString);
+  const target = await client.query<{
+    database_name: string;
+    server_address: string | null;
+    server_port: number | null;
+  }>(
+    "SELECT current_database() AS database_name, host(inet_server_addr()) AS server_address, inet_server_port() AS server_port",
+  );
+  if (target.rows[0]?.database_name !== expectedDatabaseName) {
+    throw new Error(`Connected database does not match the expected FE-4E.1 test database for migration ${migrationName}.`);
+  }
+  const effectiveHost = (client as unknown as {
+    connectionParameters?: { host?: unknown };
+  }).connectionParameters?.host;
+  if (!isLoopbackPostgresHost(effectiveHost)) {
+    throw new Error(`FE-4E.1 migration ${migrationName} requires a literal loopback client endpoint.`);
+  }
+  assertExpectedPostgresBackend({
+    serverAddress: target.rows[0]?.server_address,
+    serverPort: target.rows[0]?.server_port,
+    expectedAddress: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
+    expectedPort: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_PORT,
+  });
+}
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is required.");
@@ -205,6 +235,27 @@ async function main(): Promise<void> {
           }
           await assertLedgerMigrationTarget(client, connectionString, expectedDatabaseName, "0016");
         }
+        if (
+          name === "0017_bank_destination_integrity_v2.sql"
+          || name === "0018_payment_intent_resolution.sql"
+        ) {
+          if (
+            process.env.NODE_ENV !== "test"
+            || process.env.LOWPAY_CONFIRM_FE4E1_MIGRATION !== "true"
+            || process.env.LOWPAY_CONFIRM_FE4E1_TEST_DATABASE !== "true"
+          ) {
+            process.stdout.write(`Database migration ${name}: DEFERRED (requires explicit FE-4E.1 disposable test-database confirmation)\n`);
+            continue;
+          }
+
+          const expectedDatabaseName = process.env.LOWPAY_EXPECTED_FE4E1_TEST_DATABASE_NAME?.trim();
+          if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)
+              || !/(^|_)test(_|$)/i.test(expectedDatabaseName)) {
+            throw new Error("Set LOWPAY_EXPECTED_FE4E1_TEST_DATABASE_NAME to the exact disposable test database name before applying an FE-4E.1 migration.");
+          }
+          await assertFe4e1MigrationTarget(client, connectionString, expectedDatabaseName, name.slice(0, 4));
+        }
+
         const migration = await readFile(
           resolve(migrationDirectory, name),
           "utf8",

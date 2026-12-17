@@ -8,6 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
 import {
   bankDestinationAuditLogs,
+  paymentIntents,
   participantBankDestinations,
   roomParticipants,
   rooms,
@@ -55,6 +56,7 @@ export class BankDestinationService {
       encryptedPayload: participantBankDestinations.encryptedPayload,
       iv: participantBankDestinations.iv,
       authTag: participantBankDestinations.authTag,
+      encryptionVersion: participantBankDestinations.encryptionVersion,
       createdAt: participantBankDestinations.createdAt,
     }).from(roomParticipants)
       .innerJoin(rooms, eq(roomParticipants.roomId, rooms.id))
@@ -78,6 +80,11 @@ export class BankDestinationService {
       );
     }
 
+    const [paymentIntent] = await this.database.db.select({ id: paymentIntents.id })
+      .from(paymentIntents)
+      .where(eq(paymentIntents.roomId, roomId))
+      .limit(1);
+
     const destination = row.destinationId
       ? toSafeBankDestination({
           bankCode: row.bankCode!,
@@ -85,11 +92,12 @@ export class BankDestinationService {
           encryptedPayload: row.encryptedPayload!,
           iv: row.iv!,
           authTag: row.authTag!,
+          encryptionVersion: row.encryptionVersion ?? 1,
           createdAt: row.createdAt!,
         }, roomId, row.participantId)
       : null;
 
-    const canAddDestination = !destination && (
+    const canAddDestination = !destination && !paymentIntent && (
       row.status === "WAITING_FOR_PAYMENT"
       || (
         row.status === "WAITING_FOR_PARTICIPANT"
@@ -153,6 +161,15 @@ export class BankDestinationService {
           throw new BadRequestException(
             "Không thể bổ sung tài khoản ngân hàng ở trạng thái phòng hiện tại.",
           );
+        }
+
+        const [existingPaymentIntent] = await tx.select({ id: paymentIntents.id })
+          .from(paymentIntents)
+          .where(eq(paymentIntents.roomId, roomId))
+          .limit(1)
+          .for("update");
+        if (existingPaymentIntent) {
+          throw new ConflictException("Không thể bổ sung tài khoản ngân hàng sau khi Payment Intent đã được tạo.");
         }
 
         const [existing] = await tx.select({

@@ -6,6 +6,7 @@ import { SessionGuard } from "./identity/session.guard";
 import { RoomsModule } from "./rooms/rooms.module";
 import { PaymentsModule } from "./payments/payments.module";
 import { LedgerModule } from "./ledger/ledger.module";
+import { ResolutionModule } from "./resolutions/resolution.module";
 import { Public } from "./common/public.decorator";
 
 @Controller("health")
@@ -18,7 +19,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [DatabaseModule, IdentityModule, RoomsModule, PaymentsModule, LedgerModule],
+  imports: [DatabaseModule, IdentityModule, RoomsModule, PaymentsModule, LedgerModule, ResolutionModule],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: SessionGuard }],
 })

@@ -235,6 +235,19 @@ export class PaymentIntentService {
           }
           return this.toPublicIntent(existingForKey);
         }
+        const [confirmedIntent] = await tx.select({ id: paymentIntents.id })
+          .from(paymentIntents)
+          .where(and(
+            eq(paymentIntents.roomId, roomId),
+            eq(paymentIntents.status, "CONFIRMED"),
+          ))
+          .limit(1)
+          .for("update");
+        if (confirmedIntent) {
+          throw new ConflictException(
+            "Phòng đã có thanh toán được xác nhận. Không thể tạo Payment Intent mới.",
+          );
+        }
 
         const now = new Date();
         const [activeIntent] = await tx.select({ id: paymentIntents.id })
