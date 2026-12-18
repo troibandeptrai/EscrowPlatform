@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/providers/AppProvider";
 import type { Participant, ParticipantRole, RoomEvent, ChatMessage, TransactionRoom } from "@/domain/models";
-import { EVENT_META, ROOM_STATUS_META, canRequestDeliveryExtension, formatRole } from "@/domain/rules";
+import { EVENT_META, ROOM_STATUS_META, formatRole } from "@/domain/rules";
 import { formatDateTime, formatDuration, formatMoney, formatShortTime, initials } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -28,38 +28,21 @@ function paymentStatusLabel(status: TransactionRoom["payment"]["status"]): strin
   return ({ NOT_STARTED: "Chưa tạo yêu cầu", PENDING: "Đang chờ thanh toán", DETECTED: "Đã phát hiện · đang xác minh", CONFIRMED: "Đã xác nhận (mô phỏng)", FAILED: "Thanh toán chưa thành công" })[status];
 }
 
-function hasFutureDeliveryExtensionDeadline(
-  deliveryDeadlineAt: string | null | undefined,
-  extensionHours: number,
-): boolean {
-  if (!deliveryDeadlineAt) return true;
-
-  const currentDeadline = Date.parse(deliveryDeadlineAt);
-  if (!Number.isFinite(currentDeadline)) return false;
-
-  const proposedDeadline = currentDeadline + extensionHours * 3_600_000;
-  return proposedDeadline > Date.now();
-}
 function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
   const router = useRouter();
   const {
     state, hydrated, getParticipantForCurrentPrincipal, getRoomMessages, getRoomEvents,
     markRoomRead, sendMessage, acceptTerms, declineTerms, createPaymentIntent, confirmMockPayment, updateRoomTerms,
-    submitDelivery, confirmBuyerReceived, requestDeliveryExtension, respondToExtension,
     confirmCompletion, openDispute, setPhoneShareConsent, simulateNextStep,
     simulateOtherCompletion, simulateOtherRead, simulatePayoutSuccess, joinAsObserver,
   } = useApp();
   const [tab, setTab] = useState<WorkspaceTab>("TIMELINE");
   const [messageText, setMessageText] = useState("");
-  const [extensionOpen, setExtensionOpen] = useState(false);
-  const [extensionHours, setExtensionHours] = useState("24");
-  const [extensionReason, setExtensionReason] = useState("");
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [disputeReason, setDisputeReason] = useState("");
   const [termsEditOpen, setTermsEditOpen] = useState(false);
   const [termsDraft, setTermsDraft] = useState({
-    title: "", description: "", amount: "", deliveryConditions: "",
-    deliveryPeriodHours: "", inspectionPeriodHours: "", additionalTerms: "",
+    title: "", description: "", amount: "", additionalTerms: "",
   });
   const [formError, setFormError] = useState("");
   const [copiedRoomCode, setCopiedRoomCode] = useState(false);
@@ -94,12 +77,8 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
   const buyer = roleParticipant(room, "BUYER", state.participants);
   const seller = roleParticipant(room, "SELLER", state.participants);
   const bothPhoneConsented = Boolean(buyer?.phoneShareConsent && seller?.phoneShareConsent);
-  const pendingExtension = room.extensionRequests.find((request) => request.status === "PENDING");
   const currentHasAccepted = participant.termsAcceptedVersion === room.termsVersion;
-  const isDeliveryPhase = room.status === "WAITING_FOR_DELIVERY" || (room.status === "OVERDUE" && room.overduePhase === "DELIVERY");
-  const isInspectionPhase = room.status === "INSPECTION" || (room.status === "OVERDUE" && room.overduePhase === "INSPECTION");
-  const completionReady = isInspectionPhase && Boolean(room.buyerReceivedAt);
-  const deadline = isInspectionPhase ? room.inspectionDeadlineAt : room.paymentVerifiedAt ? room.deliveryDeadlineAt : room.setupExpiresAt;
+  const completionReady = room.status === "AWAITING_RESOLUTION" && Boolean(room.paymentVerifiedAt);
   const canDispute = Boolean(buyer && seller) && !["COMPLETED", "EXPIRED", "CANCELLED"].includes(room.status);
   const canEditTerms = room.creatorPrincipalId === state.principal.id
     && ["WAITING_FOR_PARTICIPANT", "TERMS_PENDING", "WAITING_FOR_PAYMENT"].includes(room.status)
@@ -111,9 +90,6 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
       title: room.terms.title,
       description: room.terms.description,
       amount: String(room.terms.amount),
-      deliveryConditions: room.terms.deliveryConditions,
-      deliveryPeriodHours: String(room.terms.deliveryPeriodHours),
-      inspectionPeriodHours: String(room.terms.inspectionPeriodHours),
       additionalTerms: room.terms.additionalTerms,
     });
     setFormError("");
@@ -123,18 +99,11 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
   const submitTermsEdit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const amount = Number(termsDraft.amount.replace(/[.,\s]/g, ""));
-    const deliveryPeriodHours = Number(termsDraft.deliveryPeriodHours);
-    const inspectionPeriodHours = Number(termsDraft.inspectionPeriodHours);
     if (!Number.isSafeInteger(amount) || amount <= 0) { setFormError("Số tiền phải là số nguyên dương hợp lệ."); return; }
-    if (!Number.isSafeInteger(deliveryPeriodHours) || deliveryPeriodHours < 1) { setFormError("Thời gian bàn giao phải là số giờ nguyên lớn hơn 0."); return; }
-    if (!Number.isSafeInteger(inspectionPeriodHours) || inspectionPeriodHours < 1) { setFormError("Thời gian kiểm tra phải là số giờ nguyên lớn hơn 0."); return; }
     const updated = updateRoomTerms(roomId, {
       title: termsDraft.title,
       description: termsDraft.description,
       amount,
-      deliveryConditions: termsDraft.deliveryConditions,
-      deliveryPeriodHours,
-      inspectionPeriodHours,
       additionalTerms: termsDraft.additionalTerms,
     });
     if (!updated) { setFormError("Không thể cập nhật điều kiện. Hãy kiểm tra quyền tạo phòng và trạng thái thanh toán."); return; }
@@ -179,18 +148,6 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
     if (messageText.length > 1000) { setFormError("Tin nhắn tối đa 1.000 ký tự."); return; }
     sendMessage(roomId, messageText);
     setMessageText("");
-    setFormError("");
-  };
-
-  const submitExtension = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const hours = Number(extensionHours);
-    if (!Number.isSafeInteger(hours) || hours < 1) { setFormError("Thời gian gia hạn phải là số giờ nguyên lớn hơn 0."); return; }
-    if (!extensionReason.trim()) { setFormError("Nhập lý do gia hạn."); return; }
-    if (!hasFutureDeliveryExtensionDeadline(room.deliveryDeadlineAt, hours)) { setFormError("Thời hạn mới phải nằm trong tương lai. Tăng số giờ gia hạn."); return; }
-    requestDeliveryExtension(roomId, hours, extensionReason.trim());
-    setExtensionOpen(false);
-    setExtensionReason("");
     setFormError("");
   };
 
@@ -260,27 +217,22 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
             </div>
           </Card>
 
-          <Card className="timer-card">
-            <div className="timer-card__head"><strong><Icon name="clock" size={14}/> {isInspectionPhase ? "Thời gian kiểm tra" : room.paymentVerifiedAt ? "Thời hạn bàn giao" : "Thời hạn thống nhất & thanh toán"}</strong><Badge tone={room.status === "OVERDUE" ? "danger" : "info"}>{room.status === "OVERDUE" ? "Quá hạn" : isInspectionPhase ? "Giai đoạn 2" : room.paymentVerifiedAt ? "Giai đoạn 1" : "Thiết lập phòng"}</Badge></div>
-            <div className="timer-card__value">{formatDuration(deadline)}</div>
-            <p className="timer-card__sub">{deadline ? `Hạn: ${formatDateTime(deadline)}` : "Bộ đếm bắt đầu sau khi thanh toán được xác nhận."}</p>
-          </Card>
+          {!room.paymentVerifiedAt && (
+            <Card className="timer-card">
+              <div className="timer-card__head"><strong><Icon name="clock" size={14}/> Thời hạn thống nhất và thanh toán</strong></div>
+              <div className="timer-card__value">{formatDuration(room.setupExpiresAt)}</div>
+              <p className="timer-card__sub">Hạn {formatDateTime(room.setupExpiresAt)}</p>
+            </Card>
+          )}
 
           <Card className="action-panel">
             <div><h3>Bước tiếp theo</h3><p>{getActionDescription(room, role)}</p></div>
             {room.status === "TERMS_PENDING" && !currentHasAccepted && <div className="action-grid"><Button onClick={() => acceptTerms(roomId)} leadingIcon={<Icon name="check" size={15}/>}>Đồng ý điều kiện</Button><Button variant="outline" onClick={() => declineTerms(roomId)}>Chưa đồng ý</Button></div>}
             {room.status === "WAITING_FOR_PAYMENT" && role === "BUYER" && <div className="stack"><Button block onClick={() => createPaymentIntent(roomId)} disabled={room.payment.status === "PENDING"}>Tạo hướng dẫn thanh toán mô phỏng</Button>{room.payment.status === "PENDING" && <Button block variant="secondary" onClick={() => confirmMockPayment(roomId)}>Mô phỏng xác nhận tiền vào</Button>}</div>}
             {room.status === "WAITING_FOR_PAYMENT" && role === "SELLER" && <div className="notice notice--info"><Icon name="clock" size={16}/><p>Đang chờ người mua hoàn tất thanh toán. Bạn không cần thực hiện thao tác nào lúc này.</p></div>}
-            {isDeliveryPhase && role === "SELLER" && <Button block onClick={() => submitDelivery(roomId)} leadingIcon={<Icon name="package" size={15}/>}>Xác nhận đã bàn giao</Button>}
-            {isDeliveryPhase && role === "BUYER" && <div className="notice notice--info"><Icon name="clock" size={16}/><p>Đang chờ người bán xác nhận bàn giao. Khi họ xác nhận, thời gian kiểm tra sẽ bắt đầu.</p></div>}
-            {isInspectionPhase && role === "BUYER" && !room.buyerReceivedAt && <Button block onClick={() => confirmBuyerReceived(roomId)} leadingIcon={<Icon name="check-circle" size={15}/>}>Xác nhận đã nhận hàng</Button>}
-            {room.buyerReceivedAt && isInspectionPhase && <div className="stack"><div className="notice notice--success"><Icon name="check-circle" size={16}/><p>Người mua đã xác nhận nhận hàng. Mỗi bên cần xác nhận hoàn tất riêng.</p></div><div className="completion-checks"><span>{room.completionConsents.BUYER ? <Icon name="check-circle" size={14}/> : <Icon name="clock" size={14}/>} Người mua {room.completionConsents.BUYER ? "đã xác nhận" : "chưa xác nhận"}</span><span>{room.completionConsents.SELLER ? <Icon name="check-circle" size={14}/> : <Icon name="clock" size={14}/>} Người bán {room.completionConsents.SELLER ? "đã xác nhận" : "chưa xác nhận"}</span></div></div>}
-            {pendingExtension && <div className="extension-pending"><strong>Yêu cầu gia hạn đang chờ</strong><span>Đề xuất hạn mới: {formatDateTime(pendingExtension.requestedDeadlineAt)}</span>{pendingExtension.requestedByRole !== role && <div className="action-grid"><Button size="sm" onClick={() => respondToExtension(roomId, pendingExtension.id, true)}>Đồng ý</Button><Button size="sm" variant="outline" onClick={() => respondToExtension(roomId, pendingExtension.id, false)}>Từ chối</Button></div>}</div>}
-            {canRequestDeliveryExtension(room) && !pendingExtension && <Button block variant="outline" leadingIcon={<Icon name="calendar" size={15}/>} onClick={() => setExtensionOpen(true)}>Đề nghị gia hạn bàn giao</Button>}
             <Button block className="completion-fixed-trigger" disabled={!completionReady || room.completionConsents[role!]} onClick={() => confirmCompletion(roomId)} leadingIcon={<Icon name="check-double" size={15}/>}>{room.completionConsents[role!] ? "Bạn đã xác nhận hoàn tất" : "Xác nhận hoàn tất giao dịch"}</Button>
-            {!completionReady && <p className="fine-print">Nút hoàn tất chỉ khả dụng sau khi người mua xác nhận đã nhận hàng.</p>}
             <Button block variant="outline" disabled={!canDispute || room.status === "DISPUTED"} onClick={() => setDisputeOpen(true)} leadingIcon={<Icon name="alert" size={15}/>}>Mở tranh chấp</Button>
-            <div className="refund-placeholder"><strong>Hoàn tiền cho người mua</strong><span>Quyền khởi tạo yêu cầu hoàn tiền đang chờ chốt trong đặc tả. Khi được bật, yêu cầu vẫn cần cả hai bên xác nhận.</span></div>
+            <p className="fine-print">Đề nghị hoàn tiền chỉ có trong phòng kết nối API.</p>
             {room.status === "DISPUTED" && <Button block variant="secondary" onClick={() => { joinAsObserver(roomId); router.push(`/observer/disputes/${roomId}`); }} leadingIcon={<Icon name="eye" size={15}/>}>Mở chế độ quan sát (demo)</Button>}
           </Card>
         </aside>
@@ -325,9 +277,9 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
               <TermDetail label="Tên giao dịch" value={room.terms.title}/>
               <TermDetail label="Mô tả sản phẩm / dịch vụ" value={room.terms.description}/>
               <TermDetail label="Giá trị giao dịch" value={formatMoney(room.terms.amount)}/>
-              <TermDetail label="Điều kiện bàn giao" value={room.terms.deliveryConditions}/>
-              <TermDetail label="Thời gian bàn giao" value={`${room.terms.deliveryPeriodHours} giờ kể từ khi thanh toán xác nhận`}/>
-              <TermDetail label="Thời gian kiểm tra" value={`${room.terms.inspectionPeriodHours} giờ kể từ khi người bán xác nhận bàn giao`}/>
+              {room.terms.deliveryConditions !== undefined && <TermDetail label="Điều kiện bàn giao" value={room.terms.deliveryConditions}/>}
+              {room.terms.deliveryPeriodHours !== undefined && <TermDetail label="Thời gian bàn giao" value={`${room.terms.deliveryPeriodHours} giờ kể từ khi thanh toán xác nhận`}/>}
+              {room.terms.inspectionPeriodHours !== undefined && <TermDetail label="Thời gian kiểm tra" value={`${room.terms.inspectionPeriodHours} giờ kể từ khi người bán xác nhận bàn giao`}/>}
               <TermDetail label="Điều khoản bổ sung" value={room.terms.additionalTerms || "Không có"}/>
             </div>
             <div className="divider" style={{ margin: "17px 0" }}/>
@@ -353,7 +305,7 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
               <p>Các thao tác dưới đây giả lập hành động của bên còn lại hoặc nhà cung cấp. Chúng không gọi ngân hàng, payOS hay backend thật.</p>
               <div className="action-grid">
                 <Button size="sm" variant="outline" onClick={() => simulateNextStep(roomId)}>Mô phỏng bước tiếp theo</Button>
-                {isInspectionPhase && room.buyerReceivedAt && <Button size="sm" variant="outline" onClick={() => simulateOtherCompletion(roomId)}>Mô phỏng xác nhận bên kia</Button>}
+                {completionReady && <Button size="sm" variant="outline" onClick={() => simulateOtherCompletion(roomId)}>Mô phỏng xác nhận bên kia</Button>}
                 {messages.some((message) => message.senderPrincipalId === state.principal.id && message.deliveryStatus !== "READ") && <Button size="sm" variant="outline" onClick={() => simulateOtherRead(roomId)}>Mô phỏng bên kia đã đọc chat</Button>}
                 {room.status === "PAYOUT_PROCESSING" && <Button size="sm" variant="outline" onClick={() => simulatePayoutSuccess(roomId)}>Mô phỏng kết quả chi trả</Button>}
               </div>
@@ -367,25 +319,10 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
           <Field label="Tên giao dịch" name="edit-title" value={termsDraft.title} onChange={(event) => setTermsDraft((current) => ({ ...current, title: event.target.value }))} required maxLength={120}/>
           <TextareaField label="Mô tả sản phẩm / dịch vụ" name="edit-description" value={termsDraft.description} onChange={(event) => setTermsDraft((current) => ({ ...current, description: event.target.value }))} required maxLength={2000}/>
           <Field label="Số tiền giao dịch (VND)" name="edit-amount" type="text" inputMode="numeric" value={termsDraft.amount} onChange={(event) => setTermsDraft((current) => ({ ...current, amount: event.target.value }))} required hint="Nhập số nguyên VND, không nhập ký hiệu tiền tệ."/>
-          <TextareaField label="Điều kiện bàn giao" name="edit-delivery-conditions" value={termsDraft.deliveryConditions} onChange={(event) => setTermsDraft((current) => ({ ...current, deliveryConditions: event.target.value }))} required maxLength={2000}/>
-          <div className="field-grid">
-            <Field label="Thời gian bàn giao (giờ)" name="edit-delivery-hours" type="number" min={1} step={1} value={termsDraft.deliveryPeriodHours} onChange={(event) => setTermsDraft((current) => ({ ...current, deliveryPeriodHours: event.target.value }))} required/>
-            <Field label="Thời gian kiểm tra (giờ)" name="edit-inspection-hours" type="number" min={1} step={1} value={termsDraft.inspectionPeriodHours} onChange={(event) => setTermsDraft((current) => ({ ...current, inspectionPeriodHours: event.target.value }))} required/>
-          </div>
           <TextareaField label="Điều khoản bổ sung (không bắt buộc)" name="edit-additional-terms" value={termsDraft.additionalTerms} onChange={(event) => setTermsDraft((current) => ({ ...current, additionalTerms: event.target.value }))} maxLength={2000}/>
           <div className="notice notice--warning"><Icon name="alert" size={16}/><p>Khi lưu, hệ thống tăng phiên bản điều kiện. Xác nhận của người còn lại sẽ được đặt lại và cần chấp nhận phiên bản mới.</p></div>
           {formError && <p className="inline-error">{formError}</p>}
           <Button type="submit" block>Lưu phiên bản điều kiện mới</Button>
-        </form>
-      </Modal>
-
-      <Modal open={extensionOpen} title="Đề nghị gia hạn bàn giao" description="Chỉ thời gian bàn giao được gia hạn. Thời gian kiểm tra hàng không thay đổi." onClose={() => setExtensionOpen(false)}>
-        <form className="stack" onSubmit={submitExtension}>
-          <Field label="Gia hạn thêm (giờ)" name="extension-hours" type="number" min={1} value={extensionHours} onChange={(event) => setExtensionHours(event.target.value)} required hint="Nhập số giờ muốn gia hạn thêm. Thời hạn mới không thể ngắn hơn thời hạn hiện tại." />
-          <TextareaField label="Lý do gia hạn" name="extension-reason" value={extensionReason} onChange={(event) => setExtensionReason(event.target.value)} placeholder="Giải thích ngắn gọn lý do cần thêm thời gian…" required maxLength={500}/>
-          {formError && <p className="inline-error">{formError}</p>}
-          <div className="notice notice--info"><Icon name="info" size={16}/><p>Yêu cầu chỉ được áp dụng sau khi người còn lại đồng ý. Hạn mới không được sớm hơn hạn hiện tại.</p></div>
-          <Button type="submit" block>Gửi yêu cầu gia hạn</Button>
         </form>
       </Modal>
 
@@ -417,8 +354,7 @@ function TermDetail({ label, value }: { label: string; value: string }) {
 function getActionDescription(room: TransactionRoom, role: ParticipantRole | null): string {
   if (room.status === "TERMS_PENDING") return "Xem kỹ điều kiện và xác nhận phiên bản hiện tại.";
   if (room.status === "WAITING_FOR_PAYMENT") return role === "BUYER" ? "Tạo hướng dẫn và thử nghiệm xác nhận thanh toán mẫu." : "Người mua đang thực hiện bước thanh toán.";
-  if (room.status === "WAITING_FOR_DELIVERY") return role === "SELLER" ? "Khi đã bàn giao, xác nhận để bắt đầu thời gian kiểm tra." : "Theo dõi mốc bàn giao đã thỏa thuận.";
-  if (room.status === "INSPECTION") return role === "BUYER" ? "Kiểm tra hàng và xác nhận đã nhận khi phù hợp." : "Theo dõi thời gian kiểm tra của người mua.";
+  if (room.status === "AWAITING_RESOLUTION") return "Cần cả hai bên đồng ý để hoàn tất giao dịch mô phỏng.";
   if (room.status === "DISPUTED") return "Hai bên cần trao đổi và tự thống nhất hướng giải quyết.";
   if (room.status === "PAYOUT_PROCESSING") return "Hai bên đã xác nhận. Chờ kết quả mô phỏng từ nhà cung cấp.";
   if (room.status === "COMPLETED") return "Giao dịch mẫu đã hoàn tất.";

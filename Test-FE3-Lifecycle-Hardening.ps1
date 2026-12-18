@@ -57,9 +57,6 @@ function New-ClaimedRoom {
         amount = 42000
         title = $Title
         description = 'FE-3 local lifecycle hardening test.'
-        deliveryConditions = 'Test fixture only.'
-        deliveryPeriodHours = 24
-        inspectionPeriodHours = 12
         additionalTerms = 'No real goods or money are involved.'
         displayName = 'FE3 Lifecycle Creator'
         phoneNumber = '0900000000'

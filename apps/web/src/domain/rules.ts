@@ -6,6 +6,7 @@ export const ROOM_STATUS_META: Record<RoomStatus, { label: string; tone: "neutra
   TERMS_PENDING: { label: "Chờ thống nhất điều kiện", tone: "warning" },
   WAITING_FOR_PAYMENT: { label: "Chờ thanh toán", tone: "warning" },
   PAYMENT_DETECTED: { label: "Đang xác minh thanh toán", tone: "info" },
+  AWAITING_RESOLUTION: { label: "Chờ hai bên thống nhất", tone: "info" },
   WAITING_FOR_DELIVERY: { label: "Chờ bàn giao", tone: "info" },
   INSPECTION: { label: "Đang kiểm tra hàng", tone: "info" },
   OVERDUE: { label: "Đã quá thời hạn", tone: "danger" },
@@ -60,8 +61,7 @@ export function getRoomAction(room: TransactionRoom, role: ParticipantRole | nul
   if (room.status === "TERMS_PENDING") return "Hoàn tất việc thống nhất điều kiện";
   if (room.status === "WAITING_FOR_PAYMENT") return role === "BUYER" ? "Thực hiện thanh toán" : "Chờ người mua thanh toán";
   if (room.status === "PAYMENT_DETECTED") return "Đang xác minh thanh toán";
-  if (room.status === "WAITING_FOR_DELIVERY") return role === "SELLER" ? "Xác nhận bàn giao" : "Theo dõi bàn giao";
-  if (room.status === "INSPECTION") return role === "BUYER" ? "Kiểm tra và xác nhận hàng" : "Chờ người mua kiểm tra";
+  if (room.status === "AWAITING_RESOLUTION") return "Chờ hai bên thống nhất";
   if (room.status === "OVERDUE") return "Cần hai bên thống nhất hướng xử lý";
   if (room.status === "DISPUTED") return "Giao dịch đang tạm dừng";
   if (room.status === "REFUND_PENDING") return "Chờ hai bên xác nhận hoàn tiền";
@@ -69,10 +69,6 @@ export function getRoomAction(room: TransactionRoom, role: ParticipantRole | nul
   if (room.status === "COMPLETED") return "Giao dịch đã hoàn tất";
   if (room.status === "EXPIRED") return "Phòng đã hết hạn";
   return "Xem chi tiết giao dịch";
-}
-
-export function canRequestDeliveryExtension(room: TransactionRoom): boolean {
-  return Boolean(room.deliveryDeadlineAt) && !room.deliverySubmittedAt && (room.status === "WAITING_FOR_DELIVERY" || (room.status === "OVERDUE" && room.overduePhase === "DELIVERY"));
 }
 
 export function isTerminalRoomStatus(status: RoomStatus): boolean {

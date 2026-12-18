@@ -1,4 +1,5 @@
-import type { CreateRoomInput, RoomStatus, RoomTerms } from "@/domain/models";
+import { roomTerms, requiredString, asRecord } from "./room-response";
+import type { CreateRoomInput, RoomStatus } from "@/domain/models";
 import type {
   ApiCreatedRoom,
   ApiRoomDetail,
@@ -27,22 +28,6 @@ const ROOM_STATUSES = new Set<RoomStatus>([
 const ROOM_CODE_PATTERN = /^LP-[A-Za-z0-9]{5}$/;
 const ROOM_ID_PATTERN =
   /^room_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function asRecord(value: unknown, label: string): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(`Backend trả về ${label} không hợp lệ.`);
-  }
-
-  return value as Record<string, unknown>;
-}
-
-function requiredString(value: unknown, label: string): string {
-  if (typeof value !== "string" || !value.trim()) {
-    throw new Error(`Backend response thiếu ${label}.`);
-  }
-
-  return value;
-}
 
 function isoDate(value: unknown, label: string): string {
   const result = requiredString(value, label);
@@ -77,51 +62,6 @@ function roomAmount(value: unknown): number {
   }
 
   return value;
-}
-
-function roomTerms(value: unknown, amount: number): RoomTerms {
-  const record = asRecord(value, "room terms");
-
-  const title = requiredString(record.title, "terms.title");
-  const description = requiredString(record.description, "terms.description");
-  const deliveryConditions = requiredString(
-    record.deliveryConditions,
-    "terms.deliveryConditions",
-  );
-
-  const deliveryPeriodHours = record.deliveryPeriodHours;
-  const inspectionPeriodHours = record.inspectionPeriodHours;
-  const additionalTerms = record.additionalTerms;
-
-  if (
-    typeof deliveryPeriodHours !== "number"
-    || !Number.isSafeInteger(deliveryPeriodHours)
-    || deliveryPeriodHours < 1
-  ) {
-    throw new Error("Backend trả về thời gian bàn giao không hợp lệ.");
-  }
-
-  if (
-    typeof inspectionPeriodHours !== "number"
-    || !Number.isSafeInteger(inspectionPeriodHours)
-    || inspectionPeriodHours < 1
-  ) {
-    throw new Error("Backend trả về thời gian kiểm tra không hợp lệ.");
-  }
-
-  if (typeof additionalTerms !== "string") {
-    throw new Error("Backend trả về điều khoản bổ sung không hợp lệ.");
-  }
-
-  return {
-    title,
-    description,
-    amount,
-    deliveryConditions,
-    deliveryPeriodHours,
-    inspectionPeriodHours,
-    additionalTerms,
-  };
 }
 
 function roomCode(value: unknown): string | null {

@@ -17,13 +17,7 @@ export function createRoomAggregate(principalId: string, input: CreateRoomInput,
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) {
     throw new Error("Số tiền giao dịch phải là số nguyên dương hợp lệ.");
   }
-  if (!Number.isSafeInteger(input.deliveryPeriodHours) || input.deliveryPeriodHours < 1) {
-    throw new Error("Thời gian bàn giao phải là số giờ nguyên lớn hơn 0.");
-  }
-  if (!Number.isSafeInteger(input.inspectionPeriodHours) || input.inspectionPeriodHours < 1) {
-    throw new Error("Thời gian kiểm tra phải là số giờ nguyên lớn hơn 0.");
-  }
-  if (!input.title.trim() || !input.description.trim() || !input.deliveryConditions.trim()) {
+  if (!input.title.trim() || !input.description.trim()) {
     throw new Error("Thiếu thông tin điều kiện giao dịch bắt buộc.");
   }
   if (!input.displayName.trim()) throw new Error("Tên hiển thị không được để trống.");
@@ -45,9 +39,6 @@ export function createRoomAggregate(principalId: string, input: CreateRoomInput,
       title: input.title.trim(),
       description: input.description.trim(),
       amount: input.amount,
-      deliveryConditions: input.deliveryConditions.trim(),
-      deliveryPeriodHours: input.deliveryPeriodHours,
-      inspectionPeriodHours: input.inspectionPeriodHours,
       additionalTerms: input.additionalTerms.trim(),
     },
     termsVersion: 1,

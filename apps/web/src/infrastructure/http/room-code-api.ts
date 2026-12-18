@@ -1,3 +1,4 @@
+import { roomTerms, requiredString, asRecord } from "./room-response";
 import type {
   BankDestinationInput,
   ParticipantRole,
@@ -48,26 +49,6 @@ export interface ApiRoomClaimResult {
   joinedAt: string;
 }
 
-function asRecord(value: unknown, label: string): Record<string, unknown> {
-  if (
-    typeof value !== "object"
-    || value === null
-    || Array.isArray(value)
-  ) {
-    throw new Error(`Backend trả về ${label} không hợp lệ.`);
-  }
-
-  return value as Record<string, unknown>;
-}
-
-function requiredString(value: unknown, label: string): string {
-  if (typeof value !== "string" || !value.trim()) {
-    throw new Error(`Backend response thiếu ${label}.`);
-  }
-
-  return value;
-}
-
 function validDate(value: unknown, label: string): string {
   const result = requiredString(value, label);
 
@@ -112,43 +93,6 @@ function parsePreview(value: unknown): ApiRoomCodePreview {
     throw new Error("Backend trả về số tiền không hợp lệ.");
   }
 
-  const rawTerms = asRecord(record.terms, "room terms");
-
-  const title = requiredString(rawTerms.title, "terms.title");
-  const description = requiredString(
-    rawTerms.description,
-    "terms.description",
-  );
-  const deliveryConditions = requiredString(
-    rawTerms.deliveryConditions,
-    "terms.deliveryConditions",
-  );
-
-  const deliveryPeriodHours = rawTerms.deliveryPeriodHours;
-  const inspectionPeriodHours = rawTerms.inspectionPeriodHours;
-
-  if (
-    typeof deliveryPeriodHours !== "number"
-    || !Number.isSafeInteger(deliveryPeriodHours)
-    || deliveryPeriodHours < 1
-  ) {
-    throw new Error("Thời gian bàn giao không hợp lệ.");
-  }
-
-  if (
-    typeof inspectionPeriodHours !== "number"
-    || !Number.isSafeInteger(inspectionPeriodHours)
-    || inspectionPeriodHours < 1
-  ) {
-    throw new Error("Thời gian kiểm tra không hợp lệ.");
-  }
-
-  const additionalTerms = rawTerms.additionalTerms ?? "";
-
-  if (typeof additionalTerms !== "string") {
-    throw new Error("Điều khoản bổ sung không hợp lệ.");
-  }
-
   // Support either nested creator data or the equivalent
   // flattened fields. No principal/session data is consumed.
   const creatorRecord =
@@ -177,15 +121,7 @@ function parsePreview(value: unknown): ApiRoomCodePreview {
     roomCode,
     status: status as RoomStatus,
     amount,
-    terms: {
-      title,
-      description,
-      amount,
-      deliveryConditions,
-      deliveryPeriodHours,
-      inspectionPeriodHours,
-      additionalTerms,
-    },
+    terms: roomTerms(record.terms, amount, true),
     creator: {
       displayName: creatorName,
       role: creatorRole,

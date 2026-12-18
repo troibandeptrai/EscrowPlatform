@@ -94,9 +94,6 @@ try {
         amount = 1250000
         title = "FE-2 integration test room"
         description = "Room created by the FE-2 API integration test."
-        deliveryConditions = "Seller provides the agreed item."
-        deliveryPeriodHours = 48
-        inspectionPeriodHours = 24
         additionalTerms = "Integration test only."
         displayName = "FE-2 Test Buyer"
         phoneNumber = "0900000000"

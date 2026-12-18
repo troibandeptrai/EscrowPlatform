@@ -9,6 +9,7 @@ import {
   smallint,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -210,6 +211,29 @@ export const paymentProviderEventInbox = pgTable("payment_provider_event_inbox",
   index("payment_provider_event_inbox_reference_idx")
     .on(table.provider, table.providerReference, table.receivedAt),
 ]);
+export const proposals = pgTable("payment_resolution_proposals", {
+  paymentIntentId: uuid("payment_intent_id").notNull(),
+  roomId: uuid("room_id").notNull(),
+  version: integer("version").notNull(),
+  proposalId: uuid("proposal_id").notNull(),
+  kind: text("kind", { enum: ["COMPLETION", "REFUND"] }).notNull(),
+  status: text("status", { enum: ["PENDING", "DECLINED", "CANCELLED", "REFUND_READY", "COMPLETION_READY"] }).notNull(),
+  buyerId: uuid("buyer_id").notNull(),
+  sellerId: uuid("seller_id").notNull(),
+  initiatorRole: text("initiator_role").notNull(),
+  actorId: uuid("actor_id").notNull().references(() => principals.id),
+  keyHash: text("key_hash").notNull(),
+  requestHash: text("request_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).default(sql`clock_timestamp()`).notNull(),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).default(sql`clock_timestamp()`).notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.paymentIntentId, t.version] }),
+  uniqueIndex("resolution_command_unique").on(t.paymentIntentId, t.actorId, t.keyHash),
+  uniqueIndex("resolution_one_start").on(t.proposalId).where(sql`${t.status} = 'PENDING'`),
+  uniqueIndex("resolution_one_response").on(t.proposalId).where(sql`${t.status} <> 'PENDING'`),
+  uniqueIndex("resolution_one_ready").on(t.paymentIntentId).where(sql`${t.status} in ('REFUND_READY','COMPLETION_READY')`),
+]);
+
 export const paymentIntentResolutions = pgTable("payment_intent_resolutions", {
   id: uuid("id").defaultRandom().primaryKey(),
   paymentIntentId: uuid("payment_intent_id").notNull(),
@@ -433,6 +457,7 @@ export const schema = {
   paymentIntentEvents,
   paymentProviderEventInbox,
   paymentIntentResolutions,
+  proposals,
   paymentIntentResolutionEvents,
   bankDestinationAuditLogs,
   availableRoomCodes,

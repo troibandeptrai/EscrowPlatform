@@ -26,9 +26,6 @@ export function CreateRoomWizard() {
   const [values, setValues] = useState({
     title: "",
     description: "",
-    deliveryConditions: "",
-    deliveryPeriodHours: "48",
-    inspectionPeriodHours: "24",
     additionalTerms: "",
     displayName: "",
     phoneNumber: "",
@@ -93,10 +90,9 @@ export function CreateRoomWizard() {
     if (
       !values.title.trim()
       || !values.description.trim()
-      || !values.deliveryConditions.trim()
     ) {
       setError(
-        "Vui lòng điền tên giao dịch, mô tả và điều kiện bàn giao.",
+        "Vui lòng điền tên giao dịch và mô tả.",
       );
       return;
     }
@@ -128,23 +124,6 @@ export function CreateRoomWizard() {
       return;
     }
 
-    const deliveryHours = Number(values.deliveryPeriodHours);
-    const inspectionHours = Number(values.inspectionPeriodHours);
-
-    if (!Number.isSafeInteger(deliveryHours) || deliveryHours < 1) {
-      setError(
-        "Thời gian bàn giao phải là số giờ nguyên lớn hơn 0.",
-      );
-      return;
-    }
-
-    if (!Number.isSafeInteger(inspectionHours) || inspectionHours < 1) {
-      setError(
-        "Thời gian kiểm tra phải là số giờ nguyên lớn hơn 0.",
-      );
-      return;
-    }
-
     setError("");
     setSubmitting(true);
 
@@ -154,9 +133,6 @@ export function CreateRoomWizard() {
         amount,
         title: values.title.trim(),
         description: values.description.trim(),
-        deliveryConditions: values.deliveryConditions.trim(),
-        deliveryPeriodHours: deliveryHours,
-        inspectionPeriodHours: inspectionHours,
         additionalTerms: values.additionalTerms.trim(),
         displayName: values.displayName.trim(),
         phoneNumber: values.phoneNumber.trim(),
@@ -236,7 +212,7 @@ export function CreateRoomWizard() {
                     <span className="role-option__copy">
                       <strong>Người mua</strong>
                       <span>
-                        Bạn là người thanh toán và kiểm tra hàng theo thỏa thuận.
+                        Bạn là người thanh toán giá trị giao dịch và phí.
                       </span>
                     </span>
                     {role === "BUYER" && (
@@ -257,7 +233,7 @@ export function CreateRoomWizard() {
                     <span className="role-option__copy">
                       <strong>Người bán</strong>
                       <span>
-                        Bạn là người bàn giao sản phẩm hoặc dịch vụ.
+                        Bạn là người cung cấp sản phẩm hoặc dịch vụ.
                       </span>
                     </span>
                     {role === "SELLER" && (
@@ -398,40 +374,6 @@ export function CreateRoomWizard() {
                     required
                     maxLength={1200}
                   />
-
-                  <TextareaField
-                    label="Điều kiện bàn giao"
-                    name="deliveryConditions"
-                    value={values.deliveryConditions}
-                    onChange={(event) => update("deliveryConditions", event.target.value)}
-                    placeholder="Người bán cần bàn giao những gì? Cách thức bàn giao?"
-                    required
-                    maxLength={1200}
-                  />
-
-                  <div className="field-grid">
-                    <Field
-                      label="Thời gian bàn giao"
-                      name="deliveryPeriodHours"
-                      type="number"
-                      min={1}
-                      value={values.deliveryPeriodHours}
-                      onChange={(event) => update("deliveryPeriodHours", event.target.value)}
-                      hint="Tính từ khi thanh toán được xác nhận."
-                      required
-                    />
-
-                    <Field
-                      label="Thời gian kiểm tra"
-                      name="inspectionPeriodHours"
-                      type="number"
-                      min={1}
-                      value={values.inspectionPeriodHours}
-                      onChange={(event) => update("inspectionPeriodHours", event.target.value)}
-                      hint="Bắt đầu khi người bán xác nhận bàn giao."
-                      required
-                    />
-                  </div>
 
                   <TextareaField
                     label="Điều khoản bổ sung"

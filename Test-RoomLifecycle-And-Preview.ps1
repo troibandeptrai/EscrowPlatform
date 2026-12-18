@@ -31,9 +31,6 @@ function New-TestRoom {
         amount = 42000
         title = $Title
         description = "Local Room Lifecycle integration test."
-        deliveryConditions = "Test data only."
-        deliveryPeriodHours = 24
-        inspectionPeriodHours = 12
         additionalTerms = "No real goods or money are involved."
         displayName = "Lifecycle Test Creator"
         phoneNumber = "0900000000"
