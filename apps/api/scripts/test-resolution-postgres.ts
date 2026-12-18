@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { Module } from "@nestjs/common";
 import { APP_GUARD, NestFactory } from "@nestjs/core";
 import cookieParser from "cookie-parser";
@@ -209,6 +210,81 @@ async function exercise(db: Client, base: string) {
   assert.ok(["COMPLETION_READY", "DECLINED"].includes(responses.find(result => result.status < 300)!.data.status));
 }
 
+// Historical preservation experiment only. Reuse the existing synthetic fixture,
+// and exercise read-only HTTP views after the actual upgrade. No provider calls.
+async function exerciseLegacyUpgrade(db: Client) {
+  assert.equal(process.env.LOWPAY_CONFIRM_FE4E1_LEGACY_UPGRADE_TEST, "true");
+  assert.equal(process.env.LOWPAY_CONFIRM_FE4E1_PROPOSALS, "false");
+  const migrations = await db.query("SELECT name FROM schema_migrations ORDER BY name");
+  assert.ok(migrations.rows.some(row => row.name === "0018_payment_intent_resolution.sql"));
+  assert.ok(!migrations.rows.some(row => row.name === "0019_resolution_proposals.sql"), "Requires the pre-0019 test schema");
+  const empty = await db.query(`SELECT
+    (SELECT count(*)::int FROM rooms) AS rooms,
+    (SELECT count(*)::int FROM principals) AS principals,
+    (SELECT count(*)::int FROM payment_provider_event_inbox) AS inbox,
+    (SELECT count(*)::int FROM ledger_journals) AS journals,
+    (SELECT count(*)::int FROM payment_intent_resolutions) AS legacy`);
+  assert.ok(Object.values(empty.rows[0]).every(value => value === 0), "Refusing a nonempty database");
+  const historical = await fixture(db);
+  const old = await db.query(`INSERT INTO payment_intent_resolutions(payment_intent_id,room_id,buyer_participant_id,seller_participant_id)
+    SELECT p.id,p.room_id,b.id,s.id FROM payment_intents p
+    JOIN room_participants b ON b.room_id=p.room_id AND b.role='BUYER'
+    JOIN room_participants s ON s.room_id=p.room_id AND s.role='SELLER'
+    WHERE p.room_id=$1 RETURNING id`, [historical.room]);
+  assert.equal(old.rowCount, 1);
+  const id = old.rows[0].id;
+  const before = await db.query("SELECT to_jsonb(r) AS snapshot FROM payment_intent_resolutions r WHERE id=$1", [id]);
+  assert.equal(before.rows[0].snapshot.status, "PENDING");
+  assert.equal(before.rows[0].snapshot.version, 0);
+  const result = spawnSync(process.execPath, ["--import", "tsx", "src/database/migrate.ts"], {
+    env: { ...process.env, LOWPAY_CONFIRM_FE4E1_PROPOSALS: "true" },
+    stdio: "inherit", timeout: 60000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, "Migration subprocess failed");
+  const applied = await db.query("SELECT name FROM schema_migrations WHERE name='0019_resolution_proposals.sql'");
+  assert.equal(applied.rowCount, 1);
+  const after = await db.query("SELECT to_jsonb(r) AS snapshot FROM payment_intent_resolutions r WHERE id=$1", [id]);
+  assert.deepEqual(after.rows, before.rows, "Migration must preserve existing legacy record byte-equivalent JSON values");
+  const proposed = await db.query("SELECT count(*)::int AS n FROM payment_resolution_proposals WHERE room_id=$1", [historical.room]);
+  assert.equal(proposed.rows[0].n, 0, "Upgrade must not invent a proposal");
+  const guard = await db.query("SELECT tgenabled FROM pg_trigger WHERE tgrelid='payment_intent_resolutions'::regclass AND tgname='resolution_legacy_closed'");
+  assert.equal(guard.rows[0]?.tgenabled, "O", "Legacy write guard must be enabled");
+  await db.query("BEGIN");
+  try {
+    await assert.rejects(
+      () => db.query("UPDATE payment_intent_resolutions SET updated_at=updated_at WHERE id=$1", [id]),
+      (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "23514",
+      "Legacy update should reject after migration",
+    );
+  } finally {
+    await db.query("ROLLBACK");
+  }
+  const retained = await db.query("SELECT to_jsonb(r) AS snapshot FROM payment_intent_resolutions r WHERE id=$1", [id]);
+  assert.deepEqual(retained.rows, before.rows);
+
+  const app = await NestFactory.create(ResolutionTestModule, { logger: false, abortOnError: false });
+  try {
+    app.use(cookieParser());
+    await app.listen(0, "127.0.0.1");
+    const base = await app.getUrl();
+    for (const [token, role] of [[historical.buyer, "BUYER"], [historical.seller, "SELLER"]]) {
+      const response = await fetch(`${base}/rooms/${toPublicRoomId(historical.room)}/resolution`, {
+        method: "GET", headers: { Cookie: `${SESSION_COOKIE_NAME}=${token}` },
+        signal: AbortSignal.timeout(10000),
+      });
+      assert.equal(response.status, 200);
+      const view = await response.json();
+      assert.equal(view.currentUserRole, role);
+      assert.equal(view.reason, "LEGACY_REVIEW");
+      assert.equal(view.eligible, false);
+      assert.equal(view.refundAvailable, false);
+      assert.equal(view.proposal, null);
+    }
+  } finally { await app.close(); }
+  console.log("FE-4E.1 legacy upgrade: PASS (existing pending record retained; append-only guard; no new proposal; read-only legacy review on both sides)");
+}
+
 async function main() {
   const target = process.env.DATABASE_URL;
   if (!target || process.env.NODE_ENV !== "test" || process.env.LOWPAY_CONFIRM_FE4E1_TEST_DATABASE !== "true"
@@ -230,6 +306,10 @@ async function main() {
       expectedPort: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_PORT,
     });
     process.env.BANK_DESTINATION_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+    if (process.argv.includes("--legacy-upgrade")) {
+      await exerciseLegacyUpgrade(db);
+      return;
+    }
     const app = await NestFactory.create(ResolutionTestModule, { logger: ["error"], abortOnError: false });
     try {
       app.use(cookieParser());
