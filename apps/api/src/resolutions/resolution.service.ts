@@ -4,11 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
 import {
   participantBankDestinations,
-  paymentIntentResolutionEvents,
+  feeQuotes,
+  proposals,
   paymentIntentResolutions,
   paymentIntentEvents,
   paymentIntents,
@@ -17,13 +18,9 @@ import {
   rooms,
 } from "../database/schema";
 import { assertBankDestinationIntegrity } from "../rooms/bank-destination.crypto";
-import { assertRoomIdInput, toPublicRoomId } from "../rooms/room-id";
-import {
-  computeResolutionRequestHash,
-  deriveResolution,
-  hashIdempotencyKey,
-  type ResolutionChoice,
-} from "./resolution.policy";
+import { assertRoomIdInput } from "../rooms/room-id";
+import { randomUUID } from "node:crypto";
+import { hashIdempotencyKey, requestHash, responseStatus, type Command } from "./resolution.policy";
 
 type DatabaseTransaction = Parameters<Parameters<DatabaseService["db"]["transaction"]>[0]>[0];
 type ParticipantRow = {
@@ -48,181 +45,83 @@ const TERMINAL_ROOM_STATUSES = new Set(["EXPIRED", "CANCELLED", "COMPLETED"]);
 export class ResolutionService {
   constructor(private readonly database: DatabaseService) {}
 
-  async getCurrent(publicRoomId: string, principalId: string) {
-    return this.database.db.transaction(async (tx) => {
-      const context = await this.loadContext(tx, publicRoomId, principalId);
-      if (!context.buyer || !context.seller || !context.intent || !context.paymentEvidenceVerified) {
-        return {
-          roomId: toPublicRoomId(context.roomId),
-          eligible: false,
-          reason: !context.buyer || !context.seller
-            ? "PARTICIPANTS_INCOMPLETE"
-            : context.intent ? "PAYMENT_EVIDENCE_UNVERIFIED" : "PAYMENT_NOT_CONFIRMED",
-          currentUserRole: context.actor.role,
-          transactionAmount: null,
-          currency: null,
-          paymentConfirmedAt: null,
-          refundAvailable: false,
-          refundUnavailableReason: "PAYMENT_NOT_CONFIRMED",
-          resolution: null,
-        };
-      }
-
-      const resolution = await this.getResolutionRow(tx, context.intent.id);
-      const refundDestination = await this.hasIntegrityProtectedBuyerDestination(
-        tx,
-        context.roomId,
-        context.buyer.id,
-      );
-
-      return {
-        roomId: toPublicRoomId(context.roomId),
-        eligible: true,
-        reason: null,
-        currentUserRole: context.actor.role,
-        transactionAmount: context.intent.transactionAmount,
-        currency: context.intent.currency,
-        paymentConfirmedAt: context.intent.confirmedAt?.toISOString() ?? null,
-        refundAvailable: refundDestination,
-        refundUnavailableReason: refundDestination ? null : "BUYER_BANK_DESTINATION_NOT_INTEGRITY_PROTECTED",
-        resolution: resolution ? {
-          status: resolution.status,
-          outcome: resolution.outcome,
-          version: resolution.version,
-          buyerChoice: resolution.buyerChoice,
-          sellerChoice: resolution.sellerChoice,
-          createdAt: resolution.createdAt.toISOString(),
-          updatedAt: resolution.updatedAt.toISOString(),
-          resolvedAt: resolution.resolvedAt?.toISOString() ?? null,
-        } : null,
-      };
-    });
+  private present(row: typeof proposals.$inferSelect) {
+    return {
+      id: row.proposalId, type: row.kind, status: row.status,
+      initiatorRole: row.initiatorRole, createdAt: row.createdAt.toISOString(),
+    };
   }
 
-  async setChoice(
-    publicRoomId: string,
-    principalId: string,
-    choice: ResolutionChoice,
-    idempotencyKey: string,
-  ) {
-    return this.database.db.transaction(async (tx) => {
-      const context = await this.loadContext(tx, publicRoomId, principalId);
-      if (!context.buyer || !context.seller || !context.intent || !context.paymentEvidenceVerified) {
-        throw new ConflictException("Cần đủ hai participant và bằng chứng thanh toán đã xác minh trước khi chọn kết quả giao dịch.");
-      }
-      if (TERMINAL_ROOM_STATUSES.has(context.roomStatus)) {
-        throw new ConflictException("Phòng đã ở trạng thái kết thúc và không thể mở lại.");
-      }
-      if (choice === "REFUND") {
-        const validDestination = await this.hasIntegrityProtectedBuyerDestination(
-          tx,
-          context.roomId,
-          context.buyer.id,
-        );
-        if (!validDestination) {
-          throw new ConflictException("Tài khoản nhận hoàn tiền của Buyer chưa có bằng chứng toàn vẹn hợp lệ. Không thể ghi nhận lựa chọn hoàn tiền.");
-        }
-      }
+  private async latest(tx: DatabaseTransaction, paymentIntentId: string) {
+    const [row] = await tx.select().from(proposals).where(eq(proposals.paymentIntentId, paymentIntentId))
+      .orderBy(desc(proposals.version)).limit(1);
+    return row ?? null;
+  }
 
-      let [resolution] = await tx.select().from(paymentIntentResolutions)
-        .where(eq(paymentIntentResolutions.paymentIntentId, context.intent.id))
-        .limit(1)
-        .for("update");
+  async getCurrent(publicRoomId: string, principalId: string) {
+    return this.database.db.transaction(async tx => {
+      const c = await this.loadContext(tx, publicRoomId, principalId, false);
+      const legacy = c.intent && await this.getResolutionRow(tx, c.intent.id);
+      const reason = TERMINAL_ROOM_STATUSES.has(c.roomStatus) ? "ROOM_CLOSED"
+        : legacy ? "LEGACY_REVIEW"
+        : !c.intent ? "PAYMENT_NOT_CONFIRMED"
+        : !c.paymentEvidenceVerified ? "PAYMENT_EVIDENCE_UNVERIFIED" : null;
+      const row = c.intent && await this.latest(tx, c.intent.id);
+      return {
+        eligible: !reason, reason, currentUserRole: c.actor.role,
+        transactionAmount: c.intent?.transactionAmount ?? null,
+        refundAvailable: !reason && !!c.buyer && await this.hasIntegrityProtectedBuyerDestination(tx, c.roomId, c.buyer.id),
+        proposal: row ? this.present(row) : null,
+      };
+    }, { isolationLevel: "repeatable read", accessMode: "read only" });
+  }
 
-      if (!resolution) {
-        [resolution] = await tx.insert(paymentIntentResolutions).values({
-          paymentIntentId: context.intent.id,
-          roomId: context.roomId,
-          buyerParticipantId: context.buyer.id,
-          sellerParticipantId: context.seller.id,
-          buyerChoice: null,
-          sellerChoice: null,
-          status: "PENDING",
-          outcome: null,
-          version: 0,
-        }).returning();
+  async mutate(publicRoomId: string, principalId: string, command: Command, key: string) {
+    return this.database.db.transaction(async tx => {
+      // Serialize all actions, including the very first proposal, on the same room.
+      const c = await this.loadContext(tx, publicRoomId, principalId, true);
+      const { intent, buyer, seller, actor, roomId } = c;
+      if (!intent || !buyer || !seller || !c.paymentEvidenceVerified || TERMINAL_ROOM_STATUSES.has(c.roomStatus)
+          || await this.getResolutionRow(tx, intent.id)) {
+        throw new ConflictException("Giao dịch chưa đủ điều kiện xử lý.");
       }
-      if (!resolution) throw new Error("Resolution aggregate could not be created.");
-
-      if (
-        resolution.buyerParticipantId !== context.buyer.id
-        || resolution.sellerParticipantId !== context.seller.id
-        || resolution.roomId !== context.roomId
-      ) {
-        throw new ConflictException("Resolution participant binding does not match the active room members.");
-      }
-
-      const keyHash = hashIdempotencyKey(idempotencyKey);
-      const requestHash = computeResolutionRequestHash({
-        roomId: context.roomId,
-        paymentIntentId: context.intent.id,
-        participantId: context.actor.id,
-        choice,
-      });
-      const [priorEvent] = await tx.select().from(paymentIntentResolutionEvents).where(and(
-        eq(paymentIntentResolutionEvents.resolutionId, resolution.id),
-        eq(paymentIntentResolutionEvents.actorParticipantId, context.actor.id),
-        eq(paymentIntentResolutionEvents.idempotencyKeyHash, keyHash),
+      const keyHash = hashIdempotencyKey(key);
+      const digest = requestHash(command);
+      const [saved] = await tx.select().from(proposals).where(and(
+        eq(proposals.paymentIntentId, intent.id), eq(proposals.actorId, principalId), eq(proposals.keyHash, keyHash),
       )).limit(1);
-
-      if (priorEvent) {
-        if (priorEvent.requestHash !== requestHash) {
-          throw new ConflictException("Idempotency-Key đã được dùng cho một lựa chọn khác.");
+      if (saved) {
+        if (saved.requestHash !== digest) throw new ConflictException("Khóa đã dùng cho yêu cầu khác.");
+        return this.present(saved);
+      }
+      const prior = await this.latest(tx, intent.id);
+      const base = {
+        roomId, paymentIntentId: intent.id, buyerId: buyer.id, sellerId: seller.id,
+        actorId: principalId, version: (prior?.version ?? 0) + 1, keyHash, requestHash: digest,
+      };
+      let next: typeof proposals.$inferInsert;
+      if (command.action === "proposal") {
+        if (prior && prior.status !== "CANCELLED" && prior.status !== "DECLINED") {
+          throw new ConflictException("Đã có yêu cầu đang chờ hoặc đã được đồng ý.");
         }
-        return this.getCurrentInTransaction(tx, context, resolution);
+        next = { ...base, proposalId: randomUUID(), kind: command.type, status: "PENDING", initiatorRole: actor.role };
+      } else {
+        if (!prior || prior.proposalId !== command.proposalId || prior.status !== "PENDING"
+            || prior.buyerId !== buyer.id || prior.sellerId !== seller.id) {
+          throw new ConflictException("Yêu cầu đã thay đổi. Hãy tải lại phòng.");
+        }
+        if ((actor.role === prior.initiatorRole) !== (command.action === "cancel")) {
+          throw new ForbiddenException("Bạn không có quyền thực hiện thao tác này.");
+        }
+        next = { ...base, proposalId: prior.proposalId, kind: prior.kind, initiatorRole: prior.initiatorRole,
+          status: responseStatus(prior.kind, command) };
       }
-
-      if (resolution.status !== "PENDING") {
-        throw new ConflictException("Hai bên đã thống nhất kết quả. Không thể thay đổi lựa chọn sau khi phân giải.");
+      if (next.kind === "REFUND" && (next.status === "PENDING" || next.status === "REFUND_READY")
+          && !await this.hasIntegrityProtectedBuyerDestination(tx, roomId, buyer.id)) {
+        throw new ConflictException("Không xác minh được tài khoản nhận hoàn tiền của người mua.");
       }
-
-      const previousChoice = context.actor.role === "BUYER"
-        ? resolution.buyerChoice
-        : resolution.sellerChoice;
-      if (previousChoice === choice) {
-        return this.getCurrentInTransaction(tx, context, resolution);
-      }
-      const buyerChoice = (context.actor.role === "BUYER" ? choice : resolution.buyerChoice) as ResolutionChoice | null;
-      const sellerChoice = (context.actor.role === "SELLER" ? choice : resolution.sellerChoice) as ResolutionChoice | null;
-      const derived = deriveResolution(buyerChoice, sellerChoice);
-      const now = new Date();
-
-      const [updated] = await tx.update(paymentIntentResolutions).set({
-        buyerChoice,
-        sellerChoice,
-        status: derived.status,
-        outcome: derived.outcome,
-        version: resolution.version + 1,
-        updatedAt: now,
-        resolvedAt: derived.resolved ? now : null,
-      }).where(and(
-        eq(paymentIntentResolutions.id, resolution.id),
-        eq(paymentIntentResolutions.version, resolution.version),
-        eq(paymentIntentResolutions.status, "PENDING"),
-      )).returning();
-
-      if (!updated) {
-        throw new ConflictException("Lựa chọn đã được cập nhật bởi một yêu cầu khác. Hãy tải lại trạng thái.");
-      }
-
-      await tx.insert(paymentIntentResolutionEvents).values({
-        resolutionId: resolution.id,
-        paymentIntentId: context.intent.id,
-        roomId: context.roomId,
-        actorParticipantId: context.actor.id,
-        actorPrincipalId: principalId,
-        actorRole: context.actor.role,
-        version: updated.version,
-        eventType: previousChoice === null ? "CHOICE_SET" : "CHOICE_CHANGED",
-        choiceBefore: previousChoice,
-        choiceAfter: choice,
-        resultStatus: updated.status,
-        resultOutcome: updated.outcome,
-        idempotencyKeyHash: keyHash,
-        requestHash,
-      });
-
-      return this.getCurrentInTransaction(tx, context, updated);
+      const [event] = await tx.insert(proposals).values(next).returning();
+      return this.present(event);
     });
   }
 
@@ -230,10 +129,12 @@ export class ResolutionService {
     tx: DatabaseTransaction,
     publicRoomId: string,
     principalId: string,
+    lock: boolean,
   ): Promise<ResolutionContext> {
     const roomId = assertRoomIdInput(publicRoomId);
-    const [room] = await tx.select({ id: rooms.id, status: rooms.status }).from(rooms)
-      .where(eq(rooms.id, roomId)).limit(1).for("update");
+    const query = tx.select({ id: rooms.id, status: rooms.status, amount: rooms.amount }).from(rooms)
+      .where(eq(rooms.id, roomId)).limit(1);
+    const [room] = await (lock ? query.for("update") : query);
     if (!room) throw new NotFoundException("Không tìm thấy phòng hoặc bạn không có quyền truy cập.");
 
     const participants = await tx.select({
@@ -262,9 +163,9 @@ export class ResolutionService {
       return { roomId, roomStatus: room.status, actor, buyer, seller, intent: null, paymentEvidenceVerified: false };
     }
 
-    const intents = await tx.select().from(paymentIntents)
-      .where(eq(paymentIntents.roomId, roomId))
-      .for("update");
+    const payments = tx.select().from(paymentIntents)
+      .where(and(eq(paymentIntents.roomId, roomId), eq(paymentIntents.status, "CONFIRMED")));
+    const intents = await (lock ? payments.for("update") : payments);
     const confirmedIntents = intents.filter((item) => item.status === "CONFIRMED");
     if (confirmedIntents.length > 1) {
       throw new ConflictException("Phòng có nhiều Payment Intent đã xác nhận. Từ chối phân giải để cần kiểm tra thủ công.");
@@ -277,7 +178,7 @@ export class ResolutionService {
     if (intent.buyerParticipantId !== buyer.id) {
       throw new ConflictException("Payment Intent Buyer binding does not match the active Buyer participant.");
     }
-    const paymentEvidenceVerified = await this.verifyPaymentEvidence(tx, intent);
+    const paymentEvidenceVerified = room.amount === intent.transactionAmount && await this.verifyPaymentEvidence(tx, intent);
     return { roomId, roomStatus: room.status, actor, buyer, seller, intent, paymentEvidenceVerified };
   }
 
@@ -298,6 +199,12 @@ export class ResolutionService {
       || intent.currency !== "VND"
     ) return false;
 
+    const [quote] = await tx.select().from(feeQuotes).where(eq(feeQuotes.id, intent.feeQuoteId)).limit(1);
+    if (!quote || quote.roomId !== intent.roomId || quote.buyerParticipantId !== intent.buyerParticipantId
+        || quote.termsFingerprint !== intent.termsFingerprint || quote.transactionAmount !== intent.transactionAmount
+        || quote.feeAmount !== intent.feeAmount || quote.totalAmount !== intent.totalAmount
+        || quote.currency !== intent.currency) return false;
+
     const confirmationEvents = await tx.select({
       metadata: paymentIntentEvents.metadata,
       fromStatus: paymentIntentEvents.fromStatus,
@@ -306,13 +213,14 @@ export class ResolutionService {
         eq(paymentIntentEvents.paymentIntentId, intent.id),
         eq(paymentIntentEvents.roomId, intent.roomId),
         eq(paymentIntentEvents.eventType, "PAYMENT_CONFIRMED"),
+        isNull(paymentIntentEvents.actorPrincipalId),
         eq(paymentIntentEvents.toStatus, "CONFIRMED"),
       ));
     if (confirmationEvents.length === 0) return false;
 
     const providerEventIds = confirmationEvents.map((event) => {
       const metadata = event.metadata as Record<string, unknown>;
-      if (event.fromStatus !== "DETECTED" || metadata.provider !== intent.provider) return null;
+      if (event.fromStatus !== "DETECTED" || metadata?.provider !== intent.provider) return null;
       return typeof metadata.providerEventId === "string" ? metadata.providerEventId : null;
     }).filter((value): value is string => value !== null);
     if (providerEventIds.length === 0) return false;
@@ -326,6 +234,7 @@ export class ResolutionService {
     }).from(paymentProviderEventInbox).where(and(
       eq(paymentProviderEventInbox.provider, intent.provider),
       eq(paymentProviderEventInbox.providerReference, intent.providerReference),
+      eq(paymentProviderEventInbox.eventType, "PAYMENT_NOTIFICATION"),
       eq(paymentProviderEventInbox.processingStatus, "PROCESSED"),
       inArray(paymentProviderEventInbox.providerEventId, providerEventIds),
     ));
@@ -360,39 +269,5 @@ export class ResolutionService {
     const [resolution] = await tx.select().from(paymentIntentResolutions)
       .where(eq(paymentIntentResolutions.paymentIntentId, paymentIntentId)).limit(1);
     return resolution ?? null;
-  }
-
-  private async getCurrentInTransaction(
-    tx: DatabaseTransaction,
-    context: ResolutionContext,
-    suppliedResolution?: typeof paymentIntentResolutions.$inferSelect,
-  ) {
-    const intent = context.intent;
-    if (!intent || !context.buyer || !context.seller) {
-      throw new ConflictException("Cần đủ hai participant và Payment Intent đã xác nhận.");
-    }
-    const resolution = suppliedResolution ?? await this.getResolutionRow(tx, intent.id);
-    const refundAvailable = await this.hasIntegrityProtectedBuyerDestination(tx, context.roomId, context.buyer.id);
-    return {
-      roomId: toPublicRoomId(context.roomId),
-      eligible: true,
-      reason: null,
-      currentUserRole: context.actor.role,
-      transactionAmount: intent.transactionAmount,
-      currency: intent.currency,
-      paymentConfirmedAt: intent.confirmedAt?.toISOString() ?? null,
-      refundAvailable,
-      refundUnavailableReason: refundAvailable ? null : "BUYER_BANK_DESTINATION_NOT_INTEGRITY_PROTECTED",
-      resolution: resolution ? {
-        status: resolution.status,
-        outcome: resolution.outcome,
-        version: resolution.version,
-        buyerChoice: resolution.buyerChoice,
-        sellerChoice: resolution.sellerChoice,
-        createdAt: resolution.createdAt.toISOString(),
-        updatedAt: resolution.updatedAt.toISOString(),
-        resolvedAt: resolution.resolvedAt?.toISOString() ?? null,
-      } : null,
-    };
   }
 }

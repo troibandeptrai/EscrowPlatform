@@ -23,12 +23,7 @@ function roomNeedsAction(room: TransactionRoom, role: ParticipantRole | null): b
   if (room.status === "DISPUTED" || room.status === "OVERDUE") return true;
   if (room.status === "TERMS_PENDING" && role && room.termsAcceptedBy[role] !== room.termsVersion) return true;
   if (room.status === "WAITING_FOR_PAYMENT" && role === "BUYER") return true;
-  if (room.status === "WAITING_FOR_DELIVERY" && role === "SELLER") return true;
-  if (room.status === "INSPECTION") {
-    if (role === "BUYER" && !room.buyerReceivedAt) return true;
-    if (room.buyerReceivedAt && role && !room.completionConsents[role]) return true;
-  }
-  if (room.extensionRequests.some((request) => request.status === "PENDING" && request.requestedByRole !== role)) return true;
+  if (room.status === "AWAITING_RESOLUTION" && role) return !room.completionConsents[role];
   return false;
 }
 

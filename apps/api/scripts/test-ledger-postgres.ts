@@ -173,15 +173,14 @@ async function assertProviderInboxImmutability(pool: Pool): Promise<void> {
     assert.equal(operational.rows[0]?.last_error_code, "TEST_RETRY");
     assert.ok(operational.rows[0]?.processed_at instanceof Date);
     async function expectGuardRejection(
-      sql: string,
-      values: unknown[],
+      attempt: () => Promise<unknown>,
       label: string,
     ): Promise<void> {
       await client.query("SAVEPOINT provider_inbox_guard_test");
 
       try {
         await assert.rejects(
-          client.query(sql, values),
+          attempt(),
           (error: unknown) => {
             assert.equal(
               (error as { code?: string }).code,
@@ -199,31 +198,53 @@ async function assertProviderInboxImmutability(pool: Pool): Promise<void> {
     }
 
     // Immutable evidence and identity fields must reject updates.
-    const immutableUpdates = [
-      { field: "id", expression: "id = $2::uuid", values: [inboxId, randomUUID()] },
-      { field: "provider", expression: "provider = 'TAMPERED'", values: [inboxId] },
-      { field: "provider_event_id", expression: "provider_event_id = 'TAMPERED'", values: [inboxId] },
-      { field: "event_type", expression: "event_type = 'TAMPERED'", values: [inboxId] },
-      { field: "provider_reference", expression: "provider_reference = 'TAMPERED'", values: [inboxId] },
-      { field: "amount", expression: "amount = amount + 1", values: [inboxId] },
-      { field: "currency", expression: "currency = 'USD'", values: [inboxId] },
-      { field: "occurred_at", expression: "occurred_at = occurred_at + interval '1 second'", values: [inboxId] },
-      { field: "payload_hash", expression: "payload_hash = repeat('f', 64)", values: [inboxId] },
-      { field: "signed_at", expression: "signed_at = signed_at + interval '1 second'", values: [inboxId] },
-      { field: "received_at", expression: "received_at = received_at + interval '1 second'", values: [inboxId] },
-    ] as const;
-
-    for (const update of immutableUpdates) {
-      await expectGuardRejection(
-        `UPDATE payment_provider_event_inbox SET ${update.expression} WHERE id = $1`,
-        [...update.values],
-        `Provider inbox immutable field ${update.field}`,
-      );
-    }
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_provider_event_inbox SET id = $2::uuid WHERE id = $1", [inboxId, randomUUID()]),
+      "Provider inbox immutable field id",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_provider_event_inbox SET provider = 'TAMPERED' WHERE id = $1", [inboxId]),
+      "Provider inbox immutable field provider",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_provider_event_inbox SET provider_event_id = 'TAMPERED' WHERE id = $1", [inboxId]),
+      "Provider inbox immutable field provider_event_id",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_provider_event_inbox SET event_type = 'TAMPERED' WHERE id = $1", [inboxId]),
+      "Provider inbox immutable field event_type",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_provider_event_inbox SET provider_reference = 'TAMPERED' WHERE id = $1", [inboxId]),
+      "Provider inbox immutable field provider_reference",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_provider_event_inbox SET amount = amount + 1 WHERE id = $1", [inboxId]),
+      "Provider inbox immutable field amount",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_provider_event_inbox SET currency = 'USD' WHERE id = $1", [inboxId]),
+      "Provider inbox immutable field currency",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_provider_event_inbox SET occurred_at = occurred_at + interval '1 second' WHERE id = $1", [inboxId]),
+      "Provider inbox immutable field occurred_at",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_provider_event_inbox SET payload_hash = repeat('f', 64) WHERE id = $1", [inboxId]),
+      "Provider inbox immutable field payload_hash",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_provider_event_inbox SET signed_at = signed_at + interval '1 second' WHERE id = $1", [inboxId]),
+      "Provider inbox immutable field signed_at",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_provider_event_inbox SET received_at = received_at + interval '1 second' WHERE id = $1", [inboxId]),
+      "Provider inbox immutable field received_at",
+    );
 
     await expectGuardRejection(
-      "UPDATE payment_provider_event_inbox SET processing_status = 'RETRY_WAIT', provider = 'TAMPERED' WHERE id = $1",
-      [inboxId],
+      () => client.query("UPDATE payment_provider_event_inbox SET processing_status = 'RETRY_WAIT', provider = 'TAMPERED' WHERE id = $1", [inboxId]),
       "Mixed operational and immutable update must be rejected",
     );
 
@@ -246,19 +267,16 @@ async function assertProviderInboxImmutability(pool: Pool): Promise<void> {
     `);
 
     await expectGuardRejection(
-      "UPDATE payment_provider_event_inbox SET fe4e_test_future_evidence = 'TAMPERED' WHERE id = $1",
-      [inboxId],
+      () => client.query("UPDATE payment_provider_event_inbox SET fe4e_test_future_evidence = 'TAMPERED' WHERE id = $1", [inboxId]),
       "Future provider inbox columns must be immutable by default",
     );
     await expectGuardRejection(
-      "DELETE FROM payment_provider_event_inbox WHERE id = $1",
-      [inboxId],
+      () => client.query("DELETE FROM payment_provider_event_inbox WHERE id = $1", [inboxId]),
       "Provider inbox DELETE must be rejected",
     );
 
     await expectGuardRejection(
-      "TRUNCATE TABLE payment_provider_event_inbox",
-      [],
+      () => client.query("TRUNCATE TABLE payment_provider_event_inbox", []),
       "Provider inbox TRUNCATE must be rejected",
     );
 
@@ -355,15 +373,14 @@ async function assertPaymentIntentEventImmutability(pool: Pool): Promise<void> {
     const eventId = event.rows[0].id;
 
     async function expectGuardRejection(
-      sql: string,
-      values: unknown[],
+      attempt: () => Promise<unknown>,
       label: string,
     ): Promise<void> {
       await client.query("SAVEPOINT payment_event_guard_test");
 
       try {
         await assert.rejects(
-          client.query(sql, values),
+          attempt(),
           (error: unknown) => {
             assert.equal(
               (error as { code?: string }).code,
@@ -380,35 +397,50 @@ async function assertPaymentIntentEventImmutability(pool: Pool): Promise<void> {
       }
     }
 
-    const immutableUpdates = [
-      { field: "id", expression: "id = $2::uuid", values: [eventId, randomUUID()] },
-      { field: "payment_intent_id", expression: "payment_intent_id = $2::uuid", values: [eventId, randomUUID()] },
-      { field: "room_id", expression: "room_id = $2::uuid", values: [eventId, randomUUID()] },
-      { field: "actor_principal_id", expression: "actor_principal_id = NULL", values: [eventId] },
-      { field: "event_type", expression: "event_type = 'TAMPERED'", values: [eventId] },
-      { field: "from_status", expression: "from_status = 'PENDING'", values: [eventId] },
-      { field: "to_status", expression: "to_status = 'FAILED'", values: [eventId] },
-      { field: "metadata", expression: "metadata = '{\"tampered\":true}'::jsonb", values: [eventId] },
-      { field: "created_at", expression: "created_at = created_at + interval '1 second'", values: [eventId] },
-    ] as const;
-
-    for (const update of immutableUpdates) {
-      await expectGuardRejection(
-        `UPDATE payment_intent_events SET ${update.expression} WHERE id = $1`,
-        [...update.values],
-        `Payment Intent event immutable field ${update.field}`,
-      );
-    }
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_intent_events SET id = $2::uuid WHERE id = $1", [eventId, randomUUID()]),
+      "Payment Intent event immutable field id",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_intent_events SET payment_intent_id = $2::uuid WHERE id = $1", [eventId, randomUUID()]),
+      "Payment Intent event immutable field payment_intent_id",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_intent_events SET room_id = $2::uuid WHERE id = $1", [eventId, randomUUID()]),
+      "Payment Intent event immutable field room_id",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_intent_events SET actor_principal_id = NULL WHERE id = $1", [eventId]),
+      "Payment Intent event immutable field actor_principal_id",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_intent_events SET event_type = 'TAMPERED' WHERE id = $1", [eventId]),
+      "Payment Intent event immutable field event_type",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_intent_events SET from_status = 'PENDING' WHERE id = $1", [eventId]),
+      "Payment Intent event immutable field from_status",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_intent_events SET to_status = 'FAILED' WHERE id = $1", [eventId]),
+      "Payment Intent event immutable field to_status",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_intent_events SET metadata = '{\"tampered\":true}'::jsonb WHERE id = $1", [eventId]),
+      "Payment Intent event immutable field metadata",
+    );
+    await expectGuardRejection(
+      () => client.query("UPDATE payment_intent_events SET created_at = created_at + interval '1 second' WHERE id = $1", [eventId]),
+      "Payment Intent event immutable field created_at",
+    );
 
     await expectGuardRejection(
-      "DELETE FROM payment_intent_events WHERE id = $1",
-      [eventId],
+      () => client.query("DELETE FROM payment_intent_events WHERE id = $1", [eventId]),
       "Payment Intent event DELETE must be rejected",
     );
 
     await expectGuardRejection(
-      "TRUNCATE TABLE payment_intent_events",
-      [],
+      () => client.query("TRUNCATE TABLE payment_intent_events", []),
       "Payment Intent event TRUNCATE must be rejected",
     );
 

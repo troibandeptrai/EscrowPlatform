@@ -40,9 +40,9 @@ export function ObserverView({ roomId }: ObserverViewProps) {
             <div className="room-amount">{formatMoney(room.terms.amount)}</div>
             <div className="terms-detail-list">
               <div className="term-detail"><span>Mô tả</span><p>{room.terms.description}</p></div>
-              <div className="term-detail"><span>Điều kiện bàn giao</span><p>{room.terms.deliveryConditions}</p></div>
-              <div className="term-detail"><span>Thời gian bàn giao</span><p>{room.terms.deliveryPeriodHours} giờ</p></div>
-              <div className="term-detail"><span>Thời gian kiểm tra</span><p>{room.terms.inspectionPeriodHours} giờ</p></div>
+              {room.terms.deliveryConditions !== undefined && <div className="term-detail"><span>Điều kiện bàn giao</span><p>{room.terms.deliveryConditions}</p></div>}
+              {room.terms.deliveryPeriodHours !== undefined && <div className="term-detail"><span>Thời gian bàn giao</span><p>{room.terms.deliveryPeriodHours} giờ</p></div>}
+              {room.terms.inspectionPeriodHours !== undefined && <div className="term-detail"><span>Thời gian kiểm tra</span><p>{room.terms.inspectionPeriodHours} giờ</p></div>}
               <div className="term-detail"><span>Điều khoản bổ sung</span><p>{room.terms.additionalTerms || "Không có"}</p></div>
             </div>
           </Card>

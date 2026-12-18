@@ -1,7 +1,6 @@
 import type { DemoState, Participant, RoomEvent, RoomTerms, TransactionRoom } from "@/domain/models";
 import { createId } from "@/lib/ids";
 
-const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 
 function makeTerms(overrides: Partial<RoomTerms>): RoomTerms {
@@ -9,9 +8,6 @@ function makeTerms(overrides: Partial<RoomTerms>): RoomTerms {
     title: "Giao dịch mẫu",
     description: "Nội dung minh họa cho giao diện thử nghiệm.",
     amount: 1_000_000,
-    deliveryConditions: "Người bán bàn giao đúng mô tả và đóng gói cẩn thận.",
-    deliveryPeriodHours: 48,
-    inspectionPeriodHours: 24,
     additionalTerms: "Hai bên trao đổi trong khung chat của phòng.",
     ...overrides,
   };
@@ -19,7 +15,7 @@ function makeTerms(overrides: Partial<RoomTerms>): RoomTerms {
 
 function makeRoom(args: {
   id: string; code: string; status: TransactionRoom["status"]; currentRole?: "BUYER" | "SELLER";
-  amount: number; title: string; createdAt: string; delivered?: boolean; dispute?: boolean; completed?: boolean;
+  amount: number; title: string; createdAt: string; dispute?: boolean; completed?: boolean;
   creatorPrincipalId: string; otherPrincipalId: string; inviteOnly?: boolean;
 }): { room: TransactionRoom; participants: Participant[]; events: RoomEvent[] } {
   const currentParticipantId = createId("participant");
@@ -28,8 +24,7 @@ function makeRoom(args: {
   const buyerParticipantId = currentRole === "BUYER" ? currentParticipantId : otherParticipantId;
   const sellerParticipantId = currentRole === "SELLER" ? currentParticipantId : otherParticipantId;
   const createdAt = args.createdAt;
-  const paymentConfirmedAt = ["WAITING_FOR_DELIVERY", "INSPECTION", "DISPUTED", "COMPLETED"].includes(args.status) ? hoursAgo(5) : undefined;
-  const deliveredAt = args.delivered || args.status === "INSPECTION" || args.status === "COMPLETED" ? hoursAgo(2) : undefined;
+  const paymentConfirmedAt = ["AWAITING_RESOLUTION", "DISPUTED", "COMPLETED"].includes(args.status) ? hoursAgo(5) : undefined;
   const room: TransactionRoom = {
     id: args.id,
     code: args.code,
@@ -55,10 +50,6 @@ function makeRoom(args: {
     createdAt,
     setupExpiresAt: new Date(new Date(createdAt).getTime() + 60 * 60_000).toISOString(),
     paymentVerifiedAt: paymentConfirmedAt,
-    deliveryDeadlineAt: paymentConfirmedAt ? hoursFromNow(args.status === "OVERDUE" ? -3 : 22) : undefined,
-    deliverySubmittedAt: deliveredAt,
-    inspectionDeadlineAt: deliveredAt ? hoursFromNow(18) : undefined,
-    buyerReceivedAt: args.completed ? hoursAgo(1) : undefined,
     completionConsents: args.completed ? { BUYER: true, SELLER: true } : { BUYER: false, SELLER: false },
     extensionRequests: [],
     dispute: args.dispute ? { id: createId("dispute"), openedByRole: "BUYER", reason: "Hai bên cần làm rõ nội dung bàn giao.", openedAt: hoursAgo(1) } : undefined,
@@ -99,7 +90,6 @@ function makeRoom(args: {
     eventTypes.push({ type: "TERMS_ISSUED", message: "Điều kiện giao dịch phiên bản 1 được công bố.", at: hoursAgo(4.7) });
   }
   if (paymentConfirmedAt) eventTypes.push({ type: "PAYMENT_CONFIRMED", message: "Thanh toán mô phỏng đã được xác nhận.", at: paymentConfirmedAt });
-  if (deliveredAt) eventTypes.push({ type: "DELIVERY_SUBMITTED", message: "Người bán đã xác nhận bàn giao.", at: deliveredAt });
   if (args.dispute && room.dispute) eventTypes.push({ type: "DISPUTE_OPENED", message: "Tranh chấp đã được mở.", at: room.dispute.openedAt });
   if (args.completed) eventTypes.push({ type: "SETTLED", message: "Kết quả thanh toán mô phỏng đã được xác nhận.", at: hoursAgo(0.5) });
   const events = eventTypes.map((item, index) => ({
@@ -115,10 +105,10 @@ export function createDemoState(principalId: string, recoveryCodeHash: string): 
   const otherC = createId("principal");
   const otherD = createId("principal");
   const seeds = [
-    makeRoom({ id: "room-demo-a81f", code: "LP-A81f2", status: "WAITING_FOR_DELIVERY", currentRole: "BUYER", amount: 2_400_000, title: "Mua bàn phím cơ Keychron", createdAt: hoursAgo(5), creatorPrincipalId: principalId, otherPrincipalId: otherA }),
-    makeRoom({ id: "room-demo-b29k", code: "LP-B29k7", status: "INSPECTION", currentRole: "SELLER", amount: 6_800_000, title: "Bán màn hình đồ họa 27 inch", createdAt: hoursAgo(7), delivered: true, creatorPrincipalId: principalId, otherPrincipalId: otherB }),
+    makeRoom({ id: "room-demo-a81f", code: "LP-A81f2", status: "AWAITING_RESOLUTION", currentRole: "BUYER", amount: 2_400_000, title: "Mua bàn phím cơ Keychron", createdAt: hoursAgo(5), creatorPrincipalId: principalId, otherPrincipalId: otherA }),
+    makeRoom({ id: "room-demo-b29k", code: "LP-B29k7", status: "AWAITING_RESOLUTION", currentRole: "SELLER", amount: 6_800_000, title: "Bán màn hình đồ họa 27 inch", createdAt: hoursAgo(7), creatorPrincipalId: principalId, otherPrincipalId: otherB }),
     makeRoom({ id: "room-demo-c73m", code: "LP-C73m4", status: "DISPUTED", currentRole: "BUYER", amount: 1_100_000, title: "Mua phụ kiện máy ảnh", createdAt: hoursAgo(10), dispute: true, creatorPrincipalId: principalId, otherPrincipalId: otherC }),
-    makeRoom({ id: "room-demo-d18q", code: "LP-D18q6", status: "COMPLETED", currentRole: "SELLER", amount: 850_000, title: "Bán bộ phụ kiện bàn làm việc", createdAt: hoursAgo(30), completed: true, delivered: true, creatorPrincipalId: principalId, otherPrincipalId: otherD }),
+    makeRoom({ id: "room-demo-d18q", code: "LP-D18q6", status: "COMPLETED", currentRole: "SELLER", amount: 850_000, title: "Bán bộ phụ kiện bàn làm việc", createdAt: hoursAgo(30), completed: true, creatorPrincipalId: principalId, otherPrincipalId: otherD }),
   ];
   // A demo invite room lets the join flow be tested in the same browser without pretending the current principal created it.
   const inviteSeed = makeRoom({ id: "room-demo-join", code: "LP-Demo1", status: "WAITING_FOR_PARTICIPANT", amount: 520_000, title: "Giao dịch mẫu để thử tham gia phòng", createdAt: new Date().toISOString(), creatorPrincipalId: otherA, otherPrincipalId: principalId, inviteOnly: true });

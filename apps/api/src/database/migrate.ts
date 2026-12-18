@@ -238,9 +238,11 @@ async function main(): Promise<void> {
         if (
           name === "0017_bank_destination_integrity_v2.sql"
           || name === "0018_payment_intent_resolution.sql"
+          || name === "0019_resolution_proposals.sql"
         ) {
           if (
             process.env.NODE_ENV !== "test"
+            || (name.startsWith("0019_") && process.env.LOWPAY_CONFIRM_FE4E1_PROPOSALS !== "true")
             || process.env.LOWPAY_CONFIRM_FE4E1_MIGRATION !== "true"
             || process.env.LOWPAY_CONFIRM_FE4E1_TEST_DATABASE !== "true"
           ) {
@@ -252,6 +254,10 @@ async function main(): Promise<void> {
           if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)
               || !/(^|_)test(_|$)/i.test(expectedDatabaseName)) {
             throw new Error("Set LOWPAY_EXPECTED_FE4E1_TEST_DATABASE_NAME to the exact disposable test database name before applying an FE-4E.1 migration.");
+          }
+          if (name.startsWith("0019_") && (expectedDatabaseName !== "escrow_platform_test_fe4e"
+              || assertNoPostgresHostOverrides(connectionString).port !== "55433")) {
+            throw new Error("Resolution proposals require the dedicated FE-4E test endpoint.");
           }
           await assertFe4e1MigrationTarget(client, connectionString, expectedDatabaseName, name.slice(0, 4));
         }

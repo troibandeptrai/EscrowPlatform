@@ -288,24 +288,24 @@ export function ApiJoinRoomPanel() {
                       <span>Mô tả</span>
                       <p>{preview.terms.description}</p>
                     </div>
-                    <div>
+                    {preview.terms.deliveryConditions !== undefined && <div>
                       <span>Điều kiện bàn giao</span>
                       <p>{preview.terms.deliveryConditions}</p>
-                    </div>
-                    <div>
+                    </div>}
+                    {preview.terms.deliveryPeriodHours !== undefined && <div>
                       <span>Thời gian bàn giao</span>
                       <p>
                         {preview.terms.deliveryPeriodHours} giờ kể từ khi
                         thanh toán được xác nhận
                       </p>
-                    </div>
-                    <div>
+                    </div>}
+                    {preview.terms.inspectionPeriodHours !== undefined && <div>
                       <span>Thời gian kiểm tra</span>
                       <p>
                         {preview.terms.inspectionPeriodHours} giờ kể từ khi
                         người bán xác nhận bàn giao
                       </p>
-                    </div>
+                    </div>}
                     {preview.terms.additionalTerms && (
                       <div>
                         <span>Điều khoản bổ sung</span>

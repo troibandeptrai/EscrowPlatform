@@ -9,15 +9,11 @@ import {
   Req,
   UseGuards,
 } from "@nestjs/common";
-import { z } from "zod";
+import { commands } from "./resolution.policy";
 import type { AuthenticatedRequest } from "../common/authenticated-request";
 import { EndUserOnlyGuard } from "../rooms/end-user-only.guard";
 import { RoomMembershipGuard } from "../rooms/room-membership.guard";
 import { ResolutionService } from "./resolution.service";
-
-const choiceSchema = z.object({
-  choice: z.enum(["COMPLETION", "REFUND"]),
-}).strict();
 
 @Controller("rooms/:roomId/resolution")
 @UseGuards(RoomMembershipGuard, EndUserOnlyGuard)
@@ -32,35 +28,28 @@ export class ResolutionController {
     return this.resolutions.getCurrent(roomId, request.auth!.principalId);
   }
 
-  @Post("choice")
-  async setChoice(
+  @Post(["proposal", "respond", "cancel"])
+  async mutate(
     @Param("roomId") roomId: string,
-    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Headers("idempotency-key") key: string | undefined,
     @Req() request: AuthenticatedRequest,
     @Body() body: unknown,
   ) {
-    const parsed = choiceSchema.safeParse(body);
-    if (!parsed.success) {
-      throw new BadRequestException({
-        code: "VALIDATION_ERROR",
-        message: "Lựa chọn kết quả giao dịch không hợp lệ.",
-        issues: parsed.error.issues,
-      });
+    if (!key || !/^[A-Za-z0-9._:-]{16,128}$/.test(key)) {
+      throw new BadRequestException("Idempotency-Key không hợp lệ.");
     }
-
-    const normalizedKey = typeof idempotencyKey === "string" ? idempotencyKey.trim() : "";
-    if (!/^[A-Za-z0-9._:-]{16,128}$/.test(normalizedKey)) {
-      throw new BadRequestException({
-        code: "VALIDATION_ERROR",
-        message: "Idempotency-Key phải có từ 16 đến 128 ký tự hợp lệ.",
-      });
+    const action = request.path.split("/").filter(Boolean).at(-1);
+    const principal = request.auth!.principalId;
+    if (action === "proposal") {
+      const parsed = commands.proposal.safeParse(body);
+      if (parsed.success) return this.resolutions.mutate(roomId, principal, { action, ...parsed.data }, key);
+    } else if (action === "respond") {
+      const parsed = commands.respond.safeParse(body);
+      if (parsed.success) return this.resolutions.mutate(roomId, principal, { action, ...parsed.data }, key);
+    } else if (action === "cancel") {
+      const parsed = commands.cancel.safeParse(body);
+      if (parsed.success) return this.resolutions.mutate(roomId, principal, { action, ...parsed.data }, key);
     }
-
-    return this.resolutions.setChoice(
-      roomId,
-      request.auth!.principalId,
-      parsed.data.choice,
-      normalizedKey,
-    );
+    throw new BadRequestException("Yêu cầu không hợp lệ.");
   }
 }

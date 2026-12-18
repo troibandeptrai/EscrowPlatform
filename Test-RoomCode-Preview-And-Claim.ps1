@@ -84,9 +84,6 @@ try {
         amount = 1350000
         title = "FE-3 preview and claim integration test"
         description = "Test room for Room Code preview and one-time claim."
-        deliveryConditions = "Seller provides the agreed item."
-        deliveryPeriodHours = 48
-        inspectionPeriodHours = 24
         additionalTerms = "FE-3 integration test."
         displayName = "FE-3 Test Creator"
         phoneNumber = "0900000000"

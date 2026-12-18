@@ -1,5 +1,6 @@
 "use client";
 
+import { ResolutionPanel } from "./ResolutionPanel";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -50,6 +51,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
     );
   }
 
+  const currentRole = room.participants.find((participant) => participant.isCurrentUser)?.role;
   const status = ROOM_STATUS_META[room.status];
   const participantsByRole = new Map(
     room.participants.map((participant) => [participant.role, participant] as const),
@@ -128,15 +130,18 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
             <div className="terms-detail-list">
               <div className="term-detail"><span>Tên giao dịch</span><p>{room.terms.title}</p></div>
               <div className="term-detail"><span>Mô tả</span><p>{room.terms.description}</p></div>
-              <div className="term-detail"><span>Điều kiện bàn giao</span><p>{room.terms.deliveryConditions}</p></div>
-              <div className="term-detail"><span>Thời gian bàn giao</span><p>{room.terms.deliveryPeriodHours} giờ kể từ khi thanh toán được xác nhận</p></div>
-              <div className="term-detail"><span>Thời gian kiểm tra</span><p>{room.terms.inspectionPeriodHours} giờ kể từ khi người bán xác nhận bàn giao</p></div>
+              {room.terms.deliveryConditions != null && (<div className="term-detail"><span>Điều kiện bàn giao</span><p>{room.terms.deliveryConditions}</p></div>)}
+              {room.terms.deliveryPeriodHours != null && (<div className="term-detail"><span>Thời gian bàn giao</span><p>{room.terms.deliveryPeriodHours} giờ kể từ khi thanh toán được xác nhận</p></div>)}
+              {room.terms.inspectionPeriodHours != null && (<div className="term-detail"><span>Thời gian kiểm tra</span><p>{room.terms.inspectionPeriodHours} giờ kể từ khi người bán xác nhận bàn giao</p></div>)}
               <div className="term-detail"><span>Điều khoản bổ sung</span><p>{room.terms.additionalTerms || "Không có"}</p></div>
             </div>
           </Card>
         </div>
 
         <div className="stack">
+          {currentRole && room.participants.length === 2 && (
+            <ResolutionPanel key={room.roomId + currentRole} roomId={room.roomId} role={currentRole} amount={room.amount} />
+          )}
           <Card className="card--md">
             <div className="panel-title"><div><h2>Quyền truy cập</h2><p>Phân quyền được kiểm tra tại Backend.</p></div><Icon name="shield-check" size={20}/></div>
             <div className="notice notice--info">
@@ -145,7 +150,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
             </div>
             <div className="notice notice--warning">
               <Icon name="info" size={17}/>
-              <p>Thanh toán, chat, bàn giao và tranh chấp chưa có đầy đủ API thao tác. Không có nút nào ở trang này giả lập thành công.</p>
+              <p>Thanh toán, chat và tranh chấp chưa có đầy đủ API thao tác. Không có nút nào ở trang này giả lập thành công.</p>
             </div>
             <Button block variant="outline" onClick={() => void reload()}>
               <Icon name="refresh" size={14}/> Tải lại dữ liệu

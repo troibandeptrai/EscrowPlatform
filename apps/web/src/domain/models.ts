@@ -6,6 +6,7 @@ export type RoomStatus =
   | "TERMS_PENDING"
   | "WAITING_FOR_PAYMENT"
   | "PAYMENT_DETECTED"
+  | "AWAITING_RESOLUTION"
   | "WAITING_FOR_DELIVERY"
   | "INSPECTION"
   | "OVERDUE"
@@ -47,9 +48,9 @@ export interface RoomTerms {
   title: string;
   description: string;
   amount: number;
-  deliveryConditions: string;
-  deliveryPeriodHours: number;
-  inspectionPeriodHours: number;
+  deliveryConditions?: string;
+  deliveryPeriodHours?: number;
+  inspectionPeriodHours?: number;
   additionalTerms: string;
 }
 
@@ -212,9 +213,6 @@ export interface DemoState {
 export interface RoomTermsInput {
   title: string;
   description: string;
-  deliveryConditions: string;
-  deliveryPeriodHours: number;
-  inspectionPeriodHours: number;
   additionalTerms: string;
 }
 

@@ -52,7 +52,7 @@ function isLedgerError(error: unknown, code: string): boolean {
   return error instanceof LedgerDomainError && error.code === code;
 }
 
-async function seedConfirmedPayment(pool: Pool, suffix: string): Promise<{
+async function seedDetectedPayment(pool: Pool, suffix: string): Promise<{
   paymentIntentId: string;
   providerEventId: string;
   feeQuoteId: string;
@@ -106,8 +106,8 @@ async function seedConfirmedPayment(pool: Pool, suffix: string): Promise<{
       expires_at, detected_at, confirmed_at
     ) VALUES (
       $1, $2, $3, $4, 10000, 1000, 11000, 'VND', 'mock', $5,
-      'CONFIRMED', $6, $7, now() + interval '10 minutes',
-      now() - interval '10 seconds', now()
+      'DETECTED', $6, $7, now() + interval '10 minutes',
+      now() - interval '10 seconds', NULL
     ) RETURNING id
   `, [
     roomId,
@@ -345,7 +345,7 @@ async function main(): Promise<void> {
       (error: unknown) => isLedgerError(error, "LEDGER_REVERSAL_NOT_ALLOWED"),
     );
 
-    const paymentFixture = await seedConfirmedPayment(pool, suffix);
+    const paymentFixture = await seedDetectedPayment(pool, suffix);
     const paymentIntentId = paymentFixture.paymentIntentId;
 
     await assert.rejects(
@@ -355,6 +355,14 @@ async function main(): Promise<void> {
     );
 
     const bridge = new PaymentLedgerBridge(database);
+    await assert.rejects(
+      bridge.resolveConfirmedCandidate(paymentIntentId),
+      (error: unknown) => isLedgerError(error, "LEDGER_SOURCE_NOT_VERIFIED"),
+    );
+    await pool.query(
+      "UPDATE payment_intents SET status = 'CONFIRMED', confirmed_at = now() WHERE id = $1",
+      [paymentIntentId],
+    );
     const ledgerCountBeforeBridge = await database.db.select({ id: ledgerJournals.id }).from(ledgerJournals);
 
     await pool.query(
@@ -407,19 +415,11 @@ async function main(): Promise<void> {
       [paymentFixture.providerEventId],
     );
 
-    await pool.query(
-      "UPDATE payment_intents SET status = 'DETECTED', confirmed_at = NULL WHERE id = $1",
-      [paymentIntentId],
-    );
     await assert.rejects(
-      bridge.resolveConfirmedCandidate(paymentIntentId),
-      (error: unknown) => isLedgerError(error, "LEDGER_SOURCE_NOT_VERIFIED"),
+      pool.query("UPDATE payment_intents SET status = 'DETECTED', confirmed_at = NULL WHERE id = $1", [paymentIntentId]),
+      { code: "23514" },
+      "A confirmed payment cannot return to DETECTED.",
     );
-    await pool.query(
-      "UPDATE payment_intents SET status = 'CONFIRMED', confirmed_at = now() WHERE id = $1",
-      [paymentIntentId],
-    );
-
 
     const candidate = await bridge.resolveConfirmedCandidate(paymentIntentId);
     assert.equal(candidate.feeQuoted, true);

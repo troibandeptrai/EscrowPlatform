@@ -72,9 +72,6 @@ export class RoomsService {
           const terms = {
             title: input.title,
             description: input.description,
-            deliveryConditions: input.deliveryConditions,
-            deliveryPeriodHours: input.deliveryPeriodHours,
-            inspectionPeriodHours: input.inspectionPeriodHours,
             additionalTerms: input.additionalTerms,
           };
           const encryptedPersonalData = encryptParticipantPersonalData({

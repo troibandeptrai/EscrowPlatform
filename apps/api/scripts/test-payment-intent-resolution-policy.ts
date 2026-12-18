@@ -1,44 +1,21 @@
 import assert from "node:assert/strict";
-import {
-  computeResolutionRequestHash,
-  deriveResolution,
-  hashIdempotencyKey,
-} from "../src/resolutions/resolution.policy";
+import { randomUUID } from "node:crypto";
+import { commands, responseStatus, requestHash, hashIdempotencyKey } from "../src/resolutions/resolution.policy";
 
-assert.deepEqual(deriveResolution(null, null), {
-  status: "PENDING", outcome: null, resolved: false,
-});
-assert.deepEqual(deriveResolution("COMPLETION", null), {
-  status: "PENDING", outcome: null, resolved: false,
-});
-assert.deepEqual(deriveResolution("COMPLETION", "REFUND"), {
-  status: "PENDING", outcome: null, resolved: false,
-});
-assert.deepEqual(deriveResolution("COMPLETION", "COMPLETION"), {
-  status: "COMPLETION_READY", outcome: "COMPLETION", resolved: true,
-});
-assert.deepEqual(deriveResolution("REFUND", "REFUND"), {
-  status: "REFUND_READY", outcome: "REFUND", resolved: true,
-});
-assert.deepEqual(deriveResolution("REFUND", "COMPLETION"), {
-  status: "PENDING", outcome: null, resolved: false,
-});
-
-const key = "fe4e1-test-idempotency-key";
-assert.equal(hashIdempotencyKey(key), hashIdempotencyKey(key));
-assert.notEqual(hashIdempotencyKey(key), key);
-const fingerprint = computeResolutionRequestHash({
-  roomId: "room-a",
-  paymentIntentId: "intent-a",
-  participantId: "participant-a",
-  choice: "REFUND",
-});
-assert.match(fingerprint, /^[0-9a-f]{64}$/);
-assert.notEqual(fingerprint, computeResolutionRequestHash({
-  roomId: "room-a",
-  paymentIntentId: "intent-a",
-  participantId: "participant-a",
-  choice: "COMPLETION",
-}));
-
-process.stdout.write("FE-4E.1 resolution policy tests: PASS\n");
+const proposalId = randomUUID();
+for (const type of ["COMPLETION", "REFUND"] as const) {
+  assert.ok(commands.proposal.safeParse({ type }).success);
+  assert.ok(!commands.proposal.safeParse({ type, actorId: randomUUID() }).success);
+  const accept = { action: "respond", proposalId, decision: "ACCEPT" } as const;
+  const decline = { ...accept, decision: "DECLINE" } as const;
+  assert.equal(responseStatus(type, accept), type + "_READY");
+  assert.equal(responseStatus(type, decline), "DECLINED");
+  assert.equal(responseStatus(type, { action: "cancel", proposalId }), "CANCELLED");
+  assert.notEqual(requestHash(accept), requestHash(decline));
+  assert.notEqual(requestHash(accept), requestHash({ ...accept, proposalId: randomUUID() }));
+}
+assert.ok(!commands.respond.safeParse({ decision: "ACCEPT" }).success);
+assert.ok(!commands.respond.safeParse({ proposalId, decision: "REFUND" }).success);
+assert.ok(!commands.cancel.safeParse({ proposalId, status: "CANCELLED" }).success);
+assert.match(hashIdempotencyKey("test-idempotency"), /^[0-9a-f]{64}$/);
+console.log("FE-4E.1 resolution policy tests: PASS");

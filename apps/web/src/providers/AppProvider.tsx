@@ -7,7 +7,7 @@ import {
 import type { AppRepository } from "@/application/ports/AppRepository";
 import type { PaymentGateway, MockPaymentScenario } from "@/application/ports/PaymentGateway";
 import type {
-  AppNotification, ChatMessage, CreateRoomInput, DemoState, ExtensionRequest,
+  AppNotification, ChatMessage, CreateRoomInput, DemoState,
   JoinRoomInput, NotificationPreferences, Participant, ParticipantRole, RoomEvent,
   TransactionRoom, UpdateRoomTermsInput,
 } from "@/domain/models";
@@ -40,10 +40,6 @@ interface AppContextValue {
   declineTerms: (roomId: string) => void;
   createPaymentIntent: (roomId: string) => Promise<void>;
   confirmMockPayment: (roomId: string) => Promise<void>;
-  submitDelivery: (roomId: string) => void;
-  confirmBuyerReceived: (roomId: string) => void;
-  requestDeliveryExtension: (roomId: string, additionalHours: number, reason: string) => void;
-  respondToExtension: (roomId: string, requestId: string, approved: boolean) => void;
   confirmCompletion: (roomId: string) => void;
   checkRoomDeadline: (roomId: string) => void;
   openDispute: (roomId: string, reason: string) => void;
@@ -74,7 +70,6 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 const nowIso = () => new Date().toISOString();
 const mockPaymentProvider = new MockPaymentProvider();
-const hourFromNow = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
 function createEmptyApiState(principalId: string): DemoState {
   return {
@@ -134,20 +129,6 @@ function applyRoomDeadlineTransition(state: DemoState, roomId: string, now: numb
     room.overduePhase = "SETUP";
     releaseRoomCode(state, room);
     addEvent(state, roomId, "ROOM_EXPIRED", "Phòng đã hết hạn vì chưa hoàn thành các bước trong một giờ thiết lập.");
-    updateRoomActivity(room);
-    return true;
-  }
-  if (room.status === "WAITING_FOR_DELIVERY" && room.deliveryDeadlineAt && now >= new Date(room.deliveryDeadlineAt).getTime()) {
-    room.status = "OVERDUE";
-    room.overduePhase = "DELIVERY";
-    addEvent(state, roomId, "OVERDUE", "Đã quá thời hạn bàn giao. Hệ thống không tự động giải ngân hoặc hoàn tiền.");
-    updateRoomActivity(room);
-    return true;
-  }
-  if (room.status === "INSPECTION" && room.inspectionDeadlineAt && now >= new Date(room.inspectionDeadlineAt).getTime()) {
-    room.status = "OVERDUE";
-    room.overduePhase = "INSPECTION";
-    addEvent(state, roomId, "OVERDUE", "Đã quá thời gian kiểm tra. Hệ thống không tự động giải ngân hoặc hoàn tiền.");
     updateRoomActivity(room);
     return true;
   }
@@ -361,9 +342,7 @@ export function AppProvider({
     if (!(currentRoom.status === "WAITING_FOR_PARTICIPANT" || currentRoom.status === "TERMS_PENDING" || currentRoom.status === "WAITING_FOR_PAYMENT")) return false;
     if (currentRoom.payment.status !== "NOT_STARTED" || currentRoom.paymentVerifiedAt) return false;
     if (!Number.isSafeInteger(input.amount) || input.amount <= 0) return false;
-    if (!Number.isSafeInteger(input.deliveryPeriodHours) || input.deliveryPeriodHours < 1) return false;
-    if (!Number.isSafeInteger(input.inspectionPeriodHours) || input.inspectionPeriodHours < 1) return false;
-    if (!input.title.trim() || !input.description.trim() || !input.deliveryConditions.trim()) return false;
+    if (!input.title.trim() || !input.description.trim()) return false;
 
     withStateUpdate(setState, (next) => {
       const room = next.rooms.find((item) => item.id === roomId);
@@ -371,12 +350,10 @@ export function AppProvider({
       if (!room || !participant || room.creatorPrincipalId !== next.principal.id || room.payment.status !== "NOT_STARTED" || room.paymentVerifiedAt) return false;
       const nextVersion = room.termsVersion + 1;
       room.terms = {
+        ...room.terms,
         title: input.title.trim(),
         description: input.description.trim(),
         amount: input.amount,
-        deliveryConditions: input.deliveryConditions.trim(),
-        deliveryPeriodHours: input.deliveryPeriodHours,
-        inspectionPeriodHours: input.inspectionPeriodHours,
         additionalTerms: input.additionalTerms.trim(),
       };
       room.termsVersion = nextVersion;
@@ -546,10 +523,9 @@ export function AppProvider({
         room.payment.status = "CONFIRMED";
         room.payment.confirmedAt = confirmation.confirmedAt;
         room.paymentVerifiedAt = confirmation.confirmedAt;
-        room.status = "WAITING_FOR_DELIVERY";
-        room.deliveryDeadlineAt = new Date(new Date(confirmation.confirmedAt).getTime() + room.terms.deliveryPeriodHours * 3_600_000).toISOString();
+        room.status = "AWAITING_RESOLUTION";
         addEvent(next, roomId, "PAYMENT_CONFIRMED", "Thanh toán mô phỏng đã được xác nhận.", "Đây không phải xác nhận từ ngân hàng hoặc payOS.");
-        addNotification(next, roomId, "Thanh toán đã xác nhận (mô phỏng)", `Phòng ${room.code} đã chuyển sang giai đoạn bàn giao.`, "PAYMENT");
+        addNotification(next, roomId, "Thanh toán đã xác nhận (mô phỏng)", `Phòng ${room.code} đang chờ hai bên thống nhất.`, "PAYMENT");
         updateRoomActivity(room);
       });
     } catch {
@@ -565,94 +541,11 @@ export function AppProvider({
     }
   }, [state, mockPaymentScenario]);
 
-  const submitDelivery = useCallback((roomId: string) => {
-    withStateUpdate(setState, (next) => {
-      const room = next.rooms.find((item) => item.id === roomId);
-      const participant = currentParticipant(next, roomId);
-      if (!room || !participant || participant.role !== "SELLER" || !(room.status === "WAITING_FOR_DELIVERY" || (room.status === "OVERDUE" && room.overduePhase === "DELIVERY"))) return;
-      room.deliverySubmittedAt = nowIso();
-      room.overduePhase = undefined;
-      room.status = "INSPECTION";
-      room.inspectionDeadlineAt = new Date(Date.now() + room.terms.inspectionPeriodHours * 3_600_000).toISOString();
-      addEvent(next, roomId, "DELIVERY_SUBMITTED", "Người bán đã xác nhận bàn giao.");
-      addEvent(next, roomId, "INSPECTION_STARTED", `Thời gian kiểm tra ${room.terms.inspectionPeriodHours} giờ đã bắt đầu.`);
-      addNotification(next, roomId, "Hàng đã được bàn giao", `Phòng ${room.code} bắt đầu thời gian kiểm tra.`, "ROOM");
-      updateRoomActivity(room);
-    });
-  }, []);
-
-  const confirmBuyerReceived = useCallback((roomId: string) => {
-    withStateUpdate(setState, (next) => {
-      const room = next.rooms.find((item) => item.id === roomId);
-      const participant = currentParticipant(next, roomId);
-      if (!room || !participant || participant.role !== "BUYER" || room.buyerReceivedAt || !(room.status === "INSPECTION" || (room.status === "OVERDUE" && room.overduePhase === "INSPECTION"))) return;
-      room.buyerReceivedAt = nowIso();
-      addEvent(next, roomId, "BUYER_CONFIRMED", "Người mua đã xác nhận nhận hàng.");
-      addNotification(next, roomId, "Người mua đã xác nhận nhận hàng", `Phòng ${room.code} đã ghi nhận xác nhận.`, "ROOM");
-      updateRoomActivity(room);
-    });
-  }, []);
-
-  const requestDeliveryExtension = useCallback((roomId: string, additionalHours: number, reason: string) => {
-    withStateUpdate(setState, (next) => {
-      const room = next.rooms.find((item) => item.id === roomId);
-      const participant = currentParticipant(next, roomId);
-      if (!room || !participant || !room.deliveryDeadlineAt || room.deliverySubmittedAt || !(room.status === "WAITING_FOR_DELIVERY" || (room.status === "OVERDUE" && room.overduePhase === "DELIVERY"))) return;
-      if (!Number.isSafeInteger(additionalHours) || additionalHours < 1 || !reason.trim()) return;
-      if (room.extensionRequests.some((request) => request.status === "PENDING")) return;
-      const oldDeadline = new Date(room.deliveryDeadlineAt).getTime();
-      const proposed = oldDeadline + additionalHours * 3_600_000;
-      if (!Number.isFinite(oldDeadline) || !Number.isFinite(proposed) || proposed <= oldDeadline || proposed <= Date.now()) return;
-      const request: ExtensionRequest = {
-        id: createId("extension"), requestedByRole: participant.role,
-        currentDeadlineAt: room.deliveryDeadlineAt,
-        requestedDeadlineAt: new Date(proposed).toISOString(),
-        reason: reason.trim(), status: "PENDING", requestedAt: nowIso(),
-      };
-      room.extensionRequests.push(request);
-      addEvent(next, roomId, "EXTENSION_REQUESTED", `${participant.role === "BUYER" ? "Người mua" : "Người bán"} đề nghị gia hạn thời gian bàn giao.`, `Thời hạn đề xuất: ${new Date(proposed).toLocaleString("vi-VN")}.`);
-      addNotification(next, roomId, "Có yêu cầu gia hạn", `Phòng ${room.code} cần bạn phản hồi yêu cầu gia hạn.`, "ROOM");
-      updateRoomActivity(room);
-    });
-  }, []);
-
-  const respondToExtension = useCallback((roomId: string, requestId: string, approved: boolean) => {
-    withStateUpdate(setState, (next) => {
-      const room = next.rooms.find((item) => item.id === roomId);
-      const participant = currentParticipant(next, roomId);
-      const request = room?.extensionRequests.find((item) => item.id === requestId);
-      if (!room || !participant || !request || request.status !== "PENDING" || participant.role === request.requestedByRole) return;
-      request.status = approved ? "APPROVED" : "DECLINED";
-      request.respondedAt = nowIso();
-      if (approved) {
-        const oldDeadline = new Date(room.deliveryDeadlineAt ?? request.currentDeadlineAt).getTime();
-        const newDeadline = new Date(request.requestedDeadlineAt).getTime();
-        if (Number.isFinite(newDeadline) && newDeadline > oldDeadline && newDeadline > Date.now() && !room.deliverySubmittedAt) {
-          room.deliveryDeadlineAt = request.requestedDeadlineAt;
-          if (room.status === "OVERDUE" && room.overduePhase === "DELIVERY") {
-            room.status = "WAITING_FOR_DELIVERY";
-            room.overduePhase = undefined;
-          }
-          request.status = "APPLIED";
-          request.appliedAt = nowIso();
-          addEvent(next, roomId, "EXTENSION_APPROVED", "Hai bên đã đồng ý gia hạn thời gian bàn giao.");
-          addEvent(next, roomId, "EXTENSION_APPLIED", `Thời hạn bàn giao mới: ${new Date(request.requestedDeadlineAt).toLocaleString("vi-VN")}.`, "Thời gian kiểm tra hàng không thay đổi.");
-        } else {
-          request.status = "DECLINED";
-          addEvent(next, roomId, "EXTENSION_DECLINED", "Yêu cầu gia hạn không thể áp dụng vì thời hạn mới không còn hợp lệ.");
-        }
-      } else {
-        addEvent(next, roomId, "EXTENSION_DECLINED", "Yêu cầu gia hạn thời gian bàn giao không được chấp thuận.");
-      }
-      updateRoomActivity(room);
-    });
-  }, []);
-
   const confirmCompletion = useCallback((roomId: string) => {
     withStateUpdate(setState, (next) => {
       const room = next.rooms.find((item) => item.id === roomId);
       const participant = currentParticipant(next, roomId);
-      if (!room || !participant || room.completionConsents[participant.role] || !(room.status === "INSPECTION" || (room.status === "OVERDUE" && room.overduePhase === "INSPECTION")) || !room.buyerReceivedAt) return;
+      if (!room || !participant || room.completionConsents[participant.role] || room.status !== "AWAITING_RESOLUTION" || !room.paymentVerifiedAt) return;
       room.completionConsents[participant.role] = true;
       addEvent(next, roomId, "COMPLETION_CONFIRMED", `${participant.role === "BUYER" ? "Người mua" : "Người bán"} đã xác nhận hoàn tất giao dịch.`);
       if (room.completionConsents.BUYER && room.completionConsents.SELLER) {
@@ -769,20 +662,8 @@ export function AppProvider({
         room.payment.status = "CONFIRMED";
         room.payment.confirmedAt = nowIso();
         room.paymentVerifiedAt = nowIso();
-        room.status = "WAITING_FOR_DELIVERY";
-        room.deliveryDeadlineAt = hourFromNow(room.terms.deliveryPeriodHours);
+        room.status = "AWAITING_RESOLUTION";
         addEvent(next, roomId, "PAYMENT_CONFIRMED", "Thanh toán mô phỏng đã được xác nhận.");
-      } else if (room.status === "WAITING_FOR_DELIVERY" && role === "SELLER") {
-        room.deliverySubmittedAt = nowIso();
-        room.status = "INSPECTION";
-        room.inspectionDeadlineAt = hourFromNow(room.terms.inspectionPeriodHours);
-        addEvent(next, roomId, "DELIVERY_SUBMITTED", "Người bán (mô phỏng) đã xác nhận bàn giao.");
-        addEvent(next, roomId, "INSPECTION_STARTED", `Thời gian kiểm tra ${room.terms.inspectionPeriodHours} giờ đã bắt đầu.`);
-      } else if (room.status === "INSPECTION" && role === "BUYER" && !room.buyerReceivedAt) {
-        room.buyerReceivedAt = nowIso();
-        addEvent(next, roomId, "BUYER_CONFIRMED", "Người mua (mô phỏng) đã xác nhận nhận hàng.");
-        room.completionConsents[role] = true;
-        addEvent(next, roomId, "COMPLETION_CONFIRMED", `${role === "BUYER" ? "Người mua" : "Người bán"} (mô phỏng) đã xác nhận hoàn tất.`);
       } else if (room.status === "PAYOUT_PROCESSING") {
         room.status = "COMPLETED";
         releaseRoomCode(next, room);
@@ -796,7 +677,7 @@ export function AppProvider({
     withStateUpdate(setState, (next) => {
       const room = next.rooms.find((item) => item.id === roomId);
       const participant = currentParticipant(next, roomId);
-      if (!room || !room.isDemo || !participant || !(room.status === "INSPECTION" || (room.status === "OVERDUE" && room.overduePhase === "INSPECTION")) || !room.buyerReceivedAt) return;
+      if (!room || !room.isDemo || !participant || room.status !== "AWAITING_RESOLUTION" || !room.paymentVerifiedAt) return;
       const role = otherRole(participant.role);
       if (room.completionConsents[role]) return;
       room.completionConsents[role] = true;
@@ -963,8 +844,7 @@ export function AppProvider({
     runtimeError,
     state, hydrated, persistenceWarning, pendingRecoveryCode, currentRooms, unreadNotifications,
     createRoom, updateRoomTerms, joinRoom, acceptTerms, declineTerms,
-    createPaymentIntent, confirmMockPayment, submitDelivery, confirmBuyerReceived,
-    requestDeliveryExtension, respondToExtension, confirmCompletion, checkRoomDeadline, openDispute,
+    createPaymentIntent, confirmMockPayment, confirmCompletion, checkRoomDeadline, openDispute,
     sendMessage, markRoomRead, setPhoneShareConsent, simulateNextStep,
     simulateOtherCompletion, simulateOtherRead, simulatePayoutSuccess, joinAsObserver,
     markNotificationRead, markAllNotificationsRead, updateNotificationPreferences,

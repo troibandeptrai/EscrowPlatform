@@ -17,6 +17,8 @@
     "test:ledger:policy": "tsx scripts/test-ledger-policy.ts",
     "test:ledger:postgres": "tsx scripts/test-ledger-postgres.ts",
     "test:ledger:services": "tsx scripts/test-ledger-services.ts",
+    "test:resolution:postgres": "node -r ts-node/register/transpile-only scripts/test-resolution-postgres.ts",
+    "test:room:terms": "node --import tsx scripts/test-room-terms.ts",
     "test:resolution:policy": "tsx scripts/test-payment-intent-resolution-policy.ts",
     "test:bank-destination:integrity-v2": "tsx scripts/test-bank-destination-integrity-v2.ts"
   },
