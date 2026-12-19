@@ -1,0 +1,65 @@
+{
+  "ROOM-D01": {
+    "id": "ROOM-D01",
+    "record": "DEMO-003",
+    "buyer": "Người mua mẫu A",
+    "seller": "Người bán mẫu A",
+    "subject": "Hai bên chưa thống nhất kết quả",
+    "terms": "Hai bên xem xét kết quả bàn giao theo mô tả mẫu.",
+    "timeline": [
+      [
+        "21:00",
+        "Hệ thống",
+        "Phòng mẫu được tạo."
+      ],
+      [
+        "21:05",
+        "Người mua mẫu A",
+        "Tôi cần làm rõ nội dung bàn giao."
+      ],
+      [
+        "21:09",
+        "Người bán mẫu A",
+        "Tôi đã gửi mô tả để đối chiếu."
+      ],
+      [
+        "21:12",
+        "Hệ thống",
+        "Chuyển sang trạng thái cần xem xét."
+      ]
+    ],
+    "phones": {
+      "Buyer": "+1 202 555 0101",
+      "Seller": "+1 202 555 0102"
+    }
+  },
+  "ROOM-D02": {
+    "id": "ROOM-D02",
+    "record": null,
+    "buyer": "Người mua mẫu B",
+    "seller": "Người bán mẫu B",
+    "subject": "Cần làm rõ điều khoản",
+    "terms": "Hai bên cùng xem lại phạm vi công việc mẫu.",
+    "timeline": [
+      [
+        "20:00",
+        "Hệ thống",
+        "Phòng mẫu được tạo."
+      ],
+      [
+        "20:15",
+        "Người bán mẫu B",
+        "Tôi muốn làm rõ điều khoản."
+      ],
+      [
+        "20:20",
+        "Người mua mẫu B",
+        "Tôi sẽ kiểm tra lại nội dung."
+      ]
+    ],
+    "phones": {
+      "Buyer": "+1 202 555 0103",
+      "Seller": "+1 202 555 0104"
+    }
+  }
+}
