@@ -1,5 +1,13 @@
 # LowPay / EscrowPlatform — FE-4 Master Status & Handoff
 
+## Cập nhật ngày 19/12/2026
+
+[FE-4E.4 · Kết quả kiểm thử mô phỏng](FE4E4_CLOSEOUT_2026-12-19.md) trên nhánh `feat/fe4e4-security-closeout` tổng hợp các thử nghiệm Observer và Admin. Hai đợt kiểm thử Windows đã qua. Cần kiểm tra GitHub Actions đúng commit sau khi push. Chưa xác nhận ACL thực tế hoặc nghiệm thu quy trình hoàn tiền toàn hệ thống.
+
+## Mốc lịch sử ngày 14/12/2026
+
+Các mục dưới đây giữ nguyên theo lần đối chiếu cũ với main.
+
 **Ngày cập nhật:** 2026-12-14  
 **Repository:** `troibandeptrai/EscrowPlatform`  
 **Branch được đối chiếu:** `main`  

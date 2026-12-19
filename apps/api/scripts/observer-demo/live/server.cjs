@@ -1,4 +1,5 @@
 'use strict';
+const {audit,reject}=require('../../fe4e4-demo/audit.cjs');
 const http = require('node:http');
 const {randomBytes} = require('node:crypto');
 const fs = require('node:fs');
@@ -28,21 +29,18 @@ async function start(config, ttl=900000) {
       res.writeHead(status,{'Content-Type':type+'; charset=utf-8'});
       res.end(type==='application/json'?JSON.stringify(data):data);
     };
-    if('http://'+req.headers.host!==origin || (req.headers.origin && req.headers.origin!==origin))return send(403);
-    if(method==='GET'&&files.has(path)){
-      const [type,body]=files.get(path);return send(200,body,type);
-    }
-    if(!path.startsWith('/api/'))return send(404);
     const id=req.headers.authorization?.match(/^Bearer ([a-f0-9]{48})$/)?.[1];
     const s=sessions.get(id);
     const match=/^\/api\/rooms\/(ROOM-D0[12])(?:\/(Buyer|Seller|OPEN|REVIEWED|NOTE[123]))?$/.exec(path);
     const room=match?.[1], action=match?.[2];
     const label=match?(action||'DETAIL'):({'/api/session':'SESSION','/api/rooms':'LIST','/api/history':'HISTORY'}[path]||'OTHER');
-    res.once('finish',()=>{
-      const event={at:new Date().toISOString(),label,room,status:res.statusCode};
-      log.push(event);if(log.length>128)log.shift();
-      console.log(event.at,label,room||'-',event.status);
-    });
+    const identify=path.startsWith('/api/')?audit(res,log,method,label,room):()=>{};
+    const denied=reject(req,origin);
+    if(denied)return send(denied);
+    if(method==='GET'&&files.has(path)){
+      const [type,body]=files.get(path);return send(200,body,type);
+    }
+    if(!path.startsWith('/api/'))return send(404);
     try{
       if(path==='/api/session'&&method==='POST'){
         if(id!==key)return send(403);
@@ -56,11 +54,13 @@ async function start(config, ttl=900000) {
           if(role.name!=='observer_demo'||role.rolsuper||role.rolcreatedb||role.rolcreaterole||role.rolbypassrls)throw Error('role');
           await db.query(schema);
           sessions.set(sid,{db,queue:Promise.resolve(),timer:setTimeout(()=>drop(sid),ttl),expires:Date.now()+ttl});
+          identify("Observer");
           return send(201,{sid,ttl});
         }catch(err){await db.end().catch(()=>{});throw err}
         finally{pending--}
       }
       if(!s||Date.now()>=s.expires){await drop(id);return send(401)}
+      identify('Observer');
       if(path==='/api/session'&&method==='DELETE'){await drop(id);return send(200)}
       // Each session owns one connection. Serialize queries only inside that session.
       const query=(sql,args=[])=>{

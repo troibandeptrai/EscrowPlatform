@@ -58,12 +58,33 @@ with sync_playwright() as p:
     expect(a.locator('#detail')).to_contain_text('Đã hoàn tất')
     expect(b.locator('#detail')).to_contain_text('Thiếu phụ lục')
     obs.click('#refresh')
+    expect(obs.locator('#panel:not([inert])')).to_be_visible()
+    expect(obs.locator('#detail article')).to_have_count(3)
     obs.select_option('#filter','MANUAL')
     expect(obs.locator('[data-id]')).to_have_count(1)
     obs.fill('#q','HS-03')
     expect(obs.locator('#list')).to_contain_text('Không có hồ sơ')
     obs.click('#exit')
     expect(obs.locator('#login')).to_be_visible()
+    # The server accepts the command, but the browser never receives its response.
+    a.click('[data-id="HS-03"]')
+    a.click('#action')
+    expect(a.locator('#action')).to_have_text('Bắt đầu xử lý')
+    a.click('#action')
+    expect(a.locator('#action')).to_have_text('Ghi kết quả mô phỏng')
+    sent=[]
+    def lose_result(route):
+        sent.append(route.fetch().status)
+        route.abort()
+    a.route('**/cases/HS-03/RESULT/2',lose_result)
+    a.click('#action')
+    expect(a.locator('#error')).to_contain_text('Gửi thao tác')
+    expect(a.locator('#action')).to_have_count(0)
+    a.click('#refresh')
+    expect(a.locator('#detail')).to_contain_text('Sai phiên bản')
+    expect(a.locator('#detail article')).to_have_count(3)
+    assert sent==[201]
+    print('PASS: response lost after result, refresh reads history without replay')
     assert not errors, errors
     browser.close()
     print('PASS: browser 1300/375, two admins, observer, stale state, audit and filters')
