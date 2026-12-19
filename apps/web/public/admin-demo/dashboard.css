@@ -44,3 +44,36 @@ footer{margin-top:25px;font-size:11px;color:var(--muted)}dialog{border:1px solid
 .sample-contact .sub{margin:0 0 3px}
 .phone-value{display:block;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
 @media print{.sample-contact{display:none!important}}
+
+/* FE-4G · static sample reports */
+.g-kpis .card:first-child{background:#113e36;color:white}
+.g-kpis .card:first-child :is(.metric-label,.sub){color:#c4e2d6}
+.g-kpis .card:first-child strong{color:white}
+.g-break{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g-break .line-item,.g-proof .line-item{gap:8px;flex-wrap:wrap;font-size:13px}
+.g-break strong,.g-row{font-variant-numeric:tabular-nums}
+.g-tools label,.g-period label{display:grid;gap:4px}
+.g-period,.g-tools{align-items:end}
+.g-period>label:first-child{align-self:center}
+.g-tools input{min-width:160px}
+.g-tools button,.g-period button{min-height:40px}
+.g-row{border-top:1px solid var(--line)}
+.g-row summary{display:grid;grid-template-columns:1.4fr 1fr 140px;gap:12px;padding:15px 6px;align-items:center;cursor:pointer}
+.g-row summary:hover,.g-row[open] summary{background:#f1f8f5}
+.g-row summary small{display:block;color:#596f69;font-size:12px}
+.g-row summary .pill{justify-self:end}
+.g-row summary .pill:after{content:" ＋"}
+.g-row[open] summary .pill:after{content:" −"}
+.g-proof{max-width:690px;padding:12px 14px;background:#f8faf9}
+#g-error{color:var(--red)}
+#g-export:disabled{opacity:.5;cursor:default}
+summary{cursor:pointer}
+@media(max-width:1100px){.g-break{grid-template-columns:1fr}}
+@media(max-width:650px){
+.g-row summary{grid-template-columns:1.25fr 1fr;gap:6px;font-size:13px}
+.g-row summary .pill{grid-column:1/-1;justify-self:start}
+.g-tools label,.g-period label,.g-tools input,.g-tools select{width:100%;min-width:0}
+.g-tools,.g-period{display:grid;grid-template-columns:1fr}
+.g-kpis .metric-value{font-size:clamp(15px,4.1vw,21px)}
+}
+@media print{#g-open,#g-export,.g-tools,.g-period{display:none!important}}

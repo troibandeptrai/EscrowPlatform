@@ -4,7 +4,9 @@
 
 [FE-4E.4 · Kết quả kiểm thử mô phỏng](FE4E4_CLOSEOUT_2026-12-19.md) trên nhánh `feat/fe4e4-security-closeout` tổng hợp các thử nghiệm Observer và Admin. Đã chốt kiểm thử mô phỏng tại [2aa5b65](https://github.com/troibandeptrai/EscrowPlatform/commit/2aa5b65a9bceb884fa5397db3228cec9b40d28bf). Trên Windows, hai đợt đạt 16/16 và 10/10, lệnh `pnpm check` cũng đã qua. [GitHub Actions #50507573132](https://github.com/troibandeptrai/EscrowPlatform/actions/runs/50507573132) xác nhận 10/10 bước thành công. Chưa xác nhận ACL thực tế hoặc nghiệm thu quy trình hoàn tiền toàn hệ thống.
 
-[FE-4F · Đối chiếu hồ sơ mẫu](FE4F_PHASE3_2026-12-19.md) đã có API thử nghiệm, giao diện và kiểm thử hai Admin cùng Observer. Linux đã qua các nhóm demo. Cần xác nhận Windows đợt 3, CI và build web. Phần hồ sơ này độc lập với mục 8 về thanh toán cho người bán. Chưa nghiệm thu mục 8.
+[FE-4F · Đối chiếu hồ sơ mẫu](FE4F_PHASE3_2026-12-19.md) đã có API thử nghiệm, giao diện và kiểm thử hai Admin cùng Observer. Linux đã qua các nhóm demo. Windows đợt 3 và [CI FE-4F](https://github.com/troibandeptrai/EscrowPlatform/actions/runs/50510859575) đã qua. Build web toàn bộ chưa xác nhận. Phần hồ sơ này độc lập với mục 8 về thanh toán cho người bán. Chưa nghiệm thu mục 8.
+
+[FE-4G · Dòng tiền và đối soát mẫu](FE4G_DEMO_2026-12-19.md) bổ sung thống kê, đối chiếu từng dòng, bộ lọc, CSV và bản in trong Admin demo. Dữ liệu tĩnh chỉ phục vụ kiểm thử giao diện. Chưa kết nối nguồn thật, xác minh quyền máy chủ hoặc lưu nhật ký bền vững.
 
 ## Mốc lịch sử ngày 14/12/2026
 

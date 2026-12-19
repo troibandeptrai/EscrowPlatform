@@ -1,13 +1,13 @@
 "use strict";
 // Isolated sample data only. No app imports, API calls, telemetry or storage.
 const days = [
-  {day:"12/12",incoming:12000000,outgoing:8000000,visits:2110,requests:17800},
-  {day:"13/12",incoming:18000000,outgoing:13000000,visits:2490,requests:19300},
-  {day:"14/12",incoming:15000000,outgoing:10000000,visits:2222,requests:18400},
-  {day:"15/12",incoming:23000000,outgoing:16000000,visits:3010,requests:24900},
-  {day:"16/12",incoming:22000000,outgoing:15000000,visits:2750,requests:21800},
-  {day:"17/12",incoming:16000000,outgoing:12000000,visits:2620,requests:20800},
-  {day:"18/12",incoming:18500000,outgoing:12300000,visits:2845,requests:23200},
+  {day:"12/12",visits:2110,requests:17800},
+  {day:"13/12",visits:2490,requests:19300},
+  {day:"14/12",visits:2222,requests:18400},
+  {day:"15/12",visits:3010,requests:24900},
+  {day:"16/12",visits:2750,requests:21800},
+  {day:"17/12",visits:2620,requests:20800},
+  {day:"18/12",visits:2845,requests:23200},
 ];
 const hours = [{day:"00h",count:15},{day:"04h",count:8},{day:"08h",count:72},{day:"12h",count:105},{day:"16h",count:88},{day:"20h",count:157},{day:"22h",count:128}];
 const rooms = [
@@ -47,8 +47,6 @@ const money = n => n.toLocaleString("vi-VN") + " ₫";
 const number = n => n.toLocaleString("vi-VN");
 const safe = v => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const sum = (items,key)=>items.reduce((acc,row)=>acc+row[key],0);
-const actual = 100000000+sum(days,"incoming")-sum(days,"outgoing");
-const expected = 138200000; // Fixed expected value for one synthetic scenario; not a reconciler.
 const state = {page:"overview",period:"week",query:"",roomKind:"all",roomState:"all",disputeId:null,logKind:"all",logLevel:"all"};
 const workspace = document.getElementById("workspace");
 const dialog = document.getElementById("detail-dialog");
@@ -77,9 +75,6 @@ function statusMetrics(){
 function compactStatus(){return '<div class="list">'+["Chờ xử lý","Đã hoàn tất","Cần xem xét"].map(s=>'<div class="line-item"><span>'+pill(s,tone(s))+'</span><strong class="mono">'+number(rooms.filter(r=>r.state===s).length)+' hồ sơ</strong></div>').join("")+'</div>';}
 function trafficMetrics(){
   return '<div class="grid three">'+metric("Phiên hoạt động","128","Mẫu tại 22h","⌁")+metric("Lượt truy cập hôm nay",number(days.at(-1).visits),"Mẫu ngày 18/12","◫")+metric("API request hôm nay",number(days.at(-1).requests),"Đếm trong dữ liệu mẫu","≡")+'</div>';
-}
-function flowMetrics(rows){
-  return '<div class="grid metrics">'+metric("Số dư hiện tại",money(actual),"Số dư mẫu cuối kỳ","₫")+metric("Tiền vào",money(sum(rows,"incoming")),"Trong khoảng đã chọn","↓")+metric("Tiền ra",money(sum(rows,"outgoing")),"Trong khoảng đã chọn","↑")+metric("Chênh lệch đối soát",money(actual-expected),"Đối chiếu hai số mẫu","=")+'</div>';
 }
 function roomTable(list){
   return '<div class="table-wrap"><table><thead><tr><th>Mã hồ sơ</th><th>Loại</th><th>Giá trị mẫu</th><th>Trạng thái</th><th>Cập nhật</th><th>Chi tiết</th></tr></thead><tbody>'+
@@ -142,6 +137,7 @@ function reportPage(){
   return '<div class="grid three">'+summary+'</div><div class="section grid split">'+
     card("Xem xét tranh chấp","Phiên hiện tại · ẩn nội dung ghi chú",rows)+
     card("Mức độ sự kiện","Nhật ký mẫu ngày 18/12/2026",counts)+'</div>'+
+    financeView.summary()+
     '<div class="section"><button class="outline" id="print-report">In hoặc lưu PDF</button></div>';
 }
 
@@ -188,19 +184,8 @@ function logTable(list){
 }
 function option(value,label,selected){return '<option value="'+safe(value)+'"'+(value===selected?" selected":"")+'>'+safe(label)+'</option>';}
 function select(id,items,value){return '<select id="'+id+'">'+items.map(item=>option(item[0],item[1],value)).join("")+'</select>';}
-function financePage(){
-  const rows=state.period==="day"?days.slice(-1):days;
-  return '<div class="toolbar"><label for="period">Khoảng thời gian</label>'+select("period",[["week","7 ngày"],["day","Hôm nay"]],state.period)+'</div>'+
-    flowMetrics(rows)+'<div class="section grid split">'+card("Dòng tiền theo ngày","Đơn vị: VNĐ · dữ liệu minh họa",drawChart(rows,"incoming","outgoing"),legend())+
-    card("Số liệu bổ sung","Giá trị hồ sơ mẫu, không phải số dư khả dụng",'<div class="list">'+[
-      ["Giá trị hồ sơ đang chờ",money(sum(rooms.filter(r=>r.state==="Chờ xử lý"),"amount"))],
-      ["Giá trị hồ sơ cần xem xét",money(sum(rooms.filter(r=>r.state==="Cần xem xét"),"amount"))],
-      ["Số dư đầu kỳ mẫu",money(100000000)],
-      ["Số dư kỳ vọng mẫu",money(expected)]
-    ].map(([k,v])=>'<div class="line-item"><span>'+safe(k)+'</span><strong>'+safe(v)+'</strong></div>').join("")+'</div>')+'</div><p class="finance-note">Các giá trị chỉ phục vụ minh họa UI; không đọc sổ cái, ngân hàng hoặc tài khoản thật. Chênh lệch bằng 0 là một kịch bản mẫu, không phải kết quả đối soát thực tế.</p>';
-}
 function overviewPage(){
-  return flowMetrics(days.slice(-1))+'<div class="section grid split">'+card("Dòng tiền 7 ngày","Dữ liệu cố định · VNĐ",drawChart(days,"incoming","outgoing"),legend())+card("Cảnh báo SOC",alerts().length+" sự kiện giả lập",alertList())+'</div>'+
+  return financeView.metrics(demoFinance.report("2026-12-18","2026-12-18"))+'<div class="section grid split">'+card("Dòng tiền 7 ngày","Dữ liệu cố định · VNĐ",drawChart(demoFinance.report("2026-12-12","2026-12-18").daily,"incoming","outgoing"),legend())+card("Cảnh báo SOC",alerts().length+" sự kiện giả lập",alertList())+'</div>'+
     '<div class="section">'+trafficMetrics()+'</div><div class="section grid split">'+card("Phiên hoạt động theo giờ","Mẫu trong ngày 18/12",drawChart(hours,"count"))+card("Tình trạng hồ sơ","Tổng số bản ghi trong bộ dữ liệu",compactStatus())+'</div>'+
     '<div class="section">'+card("Hồ sơ gần đây","Chỉ xem hồ sơ mẫu",roomTable(rooms.slice(0,4)))+'</div>';
 }
@@ -236,9 +221,14 @@ function filterLogs(){
 function render(){
   document.getElementById("page-title").textContent=labels[state.page];
   document.querySelectorAll("[data-page]").forEach(b=>b.dataset.page===state.page?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
-  workspace.innerHTML=({report:reportPage,overview:overviewPage,transactions:roomPage,disputes:disputesPage,finance:financePage,traffic:trafficPage,security:securityPage,logs:logsPage,health:healthPage})[state.page]();
+  if(window.innerWidth<=700){
+    const current=document.querySelector('nav [aria-current="page"]');
+    current.parentElement.scrollLeft=current.offsetLeft-current.parentElement.offsetLeft-12;
+  }
+  workspace.innerHTML=({report:reportPage,overview:overviewPage,transactions:roomPage,disputes:disputesPage,finance:financeView.page,traffic:trafficPage,security:securityPage,logs:logsPage,health:healthPage})[state.page]();
   workspace.querySelectorAll("[data-height]").forEach(b=>{b.style.height=Math.max(0,Math.min(100,Number(b.dataset.height)))+"%";});
   if(state.page==="transactions"){document.getElementById("room-search").value=state.query;filterRooms();}
+  if(state.page==="finance")financeView.mount();
   if(state.page==="logs")filterLogs();
   if(state.page==="disputes")filterDisputes();
 }
@@ -248,19 +238,20 @@ workspace.addEventListener("input",e=>{if(e.target.id==="dispute-search"){review
 workspace.addEventListener("change",e=>{
   const {id,value}=e.target;
   if(id==="priority"||id==="progress"){reviewFilters[id]=value;filterDisputes();}
-  if(id==="period"){state.period=value;render();}
+
   if(id==="room-kind"){state.roomKind=value;filterRooms();}
   if(id==="room-status"){state.roomState=value;filterRooms();}
   if(id==="log-kind"){state.logKind=value;filterLogs();}
   if(id==="log-level"){state.logLevel=value;filterLogs();}
 });
 workspace.addEventListener("click",e=>{
+  if(e.target.closest("#g-open")){state.page="finance";render();return;}
   const phone=e.target.closest("[data-phone]");
   if(phone && state.page==="disputes" && state.disputeId){
     displayPhone(phone,phone.textContent==="Hiện số");
     return;
   }
-  if(e.target.id==="print-report"){window.print();return;}
+  if(e.target.id==="print-report"){financeView.printed();window.print();return;}
   if(e.target.id==="clear-review"){
     Object.assign(reviewFilters,{query:"",priority:"all",progress:"all"});
     render();document.getElementById("dispute-search").focus();return;
@@ -337,7 +328,7 @@ document.getElementById("demo-2fa-valid").addEventListener("click",()=>{
 });
 document.getElementById("end-demo").addEventListener("click",()=>{
   if(dialog.open)dialog.close();
-  resetReview();state.disputeId=null;workspace.replaceChildren();shell.hidden=true;accessScreen.hidden=false;
+  financeView.reset();resetReview();state.disputeId=null;workspace.replaceChildren();shell.hidden=true;accessScreen.hidden=false;
   selector.value="recognized";showScenario();selector.focus();
 });
 showScenario();
