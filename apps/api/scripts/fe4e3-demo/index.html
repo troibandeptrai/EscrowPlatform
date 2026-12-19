@@ -1,0 +1,9 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LowPay · Xử lý hồ sơ mẫu</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
+<body><header><strong>LOWPAY　 /　 FE-4E.3</strong><span>Mô phỏng</span><b id="role"></b><button id="exit" hidden>Thoát phiên</button></header>
+<main><h1>Xử lý hồ sơ mẫu</h1><p>Chỉ dùng tài liệu giả lập. Không thay đổi phòng tranh chấp hoặc tạo giao dịch.</p>
+<section id="login"><h2>Mở phiên làm việc</h2><label>Mã vai trò từ PowerShell <input id="key" type="password" autocomplete="off"></label> <button class="primary" id="enter">Đăng nhập</button></section>
+<p id="error" role="alert"></p>
+<div id="panel" hidden>
+<div class="row"><input type="search" id="q" aria-label="Tìm hồ sơ" placeholder="Tìm mã hoặc tên hồ sơ"><select id="filter" aria-label="Trạng thái"><option value="">Mọi trạng thái</option></select><button id="refresh">Tải lại</button></div>
+<div class="split"><section><h2>Danh sách <small id="count"></small></h2><div id="list"></div></section><section id="detail" aria-live="polite"></section></div></div></main></body></html>
