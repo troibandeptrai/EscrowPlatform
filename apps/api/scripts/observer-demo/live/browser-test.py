@@ -22,7 +22,11 @@ with sync_playwright() as p:
             t.click("#enter")
             expect(t.locator("#rows .tag", has_text="Chưa xem")).to_have_count(2)
 
-        login()
+        t.route("**/api/rooms",lambda route:route.abort(),times=1)
+        t.fill("#key", settings["key"])
+        t.click("#enter")
+        t.click("#recover")
+        expect(t.locator("#rows .tag", has_text="Chưa xem")).to_have_count(2)
         t.fill("#q", "demo-003")
         t.select_option("#priority", "HIGH")
         t.select_option("#progress", "REVIEWED")
@@ -49,7 +53,18 @@ with sync_playwright() as p:
             t.click('[data-phone="Buyer"]')
             expect(buyer).to_contain_text("0101")
             expect(buyer).to_contain_text("•••", timeout=19000)
+        sent = []
+        def lose_note_response(route):
+            response=route.fetch()
+            sent.append(response.status)
+            route.abort()
+        t.route("**/api/rooms/ROOM-D01/NOTE1", lose_note_response)
         t.click("#add")
+        t.click("#recover")
+        expect(t.locator("#rows")).to_contain_text("1 ghi chú")
+        t.click('[data-room="ROOM-D01"]')
+        assert sent == [200]
+        t.unroute("**/api/rooms/ROOM-D01/NOTE1")
         expect(t.locator("article", has_text="Đã đọc")).to_have_count(1)
         t.click("#add")
         expect(t.locator("#feedback")).to_contain_text("đã có")

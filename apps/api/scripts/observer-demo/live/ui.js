@@ -22,7 +22,18 @@ async function run(fn){
   if(busy)return;
   const seq=generation;
   busy=true;app.inert=true;app.setAttribute('aria-busy','true');$('error').textContent='';
-  try{await fn()}catch(e){$('error').textContent=e.message}
+  try{await fn()}catch(e){
+    if(seq!==generation&&sid)return;
+    $('error').textContent=e.message;
+    if(seq===generation&&sid){
+      mask();
+      $('error').textContent='Chưa tải được trạng thái mới nhất. Tải lại danh sách để kiểm tra.';
+      const retry=document.createElement('button');
+      retry.id='recover';retry.textContent='Tải lại danh sách';
+      retry.onclick=()=>run(list);
+      app.replaceChildren(retry);
+    }
+  }
   finally{if(seq!==generation)app.replaceChildren();busy=false;app.inert=false;app.removeAttribute('aria-busy')}
 }
 $('enter').onclick=()=>run(async()=>{

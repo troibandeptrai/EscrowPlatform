@@ -54,6 +54,9 @@ async function check(config){
   }finally{await short.close()}
 }
 async function main(config,verifyOnly,browser){
+  const phaseOne=require('../fe4e4-demo/verify.cjs');
+  await phaseOne.checkReview(config);
+  phaseOne.checkLimit();
   await check(config);
   if(browser){
     const test=await start(config);

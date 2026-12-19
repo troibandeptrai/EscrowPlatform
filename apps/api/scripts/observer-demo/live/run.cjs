@@ -44,6 +44,8 @@ async function checks(app){
   console.log('PASS: Observer HTTP, permissions, read-only rooms, session isolation, notes, phone, audit and logout');
 }
 async function main(config,verifyOnly){
+  const phaseOne=require('../../fe4e4-demo/verify.cjs');
+  await phaseOne.checkObserver(config);
   await require('./snapshot-test.cjs')(config);
   await require('./session-test.cjs')(config);
   const app=await start(config);
