@@ -2,7 +2,7 @@
 
 ## Cập nhật ngày 19/12/2026
 
-[FE-4E.4 · Kết quả kiểm thử mô phỏng](FE4E4_CLOSEOUT_2026-12-19.md) trên nhánh `feat/fe4e4-security-closeout` tổng hợp các thử nghiệm Observer và Admin. Hai đợt kiểm thử Windows đã qua. Cần kiểm tra GitHub Actions đúng commit sau khi push. Chưa xác nhận ACL thực tế hoặc nghiệm thu quy trình hoàn tiền toàn hệ thống.
+[FE-4E.4 · Kết quả kiểm thử mô phỏng](FE4E4_CLOSEOUT_2026-12-19.md) trên nhánh `feat/fe4e4-security-closeout` tổng hợp các thử nghiệm Observer và Admin. Đã chốt kiểm thử mô phỏng tại [2aa5b65](https://github.com/troibandeptrai/EscrowPlatform/commit/2aa5b65a9bceb884fa5397db3228cec9b40d28bf). Trên Windows, hai đợt đạt 16/16 và 10/10, lệnh `pnpm check` cũng đã qua. [GitHub Actions #50507573132](https://github.com/troibandeptrai/EscrowPlatform/actions/runs/50507573132) xác nhận 10/10 bước thành công. Chưa xác nhận ACL thực tế hoặc nghiệm thu quy trình hoàn tiền toàn hệ thống.
 
 ## Mốc lịch sử ngày 14/12/2026
 
