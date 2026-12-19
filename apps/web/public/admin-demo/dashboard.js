@@ -42,7 +42,7 @@ const services = [
   {name:"PostgreSQL",state:"Mẫu ổn định",value:"12 ms"},
   {name:"Worker",state:"Mẫu chờ",value:"0 công việc"},
 ];
-const labels = {overview:"Tổng quan",transactions:"Quản lý giao dịch",disputes:"Phòng tranh chấp",finance:"Quản lý dòng tiền",traffic:"Lưu lượng người dùng",security:"Security / SOC",logs:"Nhật ký hệ thống",health:"System Health"};
+const labels = {report:"Báo cáo phiên mẫu",overview:"Tổng quan",transactions:"Quản lý giao dịch",disputes:"Phòng tranh chấp",finance:"Quản lý dòng tiền",traffic:"Lưu lượng người dùng",security:"Security / SOC",logs:"Nhật ký hệ thống",health:"System Health"};
 const money = n => n.toLocaleString("vi-VN") + " ₫";
 const number = n => n.toLocaleString("vi-VN");
 const safe = v => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -89,15 +89,96 @@ function disputeLink(record){
   const room=disputes.find(d=>d.record===record);
   return room?' <button class="outline dispute-link" data-join-dispute="'+safe(room.id)+'">Vào phòng tranh chấp</button>':"";
 }
+const reviewHistory = new Map();
+const reviewFilters = {query:"", priority:"all", progress:"all"};
+const priorities = {"ROOM-D01":"Cao", "ROOM-D02":"Thường"};
+function resetReview(){
+  reviewHistory.clear();
+  reviewByRoom.clear();
+  Object.assign(reviewFilters,{query:"", priority:"all", progress:"all"});
+}
+function reviewStatus(id){
+  const history=reviewHistory.get(id);
+  return !history?"Chưa xem":history.includes("Đã xem xét")?"Đã xem xét":"Đang xem xét";
+}
+function reviewQueue(){
+  const options = values => [["all","Tất cả"],...values.map(v=>[v,v])];
+  const controls = '<div class="toolbar"><label for="dispute-search">Tìm phòng</label>'+
+    '<input id="dispute-search" type="search" placeholder="Mã phòng, hồ sơ, nội dung" value="'+safe(reviewFilters.query)+'">'+
+    '<label for="priority">Ưu tiên</label>'+select("priority",options(["Cao","Thường"]),reviewFilters.priority)+
+    '<label for="progress">Tiến độ xem</label>'+select("progress",options(["Chưa xem","Đang xem xét","Đã xem xét"]),reviewFilters.progress)+
+    '<button class="outline" id="clear-review">Xóa bộ lọc</button></div>';
+  return card("Danh sách phòng tranh chấp","Tiến độ xem chỉ lưu trong phiên mẫu.",controls+'<div id="dispute-results"></div>');
+}
+function filterDisputes(){
+  const target=document.getElementById("dispute-results");
+  if(!target)return;
+  const {priority,progress,query}=reviewFilters;
+  const filtered=disputes.filter(d=>
+    (priority==="all"||priorities[d.id]===priority)&&
+    (progress==="all"||reviewStatus(d.id)===progress)&&
+    [d.id,d.record,d.subject].join(" ").toLocaleLowerCase("vi").includes(query.trim().toLocaleLowerCase("vi")));
+  target.innerHTML='<p class="sub">'+filtered.length+' / '+disputes.length+' phòng</p>'+
+    (filtered.length?filtered.map(d=>'<article class="review-row"><div><strong class="mono">'+safe(d.id)+'</strong> '+
+      pill("Ưu tiên "+priorities[d.id],priorities[d.id]==="Cao"?"danger":"info")+
+      '<p>'+safe(d.subject)+'</p><span class="sub">'+safe(d.record||"Hồ sơ độc lập")+'</span></div>'+
+      pill(reviewStatus(d.id),reviewStatus(d.id)==="Đã xem xét"?"success":"")+
+      '<button class="outline" data-join-dispute="'+safe(d.id)+'" aria-label="Tham gia '+safe(d.id)+'">Tham gia phòng</button></article>').join(""):
+      '<p class="empty">Không có phòng phù hợp.</p>');
+}
+function reviewTrail(id){
+  const done=reviewStatus(id)==="Đã xem xét";
+  return card("Lịch sử xem xét", "Chỉ ghi nhận thao tác trong bản mẫu. Kết quả tranh chấp giữ nguyên.",
+    '<ol class="review-trail">'+(reviewHistory.get(id)||[]).map(v=>'<li>'+safe(v)+'</li>').join("")+'</ol>'+
+    (done?pill("Đã xem xét","success"):'<button class="outline" id="finish-review">Đánh dấu đã xem xét</button>'));
+}
+function reportPage(){
+  const statuses=["Chưa xem","Đang xem xét","Đã xem xét"];
+  const summary=statuses.map(s=>metric(s,number(disputes.filter(d=>reviewStatus(d.id)===s).length),"Phòng mẫu")).join("");
+  const rows=disputes.map(d=>'<div class="review-row"><strong>'+safe(d.id)+'</strong>'+pill(reviewStatus(d.id))+
+    '<span>'+number((reviewByRoom.get(d.id)||[]).length)+' ghi chú</span></div>').join("");
+  const counts=["Cao","Cảnh báo","Thông tin"].map(s=>'<div class="line-item">'+pill(s,tone(s))+
+    '<strong>'+events.filter(e=>e.level===s).length+' sự kiện</strong></div>').join("");
+  return '<div class="grid three">'+summary+'</div><div class="section grid split">'+
+    card("Xem xét tranh chấp","Phiên hiện tại · ẩn nội dung ghi chú",rows)+
+    card("Mức độ sự kiện","Nhật ký mẫu ngày 18/12/2026",counts)+'</div>'+
+    '<div class="section"><button class="outline" id="print-report">In hoặc lưu PDF</button></div>';
+}
+
+// Public fictional numbers only. Never populate static assets with real contacts.
+const demoPhones = {
+  "ROOM-D01": {Buyer:"+1 202 555 0101", Seller:"+1 202 555 0102"},
+  "ROOM-D02": {Buyer:"+1 202 555 0103", Seller:"+1 202 555 0104"}
+};
+const maskedPhone = "••• ••• ••••";
+function phoneControl(role){
+  if(role!=="Buyer" && role!=="Seller")return "";
+  const label=role==="Buyer"?"người mua":"người bán";
+  return '<div class="sample-contact"><div><span class="sub">SĐT mẫu</span>'+
+    '<span class="mono phone-value" aria-live="polite">'+maskedPhone+'</span></div>'+
+    '<button type="button" class="outline" data-phone="'+role+'" aria-label="Hiện số '+label+'">Hiện số</button></div>';
+}
+function displayPhone(button,show){
+  const role=button.dataset.phone;
+  const value=demoPhones[state.disputeId]?.[role];
+  const action=show&&value?"Ẩn số":"Hiện số";
+  button.closest(".sample-contact").querySelector(".phone-value").textContent=show&&value?value:maskedPhone;
+  button.textContent=action;
+  button.setAttribute("aria-label",action+(role==="Buyer"?" người mua":" người bán"));
+}
+function maskContacts(){
+  workspace.querySelectorAll("[data-phone]").forEach(button=>displayPhone(button,false));
+}
+window.addEventListener("pagehide",maskContacts);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)maskContacts();});
 function disputesPage(){
   const room=disputes.find(d=>d.id===state.disputeId);
-  if(!room) return card("Danh sách phòng tranh chấp","Hai phòng minh họa · chọn phòng để quan sát",
-    '<div class="list">'+disputes.map(d=>'<div class="line-item"><div><strong>'+safe(d.id)+'</strong><span class="sub">'+safe(d.subject)+'</span></div><button class="outline" data-join-dispute="'+safe(d.id)+'" aria-label="Tham gia '+safe(d.id)+'">Tham gia phòng</button></div>').join("")+'</div>');
+  if(!room) return reviewQueue();
   const notes=reviewByRoom.get(room.id)||[];
   return '<div class="dispute-head"><div><h2>Phòng '+safe(room.id)+'</h2><p class="sub">'+safe(room.subject)+'</p></div><button class="outline" data-leave-dispute>Rời phòng mẫu</button></div>'+
-    '<div class="dispute-participants">'+[[room.buyer,"Buyer"],[room.seller,"Seller"],["Admin mẫu","Người thứ ba · chỉ quan sát"]].map(([name,role])=>'<div class="participant"><strong>'+safe(name)+'</strong><span class="sub">'+safe(role)+'</span></div>').join("")+'</div>'+
+    '<div class="dispute-participants">'+[[room.buyer,"Buyer"],[room.seller,"Seller"],["Admin mẫu","Người thứ ba · chỉ quan sát"]].map(([name,role])=>'<div class="participant"><strong>'+safe(name)+'</strong><span class="sub">'+safe(role)+'</span>'+phoneControl(role)+'</div>').join("")+'</div>'+
     '<div class="section grid split">'+card("Lịch sử trao đổi","Dữ liệu mẫu · chỉ đọc",'<div class="dispute-timeline">'+room.timeline.map(([time,actor,message])=>'<article class="timeline-entry"><div><strong>'+safe(actor)+'</strong><span class="sub">'+safe(time)+'</span></div><p>'+safe(message)+'</p></article>').join("")+'</div>')+
-    '<div class="dispute-side">'+card("Điều khoản mẫu","Nội dung đã có trong phòng",'<p>'+safe(room.terms)+'</p>')+
+    '<div class="dispute-side">'+reviewTrail(room.id)+card("Điều khoản mẫu","Nội dung đã có trong phòng",'<p>'+safe(room.terms)+'</p>')+
     card("Ghi chú xem xét nội bộ","Chỉ tồn tại trong phiên demo, không gửi cho hai bên",'<div class="review-notes">'+(notes.length?notes.map(note=>'<p class="review-note">'+safe(note)+'</p>').join(""):'<p class="sub">Chưa có ghi chú.</p>')+'</div><label for="review-template">Chọn ghi chú mẫu</label>'+select("review-template",reviewTemplates.map((note,i)=>[String(i),note]),"0")+'<button class="outline" data-add-review>Thêm ghi chú mẫu</button>')+'</div></div>'+
     '<p class="finance-note">Admin là người quan sát thứ ba, không chiếm vị trí Buyer/Seller, không gửi tin nhắn hoặc sửa điều khoản hay kết quả của hai bên.</p>';
 }
@@ -155,15 +236,18 @@ function filterLogs(){
 function render(){
   document.getElementById("page-title").textContent=labels[state.page];
   document.querySelectorAll("[data-page]").forEach(b=>b.dataset.page===state.page?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
-  workspace.innerHTML=({overview:overviewPage,transactions:roomPage,disputes:disputesPage,finance:financePage,traffic:trafficPage,security:securityPage,logs:logsPage,health:healthPage})[state.page]();
+  workspace.innerHTML=({report:reportPage,overview:overviewPage,transactions:roomPage,disputes:disputesPage,finance:financePage,traffic:trafficPage,security:securityPage,logs:logsPage,health:healthPage})[state.page]();
   workspace.querySelectorAll("[data-height]").forEach(b=>{b.style.height=Math.max(0,Math.min(100,Number(b.dataset.height)))+"%";});
   if(state.page==="transactions"){document.getElementById("room-search").value=state.query;filterRooms();}
   if(state.page==="logs")filterLogs();
+  if(state.page==="disputes")filterDisputes();
 }
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>{state.page=b.dataset.page;state.disputeId=null;render();}));
-workspace.addEventListener("input",e=>{if(e.target.id==="room-search"){state.query=e.target.value;filterRooms();}});
+workspace.addEventListener("input",e=>{if(e.target.id==="dispute-search"){reviewFilters.query=e.target.value;filterDisputes();}
+  if(e.target.id==="room-search"){state.query=e.target.value;filterRooms();}});
 workspace.addEventListener("change",e=>{
   const {id,value}=e.target;
+  if(id==="priority"||id==="progress"){reviewFilters[id]=value;filterDisputes();}
   if(id==="period"){state.period=value;render();}
   if(id==="room-kind"){state.roomKind=value;filterRooms();}
   if(id==="room-status"){state.roomState=value;filterRooms();}
@@ -171,14 +255,30 @@ workspace.addEventListener("change",e=>{
   if(id==="log-level"){state.logLevel=value;filterLogs();}
 });
 workspace.addEventListener("click",e=>{
+  const phone=e.target.closest("[data-phone]");
+  if(phone && state.page==="disputes" && state.disputeId){
+    displayPhone(phone,phone.textContent==="Hiện số");
+    return;
+  }
+  if(e.target.id==="print-report"){window.print();return;}
+  if(e.target.id==="clear-review"){
+    Object.assign(reviewFilters,{query:"",priority:"all",progress:"all"});
+    render();document.getElementById("dispute-search").focus();return;
+  }
+  if(e.target.id==="finish-review"&&reviewHistory.has(state.disputeId)){
+    if(reviewStatus(state.disputeId)!=="Đã xem xét")reviewHistory.get(state.disputeId).push("Đã xem xét");
+    render();return;
+  }
   const join=e.target.closest("[data-join-dispute]");
   if(join&&disputes.some(d=>d.id===join.dataset.joinDispute)){
-    state.page="disputes";state.disputeId=join.dataset.joinDispute;render();return;
+    state.page="disputes";state.disputeId=join.dataset.joinDispute;
+    if(!reviewHistory.has(state.disputeId))reviewHistory.set(state.disputeId,["Mở phòng lần đầu"]);
+    render();return;
   }
   if(e.target.closest("[data-leave-dispute]")){state.disputeId=null;render();return;}
   if(e.target.closest("[data-add-review]")&&state.disputeId){
     const note=reviewTemplates[Number(document.getElementById("review-template").value)];
-    if(note){const notes=reviewByRoom.get(state.disputeId)||[];if(!notes.includes(note))reviewByRoom.set(state.disputeId,[...notes,note]);render();}return;
+    if(note){const notes=reviewByRoom.get(state.disputeId)||[];if(!notes.includes(note)){reviewByRoom.set(state.disputeId,[...notes,note]);reviewHistory.get(state.disputeId).push("Thêm ghi chú mẫu");}render();}return;
   }
   const trigger=e.target.closest("[data-detail]");if(!trigger)return;
   const item=rooms.find(r=>r.id===trigger.dataset.detail);if(!item)return;
@@ -231,13 +331,13 @@ document.getElementById("demo-2fa-invalid").addEventListener("click",()=>{
 });
 document.getElementById("demo-2fa-valid").addEventListener("click",()=>{
   if(challenge.hidden||checkedScenario!==selector.value||!scenarios[selector.value].eligible||failedAttempts>=3)return;
-  reviewByRoom.clear();clearChallenge();accessScreen.hidden=true;shell.hidden=false;
+  resetReview();clearChallenge();accessScreen.hidden=true;shell.hidden=false;
   Object.assign(state,{page:"overview",period:"week",query:"",roomKind:"all",roomState:"all",disputeId:null,logKind:"all",logLevel:"all"});
   render();document.getElementById("end-demo").focus();
 });
 document.getElementById("end-demo").addEventListener("click",()=>{
   if(dialog.open)dialog.close();
-  reviewByRoom.clear();state.disputeId=null;workspace.replaceChildren();shell.hidden=true;accessScreen.hidden=false;
+  resetReview();state.disputeId=null;workspace.replaceChildren();shell.hidden=true;accessScreen.hidden=false;
   selector.value="recognized";showScenario();selector.focus();
 });
 showScenario();
