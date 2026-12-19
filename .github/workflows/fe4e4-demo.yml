@@ -1,8 +1,8 @@
-name: FE-4E.4 demo regression
+name: FE-4E.4 and FE-4F demo regression
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'feat/fe4e*']
+    branches: [main, 'feat/fe4e*', 'feat/fe4f*']
     paths:
       - '.github/workflows/fe4e4-demo.yml'
       - 'apps/api/scripts/**'
@@ -35,6 +35,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install test dependencies
+        id: dependencies
         run: |
           npm install --global pnpm@10.0.0
           pnpm --filter @escrow/api install --frozen-lockfile --ignore-scripts
@@ -42,6 +43,9 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Run both demos with disposable PostgreSQL
         run: node apps/api/scripts/fe4e4-demo/phase2.cjs --run-browser
+      - name: Run FE-4F isolated API, security and browser tests
+        if: always() && !cancelled() && steps.dependencies.outcome == 'success'
+        run: node apps/api/scripts/fe4f-demo/run.cjs --browser
       - name: Summarize checks
         if: always()
         run: |
