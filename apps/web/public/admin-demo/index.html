@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>LowPay | Operations Center — Demo</title>
+  <link rel="stylesheet" href="./dashboard.css">
+  <script src="./dashboard.js" defer></script>
+</head>
+<body>
+  <section id="access-screen" class="access-layout" aria-labelledby="access-title">
+    <div class="access-aside">
+      <div class="brand"><span class="mark" aria-hidden="true">L</span><div><strong>LowPay</strong><small>Operations Center</small></div></div>
+      <div class="access-intro"><p class="kicker">ADMIN ACCESS · DEMO</p><h2>Kiểm soát truy cập quản trị.</h2><p>Nhận diện vai trò, thiết bị và mạng trước khi mô phỏng xác nhận hai yếu tố.</p></div>
+      <div class="access-steps"><div><span>1</span> Vai trò và phiên mẫu</div><div><span>2</span> Thiết bị và mạng mẫu</div><div><span>3</span> 2FA giả lập</div></div>
+      <p class="access-disclaimer">Bài thực hành UI · Không xác thực tài khoản thật.</p>
+    </div>
+    <div class="access-main">
+      <div class="access-card">
+        <span class="pill demo">MÔ PHỎNG</span>
+        <h1 id="access-title">Nhận diện Admin</h1>
+        <p class="sub">Chọn một tình huống mẫu để kiểm tra luồng truy cập. Không nhập thông tin tài khoản, IP hoặc mã 2FA thật.</p>
+        <div class="access-field"><label for="scenario">Tình huống kiểm thử</label>
+          <select id="scenario">
+            <option value="recognized">Admin mẫu · thiết bị và mạng phù hợp</option>
+            <option value="user">Người dùng thường · không có quyền Admin</option>
+            <option value="device">Admin mẫu · thiết bị không khớp</option>
+            <option value="network">Admin mẫu · mạng không khớp</option>
+          </select>
+        </div>
+        <dl class="signal-list"><dt>Vai trò (mẫu)</dt><dd id="role-signal"></dd><dt>Thiết bị (mẫu)</dt><dd id="device-signal"></dd><dt>Mạng (mẫu)</dt><dd id="network-signal"></dd></dl>
+        <button id="check-access" type="button" class="primary">Kiểm tra tình huống mẫu</button>
+        <p id="access-result" class="access-result" role="status" aria-live="polite"></p>
+        <div id="challenge" hidden>
+          <hr>
+          <h2>Bước xác nhận 2FA mô phỏng</h2>
+          <p class="sub">Đây không phải mã xác thực thật. Chọn kết quả thử nghiệm bên dưới.</p>
+          <div class="challenge-actions"><button id="demo-2fa-valid" type="button" class="primary">Mô phỏng mã hợp lệ</button><button id="demo-2fa-invalid" type="button" class="outline">Mô phỏng mã sai</button></div>
+        </div>
+        <p class="access-note">Dashboard chỉ chứa dữ liệu giả. Cổng này là trình diễn giao diện, không phải cơ chế xác thực hoặc bảo vệ tài nguyên production.</p>
+      </div>
+    </div>
+  </section>
+  <div id="admin-shell" class="shell" hidden>
+    <aside class="sidebar">
+      <div class="brand"><span class="mark" aria-hidden="true">L</span><div><strong>LowPay</strong><small>Operations Center</small></div></div>
+      <nav aria-label="Điều hướng quản trị mô phỏng">
+        <button data-page="overview" aria-current="page"><span aria-hidden="true">◫</span>Tổng quan</button>
+        <button data-page="transactions"><span aria-hidden="true">▤</span>Giao dịch</button>
+        <button data-page="disputes"><span aria-hidden="true">◇</span>Tranh chấp</button>
+        <button data-page="finance"><span aria-hidden="true">₫</span>Dòng tiền</button>
+        <button data-page="traffic"><span aria-hidden="true">⌁</span>Lưu lượng</button>
+        <button data-page="security"><span aria-hidden="true">◇</span>Security / SOC</button>
+        <button data-page="logs"><span aria-hidden="true">≡</span>Nhật ký</button>
+        <button data-page="health"><span aria-hidden="true">+ </span>System Health</button>
+      </nav>
+      <div class="sidebar-foot"><span class="dot"></span>Dữ liệu giả lập<br><small>Không kết nối hệ thống thật</small></div>
+    </aside>
+    <main>
+      <header class="header"><div><p class="kicker">LOWPAY / ADMIN DEMO</p><h1 id="page-title">Tổng quan</h1></div><div class="header-controls"><span class="pill demo">CHỈ MÔ PHỎNG</span><button id="end-demo" class="outline" type="button">Thoát phiên mẫu</button></div></header>
+      <div class="notice" role="note">Bản xem trước chỉ đọc · Số liệu, mã phòng, sự kiện và IP đều được tạo giả. Không có giao dịch thật, thông tin ngân hàng thật hay ghi log người dùng.</div>
+      <div id="workspace" aria-live="polite"></div>
+      <footer>LowPay · FE-4E.2 giao diện mô phỏng · Bộ dữ liệu cố định ngày 18/12/2026</footer>
+    </main>
+  </div>
+  <dialog id="detail-dialog" aria-labelledby="detail-title">
+    <div class="dialog-heading"><h2 id="detail-title">Chi tiết mô phỏng</h2><button id="close-dialog" class="outline" type="button">Đóng</button></div>
+    <div id="detail-content"></div>
+  </dialog>
+</body>
+</html>
