@@ -26,7 +26,7 @@ async function suite(port, password, browser) {
   const url = "postgresql://postgres:" + encodeURIComponent(password) + "@127.0.0.1:" + port + "/";
   const admin = new Client({ connectionString: url + "postgres" });
   const db = new Client({ connectionString: url + dbName });
-  let app;
+  let app, flow;
   await admin.connect();
   await admin.query("CREATE DATABASE " + dbName);
   try {
@@ -98,6 +98,7 @@ async function suite(port, password, browser) {
     });
     app.use(require("cookie-parser")());
     app.setGlobalPrefix("api/v1");
+    flow = await require("./fe5h-flow.cjs")(app, url + dbName);
     // Serve a real loopback document so Chromium can classify the WebSocket origin.
     if (browser) {
       app.getHttpAdapter().getInstance().get("/chat-test", (_req, res) => {
@@ -185,11 +186,9 @@ async function suite(port, password, browser) {
     await call(1, "timeline", 401);
     assert.equal((await once(ws, "close", { signal: AbortSignal.timeout(20000) }))[0], 1008);
     await db.query("UPDATE browser_sessions SET revoked_at=NULL WHERE principal_id=$1", [keys[1].user]);
-    for (let i = 0; i < 52; i++)
-      await db.query("UPDATE rooms SET status=$1 WHERE id=$2", [
-        i % 2 ? "WAITING_FOR_PARTICIPANT" : "TERMS_PENDING",
-        old,
-      ]);
+    // Exercise pagination without inventing contradictory room status transitions.
+    await db.query(`INSERT INTO room_timeline(room_id,seq,kind,body)
+      SELECT $1,n+5,'DEMO','Mốc kiểm thử lịch sử '||n FROM generate_series(1,52) n`, [old]);
     const history = async (suffix) =>
       (
         await fetch(base.replace(room, old) + "/timeline" + suffix, { headers: { cookie: cookie(0) } })
@@ -202,7 +201,7 @@ async function suite(port, password, browser) {
       "PASS FE5 API + SQL: bot, backfill, paging, identity, replay, rate limit, receipts, WebSocket, session revocation",
     );
     const disputeRoom = await seed("LP-TEST4");
-    await db.query("UPDATE rooms SET status='TERMS_PENDING' WHERE id=$1", [disputeRoom]);
+    await flow.prepare(disputeRoom);
     await require("./fe5-disputes.cjs")({
       db,
       root,
@@ -210,16 +209,18 @@ async function suite(port, password, browser) {
       room: "room_" + disputeRoom,
       closed: "room_" + room,
     });
+    await require("./fe5h-check.cjs")({ root, cookie, db, room: "room_" + disputeRoom });
     if (browser) {
       const cookies = keys.filter((_, i) => i !== 2).map((k) => k.token);
-      await db.query("UPDATE rooms SET status='TERMS_PENDING' WHERE id=$1", [old]);
+      await flow.prepare(old);
       await browser({ root, room: "room_" + old, cookies });
       const fresh = await seed("LP-TEST3");
-      await db.query("UPDATE rooms SET status='TERMS_PENDING' WHERE id=$1", [fresh]);
+      await flow.prepare(fresh);
       if (process.argv.includes("--demo"))
         await browser({ root, room: "room_" + fresh, cookies, demo: true });
     }
   } finally {
+    if (flow) await flow.close();
     if (app) await app.close();
     await db.end();
     await admin.query("DROP DATABASE " + dbName);

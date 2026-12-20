@@ -110,7 +110,7 @@ module.exports = async ({ db, root, cookie, room, closed }) => {
   assert.equal((await call(0, member, 200)).dispute.closed, true);
   assert.equal(
     (await db.query("SELECT status FROM rooms WHERE id=$1", [room.slice(5)])).rows[0].status,
-    "TERMS_PENDING",
+    "WAITING_FOR_PAYMENT",
   );
   await call(0, member, 201, open);
   const next = (await call(0, member, 200)).dispute;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ApiRoomDetail } from "@/domain/api-room";
 import { ROOM_STATUS_META } from "@/domain/rules";
 import { DisputePanel } from "../disputes/DisputePanel";
@@ -9,7 +9,7 @@ import styles from "./RoomActivity.module.css";
 
 const views = ["Trao đổi", "Điều khoản", "Thanh toán"] as const;
 
-export function RoomActivity({ room }: { room: ApiRoomDetail }) {
+export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep?: ReactNode }) {
   const [view, setView] = useState<(typeof views)[number]>("Trao đổi");
   const role = room.participants.find((p) => p.isCurrentUser)?.role;
   if (!role) return <p role="alert">Không xác định được thành viên trong phòng.</p>;
@@ -18,6 +18,10 @@ export function RoomActivity({ room }: { room: ApiRoomDetail }) {
   const status = ROOM_STATUS_META[room.status].label;
   return (
     <div className={styles.activity}>
+      <div className={styles.progress} aria-live="polite">
+        <strong>{status}</strong>
+        <span>{accepted}/2 bên đã đồng ý điều khoản</span>
+      </div>
       <div className={styles.switcher} role="group" aria-label="Nội dung phòng">
         {views.map((label) => (
           <button key={label} type="button" aria-pressed={label === view} onClick={() => setView(label)}>
@@ -25,6 +29,7 @@ export function RoomActivity({ room }: { room: ApiRoomDetail }) {
           </button>
         ))}
       </div>
+      {room.status !== "WAITING_FOR_PAYMENT" && demoStep}
       {room.participants.length === 2 && <DisputePanel role={role} roomId={room.roomId} />}
       <div hidden={view !== "Trao đổi"}>
         <RoomChat roomId={room.roomId} shown={view === "Trao đổi"} />
@@ -51,7 +56,9 @@ export function RoomActivity({ room }: { room: ApiRoomDetail }) {
         <small>Trạng thái phòng · Mô phỏng</small>
         <h2>{room.status === "DISPUTED" ? "Tạm dừng do tranh chấp" : status}</h2>
         <p>Giá trị giao dịch · {room.amount.toLocaleString("vi-VN")} ₫</p>
-        <p>Chỉ xem trạng thái phòng. Chưa hỗ trợ quét QR hoặc chuyển tiền.</p>
+        {room.status === "WAITING_FOR_PAYMENT" && demoStep}
+        {room.status === "AWAITING_RESOLUTION" && demoStep && <p>Thanh toán đã xác nhận (mô phỏng)</p>}
+        <p>Không tạo mã QR hoặc chuyển tiền thật.</p>
       </section>
     </div>
   );
