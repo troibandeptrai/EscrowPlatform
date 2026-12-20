@@ -1,6 +1,5 @@
 "use client";
 
-import { ObserverDesk } from "../disputes/ObserverDesk";
 import { useApp } from "@/providers/AppProvider";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -45,7 +44,11 @@ export function ApiHomePage() {
 
   return (
     <div className="page-stack">
-      {accessLevel==="ADMIN" && <ObserverDesk />}
+      {accessLevel === "ADMIN" && (
+        <Link className="button button--outline button--md" href="/admin/disputes">
+          Quan sát tranh chấp
+        </Link>
+      )}
       <SectionHeading
         eyebrow="Phòng giao dịch"
         title="Không gian giao dịch của bạn"

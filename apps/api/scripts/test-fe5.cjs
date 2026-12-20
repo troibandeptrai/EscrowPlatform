@@ -20,7 +20,7 @@ const runDocker = (...args) => {
     );
   return p.stdout.trim();
 };
-async function suite(port, password, browser) {
+async function suite(port, password, browser, mainWeb = false) {
   assert.match(String(port), /^\d+$/);
   const dbName = "chat_" + randomUUID().replaceAll("-", "");
   const url = "postgresql://postgres:" + encodeURIComponent(password) + "@127.0.0.1:" + port + "/";
@@ -81,7 +81,7 @@ async function suite(port, password, browser) {
       }
       return room;
     };
-    const old = await seed("LP-TEST1");
+    const old = mainWeb ? null : await seed("LP-TEST1");
     await db.query(fs.readFileSync(path.join(dir, "0020_room_chat.sql"), "utf8"));
     await db.query(fs.readFileSync(path.join(dir, "0021_room_disputes.sql"), "utf8"));
     await db.query(fs.readFileSync(path.join(dir, "0022_dispute_withdrawal.sql"), "utf8"));
@@ -98,6 +98,19 @@ async function suite(port, password, browser) {
     });
     app.use(require("cookie-parser")());
     app.setGlobalPrefix("api/v1");
+    if (mainWeb) {
+      let allowed = "";
+      app.enableCors({ credentials: true, origin: (origin, done) => done(null, !!origin && origin === allowed) });
+      await app.listen(0, "127.0.0.1");
+      await db.query("UPDATE rooms SET status='WAITING_FOR_PAYMENT',join_code_claimed_at=now() WHERE id=$1", [room]);
+      return await require("./fe6a-main.cjs")({
+        api: await app.getUrl(),
+        room: "room_" + room,
+        cookies: [0, 1, 3].map(i => keys[i].token),
+        ready(origin) { process.env.FRONTEND_ORIGIN = allowed = origin; },
+        demo: process.argv.includes("--demo"),
+      });
+    }
     flow = await require("./fe5h-flow.cjs")(app, url + dbName);
     // Serve a real loopback document so Chromium can classify the WebSocket origin.
     if (browser) {
@@ -252,7 +265,7 @@ async function main() {
         break;
       await sleep(1000);
     }
-    await suite(port, password, require("./fe5-browser.cjs"));
+    await suite(port, password, require("./fe5-browser.cjs"), process.argv.includes("--main-web"));
   } finally {
     runDocker("stop", name);
   }

@@ -19,3 +19,9 @@ const configuredApiBaseUrl =
 export const API_BASE_URL = (
   configuredApiBaseUrl || "/api/v1"
 ).replace(/\/+$/, "");
+
+// Only affects presentation in the disposable Next.js development run.
+export const ROOM_PREVIEW =
+  process.env.NODE_ENV === "development" &&
+  APP_MODE === "api" &&
+  process.env.NEXT_PUBLIC_ROOM_PREVIEW === "1";

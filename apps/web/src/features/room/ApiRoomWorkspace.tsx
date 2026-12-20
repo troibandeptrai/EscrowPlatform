@@ -1,5 +1,6 @@
 "use client";
 
+import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { RoomActivity } from "./RoomActivity";
 import { ResolutionPanel } from "./ResolutionPanel";
 import Link from "next/link";
@@ -72,12 +73,12 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
       <div className="workspace-grid">
         <div className="stack">
           <RoomOverview room={room} />
-          <BankDestinationPanel roomId={room.roomId} roomStatus={room.status} />
+          {!ROOM_PREVIEW && <BankDestinationPanel roomId={room.roomId} roomStatus={room.status} />}
         </div>
 
         <div className="stack">
           <RoomActivity key={"activity-" + room.roomId + currentRole} room={room} />
-          {currentRole && room.participants.length === 2 && !["DISPUTED","COMPLETED","EXPIRED","CANCELLED"].includes(room.status) && (
+          {!ROOM_PREVIEW && currentRole && room.participants.length === 2 && !["DISPUTED","COMPLETED","EXPIRED","CANCELLED"].includes(room.status) && (
             <ResolutionPanel key={room.roomId + currentRole} roomId={room.roomId} role={currentRole} amount={room.amount} />
           )}
           <Button block variant="outline" onClick={() => void reload()}>
