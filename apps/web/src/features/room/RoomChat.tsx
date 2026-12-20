@@ -42,7 +42,7 @@ const time = (date: string) =>
   });
 const denied = (e: unknown) => e instanceof ApiError && [401, 403, 404].includes(e.status);
 
-export function RoomChat({ roomId }: { roomId: string }) {
+export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boolean }) {
   const base = "/rooms/" + encodeURIComponent(roomId);
   const [page, setPage] = useState<Page>();
   const [draft, setDraft] = useState("");
@@ -157,12 +157,12 @@ export function RoomChat({ roomId }: { roomId: string }) {
 
   useLayoutEffect(() => {
     const el = feed.current;
-    if (!el) return;
+    if (!el || !shown) return;
     if (olderHeight.current) {
       el.scrollTop += el.scrollHeight - olderHeight.current;
       olderHeight.current = 0;
     } else if (pin.current) el.scrollTop = el.scrollHeight;
-  }, [first, latest]);
+  }, [first, latest, shown]);
 
   useEffect(() => {
     const el = feed.current;
@@ -173,7 +173,7 @@ export function RoomChat({ roomId }: { roomId: string }) {
       pending = false;
     async function mark() {
       if (stopped || pending) return;
-      const seen = visible && document.hasFocus() && !document.hidden && pin.current ? latest : 0;
+      const seen = shown && visible && document.hasFocus() && !document.hidden && pin.current ? latest : 0;
       if (sent >= seen) return;
       pending = true;
       try {
@@ -186,7 +186,7 @@ export function RoomChat({ roomId }: { roomId: string }) {
       } finally {
         pending = false;
       }
-      if (seen === 0 && sent === 0 && visible && document.hasFocus() && !document.hidden && pin.current)
+      if (seen === 0 && sent === 0 && shown && visible && document.hasFocus() && !document.hidden && pin.current)
         void mark();
     }
     ack.current = () => void mark();
@@ -206,7 +206,7 @@ export function RoomChat({ roomId }: { roomId: string }) {
       window.removeEventListener("focus", mark);
       document.removeEventListener("visibilitychange", mark);
     };
-  }, [latest, base, blocked]);
+  }, [latest, base, blocked, shown]);
 
   async function older() {
     if (paging || !first) return;

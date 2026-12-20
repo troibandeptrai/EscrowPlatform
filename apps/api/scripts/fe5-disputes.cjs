@@ -1,4 +1,5 @@
 "use strict";
+const { createHash, randomBytes } = require("node:crypto");
 const assert = require("node:assert/strict");
 module.exports = async ({ db, root, cookie, room, closed }) => {
   const call = async (i, path, status, body) => {
@@ -36,6 +37,37 @@ module.exports = async ({ db, root, cookie, room, closed }) => {
   await admin("READ", 403);
   await admin("PHONE", 403, { role: "BUYER" });
   await Promise.all([admin("JOIN"), admin("JOIN")]);
+  const otherToken = randomBytes(20).toString("hex");
+  const digest = (token) => createHash("sha256").update(token).digest("hex");
+  const other = await db.query(
+    "INSERT INTO browser_sessions(principal_id,token_hash,expires_at) SELECT principal_id,$1,now()+interval '10 minutes' FROM browser_sessions WHERE token_hash=$2 RETURNING id",
+    [digest(otherToken), digest(cookie(3).split("=")[1])],
+  );
+  assert.equal(other.rowCount, 1);
+  async function denied(path, session, origin, payload, status) {
+    const res = await fetch(root + "/api/v1/" + path, {
+      method: "POST",
+      headers: { cookie: session, origin, "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    assert.equal(res.status, status);
+    assert.doesNotMatch(await res.text(), /000000000[12]|Khác phiên bản|Đối chiếu hai phiên bản/);
+  }
+  const second = "escrow_session=" + otherToken;
+  for (const payload of [
+    { action: "READ" },
+    { action: "PHONE", role: "SELLER" },
+    { action: "NOTE", text: "Không lưu" },
+  ])
+    await denied(obs, second, root, { id, ...payload }, 403);
+  await db.query("UPDATE browser_sessions SET revoked_at=now() WHERE id=$1", [other.rows[0].id]);
+  await denied(obs, second, root, { id, action: "JOIN" }, 401);
+  for (const origin of ["null", "https://invalid.example"]) {
+    await denied(obs, cookie(3), origin, { id, action: "READ" }, 403);
+    await denied(member, cookie(0), origin, { id, action: "INVITE" }, 403);
+    await denied("rooms/" + room + "/mail-preview", cookie(1), origin, { enabled: true }, 403);
+  }
+  console.log("PASS FE5G: separate observer sessions, revocation, browser origin checks");
   await call(3, "rooms/" + room + "/messages", 403, { text: "deny" });
   await call(3, member, 403, { id, action: "PROPOSE", text: "deny" });
   await admin("NOTE", 201, { text: "Riêng tư" });

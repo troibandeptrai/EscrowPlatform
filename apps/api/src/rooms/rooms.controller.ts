@@ -1,3 +1,4 @@
+import { RoomOriginGuard } from "./room-origin.guard";
 import { RoomChatService } from "./room-chat.service";
 import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, Header, Req, UseGuards } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../common/authenticated-request";
@@ -105,18 +106,21 @@ export class RoomResourceController {
   }
 
   @Post("messages")
+  @UseGuards(RoomOriginGuard)
   @UseGuards(EndUserOnlyGuard)
   send(@Param("roomId") room: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
     return this.chat.send(room, req.auth!.principalId, body);
   }
 
   @Post("mail-preview")
+  @UseGuards(RoomOriginGuard)
   @UseGuards(EndUserOnlyGuard)
   preference(@Param("roomId") room: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
     return this.chat.preference(room, req.auth!.principalId, body);
   }
 
   @Post("receipts")
+  @UseGuards(RoomOriginGuard)
   @UseGuards(EndUserOnlyGuard)
   receipt(@Param("roomId") room: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
     return this.chat.mark(room, req.auth!.principalId, body);

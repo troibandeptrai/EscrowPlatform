@@ -1,3 +1,4 @@
+import { RoomOriginGuard } from "./room-origin.guard";
 import {
   BadRequestException,
   Body,
@@ -52,6 +53,7 @@ export class DisputeController {
     return this.service.view(room, req.auth!);
   }
   @Post()
+  @UseGuards(RoomOriginGuard)
   @Header("Cache-Control", "private, no-store")
   change(@Param("roomId") room: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const input = member.safeParse(body);
@@ -69,6 +71,7 @@ export class DisputeObserverController {
     return this.service.list(req.auth!);
   }
   @Post(":roomId")
+  @UseGuards(RoomOriginGuard)
   @Header("Cache-Control", "private, no-store")
   observe(@Param("roomId") room: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const input = admin.safeParse(body);

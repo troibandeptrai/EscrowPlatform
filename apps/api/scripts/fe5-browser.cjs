@@ -10,15 +10,20 @@ module.exports = async function check({ root, room, cookies, demo = false }) {
       loader: "tsx",
       contents: `
       import {createRoot} from 'react-dom/client';
-      import {RoomChat} from './src/features/room/RoomChat';
-      import {DisputePanel} from './src/features/disputes/DisputePanel';
+      import {RoomActivity} from './src/features/room/RoomActivity';
+      import {useApiRoom} from './src/features/rooms/useApiRooms';
       import {ObserverDesk} from './src/features/disputes/ObserverDesk';
-      const who=location.hash.slice(1);
-      const role=who==="1"?"SELLER":"BUYER";
-      const title=who==="2"?"Quản trị viên":who==="1"?"Người bán":"Người mua";
-      createRoot(document.getElementById('root')).render(<><div style={{padding:14,font:'bold 14px system-ui',color:'#134d3c'}}>LowPay · {title} · Dữ liệu mẫu</div>{who==="2"?<ObserverDesk/>:
-      <main style={{maxWidth:820,margin:'auto',display:'grid',gap:14,gridTemplateColumns:'minmax(0,1fr)'}}>
-       <DisputePanel showInfo role={role} roomId="${room}"/><RoomChat roomId="${room}"/></main>}</>);`,
+      function ParticipantRoom(){
+        const {room,error}=useApiRoom("${room}");
+        if (!room) return error ? <p role="alert">Không thể truy cập phòng.</p> : <p>Đang tải phòng…</p>;
+        const role=room.participants.find(p=>p.isCurrentUser)?.role;
+        if(!role) return <p role="alert">Không thể truy cập phòng.</p>;
+        return <main style={{maxWidth:820,margin:'auto'}}>
+          <header style={{padding:'14px 0',font:'bold 14px system-ui',color:'#134d3c'}}>LowPay · {room.roomCode} · {role==="BUYER"?"Người mua":"Người bán"} · Mô phỏng</header>
+          <RoomActivity room={room} key={room.roomId+role}/>
+        </main>
+      }
+      createRoot(document.getElementById('root')).render(location.hash==="#2"?<ObserverDesk/>:<ParticipantRoom/>);`,
     },
     tsconfig: path.join(web, "tsconfig.json"),
     jsx: "automatic",

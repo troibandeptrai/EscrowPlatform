@@ -1,7 +1,6 @@
 "use client";
 
-import { DisputePanel } from "../disputes/DisputePanel";
-import { RoomChat } from "./RoomChat";
+import { RoomActivity } from "./RoomActivity";
 import { ResolutionPanel } from "./ResolutionPanel";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
@@ -68,9 +67,9 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
       </div>
 
       <SectionHeading
-        eyebrow="Dữ liệu phòng từ Backend"
+        eyebrow="Phòng giao dịch"
         title={room.terms.title}
-        description="Chi tiết được truy xuất từ API có kiểm tra phiên và membership. Tài khoản ngân hàng của bạn được lưu riêng theo phòng và chỉ hiển thị dạng che."
+        description="Hai bên dùng chung một cuộc trò chuyện. Khi có tranh chấp, quản trị viên chỉ được quan sát."
         action={<Badge tone={status.tone} dot>{status.label}</Badge>}
       />
 
@@ -78,22 +77,22 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
         <div className="stack">
           <Card className="card--md">
             <div className="panel-title">
-              <div><h2>Tổng quan giao dịch</h2><p>Thông tin do Backend quản lý.</p></div>
-              <Badge tone="success">Server-backed</Badge>
+              <div><h2>Tổng quan giao dịch</h2><p>Thông tin của phòng hiện tại.</p></div>
+              <Badge tone="success">Đã kết nối</Badge>
             </div>
             <div className="room-amount">{formatMoney(room.amount)}</div>
             <div className="summary-row"><span>Room ID</span><strong>{room.roomId}</strong></div>
-            <div className="summary-row"><span>Room Code</span><strong>{room.roomCode ?? "Đã thu hồi"}</strong></div>
+            <div className="summary-row"><span>Mã phòng</span><strong>{room.roomCode ?? "Đã thu hồi"}</strong></div>
             <div className="summary-row"><span>Trạng thái</span><strong>{status.label}</strong></div>
             <div className="summary-row"><span>Tạo lúc</span><strong>{formatDateTime(room.createdAt)}</strong></div>
             <div className="summary-row"><span>Hết hạn thiết lập</span><strong>{formatDateTime(room.setupExpiresAt)}</strong></div>
-            <div className="summary-row"><span>Claim lúc</span><strong>{room.joinCodeClaimedAt ? formatDateTime(room.joinCodeClaimedAt) : "Chưa claim"}</strong></div>
-            <div className="summary-row"><span>Room Code được thu hồi</span><strong>{room.codeReleasedAt ? formatDateTime(room.codeReleasedAt) : "Chưa thu hồi"}</strong></div>
+            <div className="summary-row"><span>Đã dùng mã lúc</span><strong>{room.joinCodeClaimedAt ? formatDateTime(room.joinCodeClaimedAt) : "Chưa dùng"}</strong></div>
+            <div className="summary-row"><span>Thu hồi mã</span><strong>{room.codeReleasedAt ? formatDateTime(room.codeReleasedAt) : "Chưa thu hồi"}</strong></div>
           </Card>
 
           <Card className="card--md">
             <div className="panel-title">
-              <div><h2>Thành viên</h2><p>Hai vị trí Buyer và Seller trong phòng.</p></div>
+              <div><h2>Thành viên</h2><p>Người mua và người bán.</p></div>
               <Badge tone={room.participants.length === 2 ? "success" : "warning"}>
                 {room.participants.length}/2 đã tham gia
               </Badge>
@@ -126,40 +125,16 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
           </Card>
 
           <BankDestinationPanel roomId={room.roomId} roomStatus={room.status} />
-
-          <Card className="card--md">
-            <div className="panel-title"><div><h2>Điều kiện giao dịch</h2><p>Dữ liệu điều kiện đã được lưu ở Backend.</p></div></div>
-            <div className="terms-detail-list">
-              <div className="term-detail"><span>Tên giao dịch</span><p>{room.terms.title}</p></div>
-              <div className="term-detail"><span>Mô tả</span><p>{room.terms.description}</p></div>
-              {room.terms.deliveryConditions != null && (<div className="term-detail"><span>Điều kiện bàn giao</span><p>{room.terms.deliveryConditions}</p></div>)}
-              {room.terms.deliveryPeriodHours != null && (<div className="term-detail"><span>Thời gian bàn giao</span><p>{room.terms.deliveryPeriodHours} giờ kể từ khi thanh toán được xác nhận</p></div>)}
-              {room.terms.inspectionPeriodHours != null && (<div className="term-detail"><span>Thời gian kiểm tra</span><p>{room.terms.inspectionPeriodHours} giờ kể từ khi người bán xác nhận bàn giao</p></div>)}
-              <div className="term-detail"><span>Điều khoản bổ sung</span><p>{room.terms.additionalTerms || "Không có"}</p></div>
-            </div>
-          </Card>
         </div>
 
         <div className="stack">
-          {currentRole && room.participants.length === 2 && <DisputePanel key={room.roomId + currentRole + "dispute"} roomId={room.roomId} role={currentRole}/>}
-          {currentRole && <RoomChat key={room.roomId + currentRole} roomId={room.roomId} />}
+          <RoomActivity key={"activity-" + room.roomId + currentRole} room={room} />
           {currentRole && room.participants.length === 2 && room.status !== "DISPUTED" && (
             <ResolutionPanel key={room.roomId + currentRole} roomId={room.roomId} role={currentRole} amount={room.amount} />
           )}
-          <Card className="card--md">
-            <div className="panel-title"><div><h2>Quyền truy cập</h2><p>Phân quyền được kiểm tra tại Backend.</p></div><Icon name="shield-check" size={20}/></div>
-            <div className="notice notice--info">
-              <Icon name="lock" size={17}/>
-              <p>Room ID chỉ là định danh. Người dùng thông thường phải có session hợp lệ và membership đang hoạt động mới đọc được phòng.</p>
-            </div>
-            <div className="notice notice--warning">
-              <Icon name="info" size={17}/>
-              <p>Thanh toán chưa có đầy đủ API thao tác. Không có nút nào ở trang này giả lập thành công.</p>
-            </div>
-            <Button block variant="outline" onClick={() => void reload()}>
-              <Icon name="refresh" size={14}/> Tải lại dữ liệu
-            </Button>
-          </Card>
+          <Button block variant="outline" onClick={() => void reload()}>
+            <Icon name="refresh" size={14}/> Tải lại dữ liệu
+          </Button>
         </div>
       </div>
     </div>

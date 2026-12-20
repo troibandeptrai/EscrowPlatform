@@ -98,6 +98,14 @@ async function suite(port, password, browser) {
     });
     app.use(require("cookie-parser")());
     app.setGlobalPrefix("api/v1");
+    // Serve a real loopback document so Chromium can classify the WebSocket origin.
+    if (browser) {
+      app.getHttpAdapter().getInstance().get("/chat-test", (_req, res) => {
+        res.set("Cache-Control", "no-store").type("html").send(
+          '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/chat-test.css"><title>LowPay · Mô phỏng</title><div id="root"></div><script src="/chat-test.js"></script></html>',
+        );
+      });
+    }
     await app.listen(0, "127.0.0.1");
     const root = await app.getUrl(),
       base = root + "/api/v1/rooms/room_" + room;

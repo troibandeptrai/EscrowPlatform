@@ -5,6 +5,7 @@ import type {
   ApiRoomDetail,
   ApiRoomSummary,
 } from "@/domain/api-room";
+import { ApiError } from "@/infrastructure/http/api-client";
 import { roomsApi } from "@/infrastructure/http/room-api";
 
 interface RoomListState {
@@ -154,7 +155,8 @@ export function useApiRoom(roomId: string) {
       } catch (cause) {
         if (!active || requestSequence.current !== requestId) return;
 
-        setState((current) => current.roomId === roomId && current.room
+        const denied = cause instanceof ApiError && [401, 403, 404].includes(cause.status);
+        setState((current) => !denied && current.roomId === roomId && current.room
           ? { ...current, loading: false, error: null }
           : {
               roomId,
