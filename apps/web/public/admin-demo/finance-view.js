@@ -14,12 +14,36 @@ const financeView=(()=>{
   function trail(){
     return audit.map(e=>'<li>'+safe(e.at+' · '+e.action+' · '+e.count+' dòng')+'</li>').join("");
   }
-  function metrics(r){
+  const paidText=fees=>fees.paid==null?"Chưa xác minh":money(fees.paid);
+  function metrics(r,overview=false){
+    const fees=overview?f.report("2026-12-12","2026-12-18").fees:r.fees;
     return '<div class="grid metrics g-kpis">'+
       metric("Số dư cuối kỳ",fmt(r.end),"Đầu kỳ · "+fmt(r.start),"₫")+
       metric("Tiền vào",money(r.incoming),"Theo sổ mẫu","↓")+
       metric("Tiền ra",money(r.outgoing),"Gồm chi và hoàn mẫu","↑")+
+      metric("Phí trung gian đã thu",paidText(fees),
+        (overview?"7 ngày · ":"")+fees.verified+"/"+fees.entries.length+" dòng xác nhận","")+
       metric("Chênh lệch ròng",money(r.net),r.issues+" dòng cần xem xét","±")+'</div>';
+  }
+  function feePanel(r){
+    const v=r.fees;
+    const max=Math.max(1,...v.days.map(d=>d.paid+d.pending));
+    const bars=v.days.map(d=>'<div class="fee-line"><span>'+d.date.slice(-2)+'/12</span>'+
+      '<div class="fee-track" aria-hidden="true"><i data-width="'+100*d.paid/max+'"></i><i data-width="'+100*d.pending/max+'"></i></div>'+
+      '<b>'+(d.paid?money(d.paid):"")+(d.pending?'<em>'+(d.paid?" + ":"")+money(d.pending)+' chờ</em>':"")+'</b></div>').join("");
+    const details=v.entries.map(e=>'<tr><th scope="row">'+e.room+'</th><td>'+e.date+'</td><td>'+money(e.assessed)+'</td><td>'+
+      (e.collected==null?pill("Chờ xác minh","warning"):money(e.collected))+'</td><td>'+fmt(e.refunded)+'</td></tr>').join("");
+    const overview=pairs([["Phí đã tính",money(v.assessed)],["Phí trung gian đã thu",paidText(v)],
+      ["Phí chờ xác minh",money(v.pending)],["Phí đã hoàn",v.refunded==null?"Chưa có dữ liệu":money(v.refunded)]]);
+    return '<section class="card section fee-panel"><div class="card-head"><div><h2>Doanh thu và phí trung gian</h2>'+
+      '<p class="sub">Phí đã thu nằm trong tiền vào. Chưa xác định doanh thu kế toán hay lợi nhuận.</p></div>'+
+      '<button id="fee-export" class="outline">Xuất CSV phí</button></div>'+
+      '<div class="grid split"><div><div class="fee-key"><span>Đã thu</span><span>Chờ xác minh</span></div>'+bars+'</div>'+
+      '<div class="fee-summary">'+overview+'</div></div>'+
+      '<details id="fee-details"><summary>Phí theo phòng · '+v.entries.length+' dòng</summary>'+
+      '<div class="table-wrap"><table><thead><tr><th>Phòng</th><th>Ngày</th><th>Đã tính</th><th>Đã thu</th><th>Đã hoàn</th></tr></thead>'+
+      '<tbody>'+details+'</tbody></table></div></details>'+
+      '<p class="sub">CSV phí gồm tất cả phòng có khoản thu trong kỳ. Ô trống là dữ liệu chưa xác nhận. Hoàn tiền giao dịch không đồng nghĩa với hoàn phí.</p></section>';
   }
   function breakdown(rows){
     const inflows=rows.filter(x=>x.type==="IN");
@@ -57,7 +81,7 @@ const financeView=(()=>{
     const tools='<div class="toolbar g-tools"><label>Tìm mã<input id="g-search" type="search" placeholder="Phòng, REF, sự kiện, sổ"></label>'+
       choices("g-type","Loại",f.types)+choices("g-stage","Trạng thái",f.stages)+choices("g-status","Đối chiếu",f.labels)+
       '<button class="outline" id="g-reset">Xóa lọc</button></div><div id="g-results"></div>';
-    return controls+'<div class="section">'+metrics(r)+'</div><div class="section grid split">'+chart+issues+'</div>'+
+    return controls+'<div class="section">'+metrics(r)+'</div>'+feePanel(r)+'<div class="section grid split">'+chart+issues+'</div>'+
       breakdown(r.rows)+'<div class="section">'+card("Chi tiết đối soát","Bộ lọc bên dưới chỉ áp dụng cho danh sách và CSV. Thẻ tổng hợp giữ nguyên theo kỳ.",tools,
       '<button class="outline" id="g-export">Xuất CSV mẫu</button>')+'</div>'+
       '<details class="card section"><summary>Nhật ký xem và xuất · 50 lượt gần nhất trong phiên</summary><ol id="g-audit">'+trail()+'</ol></details>';
@@ -85,6 +109,19 @@ const financeView=(()=>{
     };
     record("Mở báo cáo",r.rows.length);
     if(!r.rows.length)return;
+    byId("fee-export").onclick=()=>{
+      if(byId("admin-shell").hidden)return;
+      const url=URL.createObjectURL(new Blob(["\uFEFF",f.feeCsv(r.rows)],{type:"text/csv;charset=utf-8"}));
+      const a=nodeLink(url);
+      a.download="LowPay-phi-"+from+"-"+to+".csv";
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+      record("Yêu cầu xuất CSV phí",r.fees.entries.length);
+    };
+    byId("fee-details").ontoggle=event=>{
+      if(event.target.open)record("Xem phí theo phòng",r.fees.entries.length);
+    };
+    document.querySelectorAll(".fee-track i").forEach(i=>{i.style.width=i.dataset.width+"%";});
     const inputs=["g-search","g-status","g-type","g-stage"].map(byId);
     const filtered=()=>f.filter(r.rows,...inputs.map(x=>x.value));
     function refresh(){
@@ -127,7 +164,8 @@ const financeView=(()=>{
     const r=f.report(from,to);
     return '<div class="section">'+card("Đối soát dòng tiền mẫu",from+" → "+to+" · Dữ liệu giới hạn trong 12–18/12/2026",
       r.rows.length?pairs([["Tiền vào",money(r.incoming)],["Tiền ra",money(r.outgoing)],["Số dư cuối kỳ",fmt(r.end)],
-        ["Thừa / thiếu",money(r.extra)+" / "+money(r.short)],["Cần xem xét",r.issues+" dòng"]]):"<p>Không có dữ liệu trong kỳ.</p>",
+        ["Phí trung gian đã thu",paidText(r.fees)],["Phí chờ xác minh",money(r.fees.pending)],
+        ["Phí đã hoàn",fmt(r.fees.refunded)],["Thừa / thiếu",money(r.extra)+" / "+money(r.short)],["Cần xem xét",r.issues+" dòng"]]):"<p>Không có dữ liệu trong kỳ.</p>",
       '<button class="outline" id="g-open">Xem dòng tiền</button>')+'</div>';
   }
   function printed(){record("Yêu cầu in báo cáo",f.report(from,to).rows.length);}

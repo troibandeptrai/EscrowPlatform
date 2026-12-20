@@ -185,7 +185,7 @@ function logTable(list){
 function option(value,label,selected){return '<option value="'+safe(value)+'"'+(value===selected?" selected":"")+'>'+safe(label)+'</option>';}
 function select(id,items,value){return '<select id="'+id+'">'+items.map(item=>option(item[0],item[1],value)).join("")+'</select>';}
 function overviewPage(){
-  return financeView.metrics(demoFinance.report("2026-12-18","2026-12-18"))+'<div class="section grid split">'+card("Dòng tiền 7 ngày","Dữ liệu cố định · VNĐ",drawChart(demoFinance.report("2026-12-12","2026-12-18").daily,"incoming","outgoing"),legend())+card("Cảnh báo SOC",alerts().length+" sự kiện giả lập",alertList())+'</div>'+
+  return financeView.metrics(demoFinance.report("2026-12-18","2026-12-18"),true)+'<div class="section grid split">'+card("Dòng tiền 7 ngày","Dữ liệu cố định · VNĐ",drawChart(demoFinance.report("2026-12-12","2026-12-18").daily,"incoming","outgoing"),legend())+card("Cảnh báo SOC",alerts().length+" sự kiện giả lập",alertList())+'</div>'+
     '<div class="section">'+trafficMetrics()+'</div><div class="section grid split">'+card("Phiên hoạt động theo giờ","Mẫu trong ngày 18/12",drawChart(hours,"count"))+card("Tình trạng hồ sơ","Tổng số bản ghi trong bộ dữ liệu",compactStatus())+'</div>'+
     '<div class="section">'+card("Hồ sơ gần đây","Chỉ xem hồ sơ mẫu",roomTable(rooms.slice(0,4)))+'</div>';
 }

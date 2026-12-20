@@ -59,6 +59,22 @@ const demoFinance = (() => {
   }
   const all=Object.freeze(distinct([...records,records[0]]));
   const total=(rows,field)=>rows.reduce((s,r)=>s+(r[field]??0),0);
+  // No refund-of-fee evidence is supplied by this fixture. Principal returns are separate.
+  function fees(rows){
+    const entries=distinct(rows.filter(r=>r.type==="IN")).map(r=>({
+      id:r.id,room:r.room,date:r.date,quoted:r.quoted,assessed:r.assessed,
+      collected:r.collected,pending:r.collected==null?r.assessed:0,
+      refunded:r.refunded??null
+    }));
+    const verified=entries.filter(r=>r.collected!=null);
+    const days=[...new Set(entries.map(r=>r.date))].sort().map(date=>{
+      const group=entries.filter(r=>r.date===date);
+      return {date,paid:total(group,"collected"),pending:total(group,"pending")};
+    });
+    return {entries,days,verified:verified.length,assessed:total(entries,"assessed"),
+      paid:verified.length?total(verified,"collected"):null,pending:total(entries,"pending"),
+      refunded:entries.some(r=>r.refunded!=null)?total(entries,"refunded"):null};
+  }
   function report(from,to){
     if(!from||!to||from>to)throw Error("Invalid period");
     const rows=all.filter(r=>r.date>=from&&r.date<=to);
@@ -73,7 +89,7 @@ const demoFinance = (() => {
       return {day:date.slice(-2)+"/12",incoming:total(d.filter(r=>r.ledger>0),"ledger"),
         outgoing:-total(d.filter(r=>r.ledger<0),"ledger")||0};
     });
-    return {rows,start:rows.length?start:null,end:rows.length?start+incoming-outgoing:null,
+    return {rows,fees:fees(rows),start:rows.length?start:null,end:rows.length?start+incoming-outgoing:null,
       incoming,outgoing,extra,short,daily,net:extra-short,
       issues:rows.filter(r=>!["match","pending"].includes(r.status)).length};
   }
@@ -82,9 +98,17 @@ const demoFinance = (() => {
     return rows.filter(r=>(!status||r.status===status)&&(!type||r.type===type)&&(!stage||r.stage===stage)
       &&[r.id,r.room,r.ref,r.journal,r.proofId].some(s=>s&&s.includes(term)));
   }
+  function feeCsv(rows){
+    const header="Ngay,Phong,Su_kien,Phi_bao_VND,Phi_tinh_VND,Phi_da_thu_VND,Phi_cho_xac_minh_VND,Phi_da_hoan_VND,Trang_thai";
+    return encode(header,fees(rows).entries.map(e=>[e.date,e.room,e.id,e.quoted,e.assessed,
+      e.collected,e.pending,e.refunded,e.collected==null?"PENDING":"VERIFIED"]));
+  }
   function csv(rows){
     const header="Su_kien,Ngay,Phong,Loai,Trang_thai,Doi_chieu,Gia_tri_VND,So_VND,Nguon_VND,Bang_chung_VND,Lech_VND";
-    return [header,...rows.map(r=>[r.id,r.date,r.room,r.type,r.stage,r.status,r.amount,r.ledger,r.provider,r.proof,r.delta]
+    return encode(header,rows.map(r=>[r.id,r.date,r.room,r.type,r.stage,r.status,r.amount,r.ledger,r.provider,r.proof,r.delta]));
+  }
+  function encode(header,lines){
+    return [header,...lines.map(line=>line
       .map(value=>{
         if(value==null)return "";
         if(Number.isSafeInteger(value))return String(value);
@@ -92,6 +116,6 @@ const demoFinance = (() => {
         return value;
       }).join(","))].join("\r\n")+"\r\n";
   }
-  return Object.freeze({report,filter,csv,labels,types,stages,total,distinct});
+  return Object.freeze({report,filter,csv,fees,feeCsv,labels,types,stages,total,distinct});
 })();
 if(typeof module!=="undefined")module.exports=demoFinance;

@@ -77,3 +77,27 @@ summary{cursor:pointer}
 .g-kpis .metric-value{font-size:clamp(15px,4.1vw,21px)}
 }
 @media print{#g-open,#g-export,.g-tools,.g-period{display:none!important}}
+
+/* Fee evidence and daily reporting */
+.g-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+.g-kpis .metric-value{font-size:clamp(17px,1.55vw,27px)}
+.g-kpis article:nth-child(4){background:#e1f5ec;border-color:#9bd1ba}
+.g-kpis article:nth-child(4) :is(.metric-value,.metric-label){color:#105c47}
+.fee-key,.fee-line,.fee-track{display:flex;align-items:center;gap:14px}
+.fee-key{font-size:12px;color:#425f59;margin:5px 0 14px}
+.fee-key span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.fee-line{font-size:13px;margin:9px 0;font-variant-numeric:tabular-nums}
+.fee-line b{min-width:108px;text-align:right}
+.fee-line em{color:#87520a;font-style:normal}
+.fee-track{flex:1;height:12px;border-radius:5px;overflow:hidden;background:#edf2ef;gap:0}
+.fee-track i{height:100%}
+.fee-track i:first-child,.fee-key span:first-child:before{background:#158567}
+.fee-track i:last-child,.fee-key span:last-child:before{background:#e5a331}
+.fee-summary{background:#f6f9f7;padding:8px 15px;border-radius:12px;align-self:center}
+.fee-summary .line-item{flex-wrap:wrap}
+.fee-summary .line-item:nth-child(2){color:#12644d;font-weight:700}
+#fee-details summary{padding:14px 0;color:#12644d;font-weight:700}
+@media(max-width:1220px){.g-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:860px){.g-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.g-kpis article:nth-child(4){grid-column:1/-1;grid-row:1}.fee-line{gap:6px;font-size:12px}}
+@media(max-width:425px){.g-kpis .metric-value{font-size:15px}.g-kpis article:nth-child(4) .metric-value{font-size:22px}}
+@media print{#fee-export{display:none!important}}
