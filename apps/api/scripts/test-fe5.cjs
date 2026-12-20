@@ -1,0 +1,225 @@
+"use strict";
+const { Client } = require("pg");
+const { randomUUID, randomBytes, createHash } = require("node:crypto");
+const { spawnSync } = require("node:child_process");
+const { once } = require("node:events");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const WebSocket = require("ws");
+const sleep = require("node:timers/promises").setTimeout;
+const id = () => randomBytes(20).toString("hex");
+const runDocker = (...args) => {
+  const p = spawnSync("docker", args, { encoding: "utf8", timeout: 180000 });
+  if (p.status !== 0)
+    throw Error(
+      "Docker " +
+        args[0] +
+        ": " +
+        String(p.stderr || p.error?.code).replace(/[0-9a-f]{40}/g, "[hidden]"),
+    );
+  return p.stdout.trim();
+};
+async function suite(port, password, browser) {
+  assert.match(String(port), /^\d+$/);
+  const dbName = "chat_" + randomUUID().replaceAll("-", "");
+  const url = "postgresql://postgres:" + encodeURIComponent(password) + "@127.0.0.1:" + port + "/";
+  const admin = new Client({ connectionString: url + "postgres" });
+  const db = new Client({ connectionString: url + dbName });
+  let app;
+  await admin.connect();
+  await admin.query("CREATE DATABASE " + dbName);
+  try {
+    await db.connect();
+    const dir = path.resolve(__dirname, "../db/migrations");
+    for (const name of fs
+      .readdirSync(dir)
+      .sort()
+      .filter((n) => /^(000[1-9]|0011|0012)_/.test(n)))
+      await db.query(fs.readFileSync(path.join(dir, name), "utf8"));
+    const keys = [];
+    for (let i = 0; i < 4; i++) {
+      const user = randomUUID(),
+        token = id();
+      keys.push({ user, token });
+      await db.query("INSERT INTO principals(id,access_level) VALUES($1,$2)", [
+        user,
+        i === 3 ? "ADMIN" : "USER",
+      ]);
+      await db.query(
+        "INSERT INTO browser_sessions(principal_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+        [user, createHash("sha256").update(token).digest("hex")],
+      );
+    }
+    const seed = async (code) => {
+      const room = randomUUID();
+      await db.query(
+        "INSERT INTO rooms(id,code,creator_principal_id,amount,terms,setup_expires_at) VALUES($1,$2,$3,1,'{}',now()+interval '1 hour')",
+        [room, code, keys[0].user],
+      );
+      for (const i of [0, 1])
+        await db.query(
+          "INSERT INTO room_participants(room_id,principal_id,role,display_name,phone_number,terms_accepted_at) VALUES($1,$2,$3,'sample','demo',now())",
+          [room, keys[i].user, i ? "SELLER" : "BUYER"],
+        );
+      return room;
+    };
+    const old = await seed("LP-TEST1");
+    await db.query(fs.readFileSync(path.join(dir, "0020_room_chat.sql"), "utf8"));
+    const room = await seed("LP-TEST2");
+    Object.assign(process.env, {
+      NODE_ENV: "test",
+      DATABASE_URL: url + dbName,
+      FRONTEND_ORIGIN: "http://127.0.0.1:3000",
+    });
+    const { NestFactory } = require("@nestjs/core");
+    app = await NestFactory.create(require("../dist/app.module").AppModule, {
+      logger: false,
+      abortOnError: false,
+    });
+    app.use(require("cookie-parser")());
+    app.setGlobalPrefix("api/v1");
+    await app.listen(0, "127.0.0.1");
+    const root = await app.getUrl(),
+      base = root + "/api/v1/rooms/room_" + room;
+    process.env.FRONTEND_ORIGIN = root;
+    const cookie = (i) => "escrow_session=" + keys[i].token;
+    async function call(i, route, status = 200, body) {
+      const r = await fetch(base + "/" + route, {
+        method: body ? "POST" : "GET",
+        headers: { cookie: i < 0 ? "" : cookie(i), "Content-Type": "application/json" },
+        body: body && JSON.stringify(body),
+      });
+      assert.equal(r.status, status, route + " returned " + r.status);
+      return r.json();
+    }
+    for (const [i, status] of [
+      [-1, 401],
+      [2, 404],
+      [3, 403],
+    ])
+      await call(i, "timeline", status);
+    assert.equal((await call(0, "timeline")).items.length, 5);
+    assert.equal((await db.query("SELECT * FROM room_timeline WHERE room_id=$1", [old])).rows.length, 5);
+    const connect = (i, origin = root) =>
+      new WebSocket(base.replace("http:", "ws:") + "/live", {
+        origin,
+        headers: { cookie: cookie(i) },
+        handshakeTimeout: 3000,
+      });
+    for (const [i, origin] of [
+      [2, root],
+      [0, "https://invalid.example"],
+      [3, root],
+    ]) {
+      await assert.rejects(once(connect(i, origin), "open"), /403/);
+    }
+    const ws = connect(1);
+    await once(ws, "open");
+    assert.equal((await call(0, "timeline")).online, true);
+    const msg = { clientId: randomUUID(), text: "Xin chào <b>test</b>" };
+    for (const bad of [
+      { ...msg, kind: "CREATED" },
+      { ...msg, text: " " },
+      { ...msg, text: "x".repeat(1001) },
+    ])
+      await call(0, "messages", 400, bad);
+    await call(1, "mail-preview", 201, { enabled: true });
+    await call(2, "mail-preview", 404, { enabled: true });
+    const signal = once(ws, "message", { signal: AbortSignal.timeout(4000) });
+    const sent = await Promise.all(Array.from({ length: 8 }, () => call(0, "messages", 201, msg)));
+    assert.equal(String((await signal)[0]), "refresh");
+    assert.ok(sent.every((m) => m.seq === 6));
+    await call(0, "messages", 409, { ...msg, text: "Khác" });
+    assert.equal((await call(1, "timeline?after=5")).unread, 1);
+    assert.deepEqual((await call(1, "timeline")).preview, { enabled: true, lastSeq: 6 });
+    assert.deepEqual((await call(0, "timeline")).preview, { enabled: false, lastSeq: null });
+    await call(1, "mail-preview", 201, { enabled: false });
+    assert.equal((await call(1, "timeline")).preview.lastSeq, null);
+    await call(1, "receipts", 400, { received: 7, seen: 7 });
+    for (const seen of [0, 6, 3]) await call(1, "receipts", 201, { received: 6, seen });
+    assert.equal((await call(0, "timeline")).peerSeen, 6);
+    assert.equal((await call(1, "timeline")).unread, 0);
+    await Promise.all(
+      Array.from({ length: 9 }, () => call(0, "messages", 201, { ...msg, clientId: randomUUID() })),
+    );
+    await call(0, "messages", 429, { ...msg, clientId: randomUUID() });
+    await assert.rejects(db.query("TRUNCATE room_timeline"), { code: "0A000" });
+    for (const query of [
+      "DELETE FROM room_timeline",
+      "TRUNCATE room_timeline CASCADE",
+      "UPDATE room_timeline SET body='x'",
+    ])
+      await assert.rejects(db.query(query), { code: "23514" });
+    await db.query("UPDATE rooms SET status='CANCELLED' WHERE id=$1", [room]);
+    await call(1, "messages", 409, msg);
+    assert.equal((await call(1, "timeline")).items.at(-1).kind, "STATUS");
+    await db.query("UPDATE browser_sessions SET revoked_at=now() WHERE principal_id=$1", [keys[1].user]);
+    await call(1, "timeline", 401);
+    assert.equal((await once(ws, "close", { signal: AbortSignal.timeout(20000) }))[0], 1008);
+    await db.query("UPDATE browser_sessions SET revoked_at=NULL WHERE principal_id=$1", [keys[1].user]);
+    for (let i = 0; i < 52; i++)
+      await db.query("UPDATE rooms SET status=$1 WHERE id=$2", [
+        i % 2 ? "WAITING_FOR_PARTICIPANT" : "TERMS_PENDING",
+        old,
+      ]);
+    const history = async (suffix) =>
+      (
+        await fetch(base.replace(room, old) + "/timeline" + suffix, { headers: { cookie: cookie(0) } })
+      ).json();
+    const latest = await history("");
+    assert.equal(latest.items.length, 50);
+    assert.equal((await history("?before=" + latest.items[0].seq)).items.length, 7);
+    assert.equal((await history("?after=50")).items.length, 7);
+    console.log(
+      "PASS FE5 API + SQL: bot, backfill, paging, identity, replay, rate limit, receipts, WebSocket, session revocation",
+    );
+    if (browser) {
+      const cookies = keys.slice(0, 2).map((k) => k.token);
+      await browser({ root, room: "room_" + old, cookies });
+      if (process.argv.includes("--demo"))
+        await browser({ root, room: "room_" + (await seed("LP-TEST3")), cookies, demo: true });
+    }
+  } finally {
+    if (app) await app.close();
+    await db.end();
+    await admin.query("DROP DATABASE " + dbName);
+    await admin.end();
+  }
+}
+async function main() {
+  const name = "fe5-" + id(),
+    password = id();
+  runDocker(
+    "run",
+    "-d",
+    "--rm",
+    "--name",
+    name,
+    "-p",
+    "127.0.0.1::5432",
+    "-e",
+    "POSTGRES_PASSWORD=" + password,
+    "postgres:18",
+  );
+  try {
+    const port = runDocker("port", name, "5432/tcp").match(/^127\.0\.0\.1:(\d+)$/)?.[1];
+    for (let n = 0; n < 60; n++) {
+      if (
+        spawnSync("docker", ["exec", name, "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"])
+          .status === 0
+      )
+        break;
+      await sleep(1000);
+    }
+    await suite(port, password, require("./fe5-browser.cjs"));
+  } finally {
+    runDocker("stop", name);
+  }
+}
+module.exports = { suite };
+if (require.main === module)
+  main().catch((e) => {
+    console.error(e.message);
+    process.exitCode = 1;
+  });

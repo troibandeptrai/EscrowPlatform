@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { RoomChatService } from "./room-chat.service";
+import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, Header, Req, UseGuards } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../common/authenticated-request";
 import { createRoomSchema } from "./create-room.dto";
 import { RoomMembershipGuard } from "./room-membership.guard";
@@ -92,8 +93,34 @@ export class RoomResourceController {
   constructor(
     private readonly rooms: RoomsService,
     private readonly adminAudit: AdminAuditService,
+    private readonly chat: RoomChatService,
     private readonly bankDestinations: BankDestinationService,
   ) {}
+
+  @Get("timeline")
+  @Header("Cache-Control","private, no-store")
+  @UseGuards(EndUserOnlyGuard)
+  timeline(@Param("roomId") room: string, @Req() req: AuthenticatedRequest, @Query() query: unknown) {
+    return this.chat.list(room, req.auth!.principalId, query);
+  }
+
+  @Post("messages")
+  @UseGuards(EndUserOnlyGuard)
+  send(@Param("roomId") room: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.chat.send(room, req.auth!.principalId, body);
+  }
+
+  @Post("mail-preview")
+  @UseGuards(EndUserOnlyGuard)
+  preference(@Param("roomId") room: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.chat.preference(room, req.auth!.principalId, body);
+  }
+
+  @Post("receipts")
+  @UseGuards(EndUserOnlyGuard)
+  receipt(@Param("roomId") room: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.chat.mark(room, req.auth!.principalId, body);
+  }
 
   @Get("bank-destination")
   @UseGuards(EndUserOnlyGuard)

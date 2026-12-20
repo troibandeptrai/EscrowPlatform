@@ -22,13 +22,13 @@ export function NotificationSettings() {
       <div className="page-stack">
         <SectionHeading
           eyebrow="Cập nhật giao dịch"
-          title="Thông báo Backend chưa được tích hợp"
-          description="Các cài đặt thông báo hiện tại chỉ thuộc prototype local."
+          title="Thông báo trong phòng"
+          description="Mở phòng và chọn Bật thông báo để nhận nhắc nhở khi tab chạy nền."
         />
         <Card className="card--md">
           <div className="notice notice--info">
             <Icon name="info" size={17}/>
-            <p>API mode chưa lưu notification preferences hoặc gửi thông báo qua Backend. Màn hình cài đặt local được khóa để tránh hiển thị trạng thái lưu không có thật.</p>
+            <p>Thông báo trình duyệt chỉ hoạt động khi tab phòng còn mở. Bản thử nghiệm có tùy chọn xem trước email theo phòng. Hệ thống chưa gửi email hoặc SMS.</p>
           </div>
           <Link href="/">Về trang chủ</Link>
         </Card>

@@ -1,0 +1,133 @@
+.panel {
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #dce6e1;
+  border-radius: 20px;
+  color: #132f2b;
+  overflow: hidden;
+  font:
+    14px/1.55 system-ui,
+    sans-serif;
+}
+.panel header,
+.panel footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.panel header {
+  padding: 18px 20px;
+  border-bottom: 1px solid #e2ebe6;
+}
+.panel h2 {
+  font-size: 17px;
+  margin: 0 0 3px;
+  font-weight: 650;
+}
+.panel small,
+.bot {
+  font-size: 12px;
+  color: #506760;
+}
+.panel button {
+  cursor: pointer;
+  border: 1px solid #d6e4dc;
+  padding: 8px 13px;
+  font: 600 13px system-ui;
+  border-radius: 10px;
+  color: #135e4a;
+  background: white;
+}
+.panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.panel button:hover:not(:disabled),
+.panel button[aria-pressed="true"] {
+  background: #e7f6ef;
+  color: #134d3c;
+}
+.panel > button {
+  display: block;
+  margin: 8px auto;
+}
+.feed {
+  height: clamp(265px, 45vh, 500px);
+  overflow-y: auto;
+  overflow-anchor: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #f7faf8;
+  padding: 18px;
+  overscroll-behavior: contain;
+}
+.feed > * {
+  flex: none;
+}
+.bot {
+  text-align: center;
+  margin: 2px 0;
+}
+.feed article {
+  width: fit-content;
+  max-width: 86%;
+  border: 1px solid #d6e4dc;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+.feed strong {
+  font-size: 12px;
+  color: #145940;
+}
+.feed p {
+  margin: 3px 0;
+  white-space: pre-wrap;
+}
+.mine {
+  align-self: flex-end;
+  background: #dbf2e7;
+  border-radius: 16px 16px 4px 16px;
+}
+.other {
+  align-self: flex-start;
+  background: white;
+  border-radius: 16px 16px 16px 4px;
+}
+.panel form,
+.panel > p {
+  padding: 14px 18px;
+  border-top: 1px solid #e2ebe6;
+}
+.panel textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  padding: 10px 12px;
+  border: 1px solid #c2d4cb;
+  border-radius: 12px;
+  background: white;
+  color: #132f2b;
+  resize: vertical;
+}
+.panel footer {
+  margin-top: 8px;
+}
+.panel footer button {
+  background: #14624d;
+  color: white;
+  padding: 10px 22px;
+}
+.panel [role="alert"] {
+  color: #962d23;
+}
+.mail {
+  font-size: 13px;
+  padding: 10px 18px;
+  color: #436258;
+}
+.mail summary {
+  cursor: pointer;
+}
