@@ -24,7 +24,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
     return (
       <div className="app-loading">
         <div className="loader-mark"><Icon name="shield-check" size={25}/></div>
-        <strong>Đang tải phòng từ Backend</strong>
+        <strong>Đang tải thông tin phòng</strong>
         <span>Đang xác minh quyền truy cập và đọc dữ liệu phòng…</span>
       </div>
     );
@@ -34,14 +34,14 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
     return (
       <div className="page-stack">
         <SectionHeading
-          eyebrow="Backend room"
+          eyebrow="Phòng giao dịch"
           title="Không thể mở phòng giao dịch"
-          description={error ?? "Backend không trả về dữ liệu phòng."}
+          description={error ?? "Chưa tải được thông tin phòng."}
         />
         <Card className="card--md">
           <div className="notice notice--danger">
             <Icon name="lock" size={17}/>
-            <p>Backend từ chối hoặc không tìm thấy phòng. Trang này không sử dụng dữ liệu local để thay thế.</p>
+            <p>Kiểm tra lại đường dẫn và quyền truy cập phòng của bạn.</p>
           </div>
           <div className="row">
             <Button variant="outline" onClick={() => void reload()}>Thử lại</Button>
@@ -59,14 +59,14 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
       <div className="page-breadcrumb">
         <Link href="/">Trang chủ</Link>
         <Icon name="arrow-right" size={12}/>
-        <span>{room.roomCode ?? room.roomId}</span>
+        <span>{room.roomCode ?? "Mã đã thu hồi"}</span>
       </div>
 
       <SectionHeading
         eyebrow="Phòng giao dịch"
         title={room.terms.title}
         description="Hai bên dùng chung một cuộc trò chuyện. Khi có tranh chấp, quản trị viên chỉ được quan sát."
-        action={<Badge tone={status.tone} dot>{status.label}</Badge>}
+        action={room.status === "COMPLETED" ? undefined : <Badge tone={status.tone} dot>{status.label}</Badge>}
       />
 
       <div className="workspace-grid">

@@ -23,6 +23,13 @@ module.exports = async ({ root, room, cookie, db }) => {
     assert.equal(res.status, body ? 201 : 200);
     return res.json();
   };
+  const detail = async (i, status = 200) => {
+    const res = await fetch(root + "/api/v1/rooms/" + room, { headers: { cookie: cookie(i) } });
+    assert.equal(res.status, status);
+    if (status === 200) assert.match(res.headers.get("cache-control") || "", /no-store/);
+    return res.json();
+  };
+  assert.equal((await detail(0)).completedAt, null);
   const start = await state();
   assert.equal(start.status, "WAITING_FOR_PAYMENT");
   assert.equal((await fetch(url)).status, 401);
@@ -55,10 +62,21 @@ module.exports = async ({ root, room, cookie, db }) => {
   assert.deepEqual(results.sort(), [204, 409]);
   assert.equal((await state()).status, "COMPLETED");
   const rows = await db.query(
-    "SELECT seq FROM room_timeline WHERE room_id=$1 AND kind='STATUS' AND body='COMPLETED'",
+    "SELECT seq,posted_at FROM room_timeline WHERE room_id=$1 AND kind='STATUS' AND body='COMPLETED'",
     [room.slice(5)],
   );
   assert.equal(rows.rowCount, 1);
+  for (const i of [0, 1]) {
+    const result = await detail(i);
+    assert.equal(result.completedAt, rows.rows[0].posted_at.toISOString());
+    assert.ok(Date.parse(result.completedAt) >= Date.parse(result.createdAt));
+    assert.equal(result.roomCode, null);
+  }
+  const denied = await detail(2, 404);
+  assert.equal(denied.completedAt, undefined);
+  console.log(
+    "PASS FE5J: authorized timestamp matches immutable event, private response, outsider denied",
+  );
   console.log(
     "PASS FE5H: session and role checks, dispute pause, stale consent, one terminal event under concurrent replies",
   );

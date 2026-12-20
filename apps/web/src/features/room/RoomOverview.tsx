@@ -40,7 +40,7 @@ export function RoomOverview({ room }: { room: ApiRoomDetail }) {
       </section>
       <section className={s.card}>
         <h2>Tiến trình phòng</h2>
-        <p className={stopped ? s.pause : s.state}>{ROOM_STATUS_META[room.status].label}</p>
+        {!complete && <p className={stopped ? s.pause : s.state}>{ROOM_STATUS_META[room.status].label}</p>}
         <ol aria-label="Các bước giao dịch">
           {steps.map((name, i) => {
             const done =
@@ -83,16 +83,17 @@ export function RoomOverview({ room }: { room: ApiRoomDetail }) {
         })}
         <details>
           <summary>Thông tin chi tiết</summary>
-          <p>Mã định danh · {room.roomId}</p>
           <p>Tạo lúc · {formatDateTime(room.createdAt)}</p>
-          <p>Hạn thiết lập · {formatDateTime(room.setupExpiresAt)}</p>
+          {["WAITING_FOR_PARTICIPANT", "TERMS_PENDING", "WAITING_FOR_PAYMENT"].includes(room.status) && (
+            <p>Hạn thiết lập · {formatDateTime(room.setupExpiresAt)}</p>
+          )}
           {room.participants.map((p) => (
             <p key={p.role}>
               {p.role === "BUYER" ? "Người mua" : "Người bán"} tham gia · {formatDateTime(p.joinedAt)}
             </p>
           ))}
           <p>
-            Dùng mã · {room.joinCodeClaimedAt ? formatDateTime(room.joinCodeClaimedAt) : "Chưa dùng"}
+            Sử dụng mã · {room.joinCodeClaimedAt ? formatDateTime(room.joinCodeClaimedAt) : "Chưa dùng"}
           </p>
           <p>
             Thu hồi mã · {room.codeReleasedAt ? formatDateTime(room.codeReleasedAt) : "Chưa thu hồi"}

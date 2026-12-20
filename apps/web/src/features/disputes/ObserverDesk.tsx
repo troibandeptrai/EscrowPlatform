@@ -90,7 +90,7 @@ export function ObserverDesk({ roomId }: { roomId?: string }) {
         aria-label="Tìm phòng tranh chấp"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
-        placeholder="Tìm theo mã phòng hoặc Room ID"
+        placeholder="Tìm theo mã hoặc định danh phòng"
       />
       {error && <p role="alert">{error}</p>}
       {!found.length && <p>Chưa có lời mời phù hợp.</p>}

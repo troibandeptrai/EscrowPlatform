@@ -207,6 +207,20 @@ export class RoomsService {
       throw new NotFoundException("Không tìm thấy phòng hoặc bạn không có quyền truy cập.");
     }
 
+    // Code release also happens for expiry and cancellation. Use only the completion event.
+    let completedAt: string | null = null;
+    if (room.status === "COMPLETED") {
+      const result = await this.database.db.execute<{ posted_at: Date | string }>(sql`
+        SELECT posted_at FROM room_timeline
+        WHERE room_id = ${roomId} AND kind = 'STATUS' AND body = 'COMPLETED'
+        ORDER BY seq DESC LIMIT 1
+      `);
+      const posted = result.rows[0]?.posted_at;
+      if (posted && new Date(posted).getTime() >= room.createdAt.getTime()) {
+        completedAt = new Date(posted).toISOString();
+      }
+    }
+
     const participants = await this.database.db.select({
       principalId: roomParticipants.principalId,
       role: roomParticipants.role,
@@ -251,6 +265,7 @@ export class RoomsService {
       setupExpiresAt: room.setupExpiresAt.toISOString(),
       joinCodeClaimedAt: room.joinCodeClaimedAt?.toISOString() ?? null,
       codeReleasedAt: room.codeReleasedAt?.toISOString() ?? null,
+      completedAt,
       participants: participantSummaries,
     };
   }

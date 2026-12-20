@@ -145,3 +145,20 @@
     font-size: 13px;
   }
 }
+.timing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+  padding: 14px 0;
+  border-block: 1px solid #ffffff38;
+}
+.timing dt {
+  font-size: 13px;
+  color: #c5ebd8;
+}
+.timing dd {
+  margin: 3px 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}

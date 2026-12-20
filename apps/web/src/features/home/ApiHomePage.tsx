@@ -47,9 +47,9 @@ export function ApiHomePage() {
     <div className="page-stack">
       {accessLevel==="ADMIN" && <ObserverDesk />}
       <SectionHeading
-        eyebrow="Dữ liệu Backend"
+        eyebrow="Phòng giao dịch"
         title="Không gian giao dịch của bạn"
-        description="Danh sách lấy từ PostgreSQL thông qua phiên danh tính hiện tại. Room ID và trạng thái do Backend quản lý."
+        description="Theo dõi các phòng bạn đã tham gia và xem lại lịch sử giao dịch."
         action={
           <Button
             variant="outline"
@@ -68,7 +68,7 @@ export function ApiHomePage() {
           <div className="action-hub__icon"><Icon name="plus" size={22}/></div>
           <div>
             <h2>Bắt đầu giao dịch mới</h2>
-            <p>Backend sẽ cấp Room ID và Room Code sau khi lưu phòng thành công.</p>
+            <p>Sau khi tạo phòng, bạn sẽ nhận được mã để mời người còn lại.</p>
             <Link className="button button--outline button--md" href="/create">
               Tạo giao dịch <Icon name="arrow-right" size={16}/>
             </Link>
@@ -78,7 +78,7 @@ export function ApiHomePage() {
           <div>
             <div className="action-hub__icon"><Icon name="log-in" size={17}/></div>
             <h3>Tham gia giao dịch</h3>
-            <p>Nhập Room Code để xem trước điều kiện và xác nhận tham gia.</p>
+            <p>Nhập mã phòng để xem trước điều khoản và xác nhận tham gia.</p>
           </div>
           <Link className="text-link" href="/join">Mở trang tham gia <Icon name="arrow-up-right" size={13}/></Link>
         </div>
@@ -144,14 +144,14 @@ export function ApiHomePage() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Tìm theo mã, Room ID hoặc tên giao dịch"
+              placeholder="Tìm theo mã phòng hoặc tên giao dịch"
               aria-label="Tìm phòng"
             />
           </label>
         </div>
 
         {loading ? (
-          <div className="empty-state"><Icon name="activity" size={26}/><strong>Đang tải phòng từ Backend…</strong></div>
+          <div className="empty-state"><Icon name="activity" size={26}/><strong>Đang tải danh sách phòng…</strong></div>
         ) : filteredRooms.length > 0 ? (
           <div className="transaction-grid">
             {filteredRooms.map((room) => {
@@ -169,7 +169,7 @@ export function ApiHomePage() {
                       <span className="transaction-card__icon"><Icon name="file" size={17}/></span>
                       <span>
                         <strong>{room.terms.title}</strong>
-                        <small>{room.roomCode ?? "Room Code đã thu hồi"} · {roleLabel}</small>
+                        <small>{room.roomCode ?? "Mã đã thu hồi"} · {roleLabel}</small>
                       </span>
                     </div>
                     <Badge tone={status.tone} dot>{status.label}</Badge>
@@ -183,7 +183,7 @@ export function ApiHomePage() {
                     {room.codeReleasedAt && <span><Icon name="file" size={12}/>Lưu trữ</span>}
                   </div>
                   <div className="transaction-card__bottom">
-                    <span className="fine-print">Dữ liệu Backend</span>
+                    <span className="fine-print">Phòng giao dịch</span>
                     <span className="transaction-card__action">Mở phòng <Icon name="arrow-right" size={13}/></span>
                   </div>
                 </Link>
@@ -194,7 +194,7 @@ export function ApiHomePage() {
           <div className="empty-state">
             <Icon name="package" size={28}/>
             <strong>{rooms.length === 0 ? "Bạn chưa có phòng giao dịch" : "Không tìm thấy phòng"}</strong>
-            <span>{rooms.length === 0 ? "Tạo phòng đầu tiên hoặc tham gia bằng Room Code." : "Thử thay đổi bộ lọc hoặc nội dung tìm kiếm."}</span>
+            <span>{rooms.length === 0 ? "Tạo phòng đầu tiên hoặc tham gia bằng mã phòng." : "Thử thay đổi bộ lọc hoặc nội dung tìm kiếm."}</span>
             {rooms.length === 0 && <Link className="button button--outline button--md" href="/create">Tạo phòng</Link>}
             {rooms.length > 0 && <Button variant="outline" size="sm" onClick={() => { setSearch(""); setFilter("ALL"); }}>Xóa bộ lọc</Button>}
           </div>

@@ -1,4 +1,4 @@
-import json, os, sys
+import json, os, sys, re
 from playwright.sync_api import sync_playwright, expect
 
 data = json.load(sys.stdin)
@@ -169,8 +169,19 @@ with sync_playwright() as p:
     switch(buyer,"Từ chối")
     switch(buyer,"Đề nghị hoàn tất")
     switch(seller,"Đồng ý hoàn tất")
+    close_times=[]
     for who in (buyer,seller):
-        expect(who.get_by_text("Hai bên đã xác nhận kết thúc phòng mẫu.", exact=True)).to_be_visible(timeout=9500)
+        result=who.get_by_role("region",name="Kết quả phòng")
+        expect(result).to_be_visible(timeout=9500)
+        expect(result.get_by_role("heading",name="Giao dịch đã hoàn tất")).to_have_count(1)
+        expect(who.get_by_text("Hai bên đã xác nhận kết thúc phòng mẫu.", exact=True)).to_have_count(0)
+        expect(result.get_by_text("Tổng thời gian giao dịch")).to_be_visible()
+        expect(result.locator("dd").last).to_have_text(re.compile(r".*(giây|phút|giờ|ngày)$"))
+        close_times.append(result.locator("time").get_attribute("datetime"))
+        who.get_by_text("Thông tin chi tiết",exact=True).click()
+        expect(who.locator("body")).not_to_contain_text("Hạn thiết lập")
+        expect(who.locator("body")).not_to_contain_text(re.compile(r"room_[0-9a-f-]{36}"))
+        expect(who.get_by_text("Mã đã thu hồi",exact=True)).to_be_visible()
         switch(who,"Trao đổi")
         expect(who.get_by_text("Phòng đã đóng · Chỉ xem lịch sử")).to_be_visible(timeout=9500)
         expect(who.get_by_role("textbox")).to_have_count(0)
@@ -184,8 +195,10 @@ with sync_playwright() as p:
         expect(events).not_to_contain_text("Ghi chú mẫu riêng")
         expect(who.get_by_role("textbox")).to_have_count(0)
         assert who.evaluate("document.body.scrollWidth <= innerWidth")
+    assert close_times[0] and close_times[0]==close_times[1]
     buyer.reload()
-    expect(buyer.get_by_text("Hai bên đã xác nhận kết thúc phòng mẫu.",exact=True)).to_be_visible()
+    expect(buyer.get_by_role("region",name="Kết quả phòng").locator("time")).to_have_attribute("datetime",close_times[0])
+    print("PASS FE5J: one result, stable completion time across roles and reload, elapsed duration, no internal ID or setup deadline")
     expect(buyer.get_by_role("region",name="Kết quả phòng")).to_be_visible()
     print("PASS FE5I: shared overview, stepper, unread notice, event-only history, closed room and responsive layout")
     print("PASS FE5H browser: restored waiting state, sample step, decline, reverse request, consent, read-only history and reload")

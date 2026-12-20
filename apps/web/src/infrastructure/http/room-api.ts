@@ -34,7 +34,7 @@ function isoDate(value: unknown, label: string): string {
   const result = requiredString(value, label);
 
   if (!Number.isFinite(Date.parse(result))) {
-    throw new Error(`Backend trả về ${label} không phải ISO date hợp lệ.`);
+    throw new Error(`Máy chủ trả về ${label} không phải ISO date hợp lệ.`);
   }
 
   return result;
@@ -47,7 +47,7 @@ function nullableIsoDate(value: unknown, label: string): string | null {
 
 function roomStatus(value: unknown): RoomStatus {
   if (typeof value !== "string" || !ROOM_STATUSES.has(value as RoomStatus)) {
-    throw new Error("Backend trả về trạng thái phòng không được hỗ trợ.");
+    throw new Error("Máy chủ trả về trạng thái phòng không được hỗ trợ.");
   }
 
   return value as RoomStatus;
@@ -59,7 +59,7 @@ function roomAmount(value: unknown): number {
     || !Number.isSafeInteger(value)
     || value <= 0
   ) {
-    throw new Error("Backend trả về số tiền giao dịch không hợp lệ.");
+    throw new Error("Máy chủ trả về số tiền giao dịch không hợp lệ.");
   }
 
   return value;
@@ -69,7 +69,7 @@ function roomCode(value: unknown): string | null {
   if (value === null) return null;
 
   if (typeof value !== "string" || !ROOM_CODE_PATTERN.test(value)) {
-    throw new Error("Backend trả về Room Code không hợp lệ.");
+    throw new Error("Máy chủ trả về Room Code không hợp lệ.");
   }
 
   return value;
@@ -86,12 +86,12 @@ function parseRoomSummary(value: unknown): ApiRoomSummary {
     && roleValue !== "BUYER"
     && roleValue !== "SELLER"
   ) {
-    throw new Error("Backend trả về participant role không hợp lệ.");
+    throw new Error("Máy chủ trả về participant role không hợp lệ.");
   }
 
   const roomId = requiredString(record.roomId, "roomId");
   if (!ROOM_ID_PATTERN.test(roomId)) {
-    throw new Error("Backend trả về Room ID không đúng định dạng.");
+    throw new Error("Máy chủ trả về Room ID không đúng định dạng.");
   }
 
   return {
@@ -122,7 +122,7 @@ function parseRoomDetail(value: unknown): ApiRoomDetail {
   });
 
   if (!Array.isArray(record.participants) || record.participants.length < 1 || record.participants.length > 2) {
-    throw new Error("Backend trả về danh sách thành viên không hợp lệ.");
+    throw new Error("Máy chủ trả về danh sách thành viên không hợp lệ.");
   }
 
   const participants: ApiRoomParticipant[] = record.participants.map((value, index) => {
@@ -130,15 +130,15 @@ function parseRoomDetail(value: unknown): ApiRoomDetail {
     const role = participant.role;
 
     if (role !== "BUYER" && role !== "SELLER") {
-      throw new Error("Backend trả về vai trò thành viên không hợp lệ.");
+      throw new Error("Máy chủ trả về vai trò thành viên không hợp lệ.");
     }
 
     if (typeof participant.isCurrentUser !== "boolean") {
-      throw new Error("Backend trả về cờ thành viên hiện tại không hợp lệ.");
+      throw new Error("Máy chủ trả về cờ thành viên hiện tại không hợp lệ.");
     }
 
     if (typeof participant.termsAccepted !== "boolean") {
-      throw new Error("Backend trả về trạng thái đồng ý điều kiện không hợp lệ.");
+      throw new Error("Máy chủ trả về trạng thái đồng ý điều khoản không hợp lệ.");
     }
 
     return {
@@ -152,11 +152,12 @@ function parseRoomDetail(value: unknown): ApiRoomDetail {
   });
 
   if (new Set(participants.map((participant) => participant.role)).size !== participants.length) {
-    throw new Error("Backend trả về thành viên trùng vai trò.");
+    throw new Error("Máy chủ trả về thành viên trùng vai trò.");
   }
 
   return {
     ...summary,
+    completedAt: summary.status === "COMPLETED" ? nullableIsoDate(record.completedAt, "completedAt") : null,
     participants,
   };
 }
@@ -166,7 +167,7 @@ function parseCreatedRoom(value: unknown): ApiCreatedRoom {
   const roomId = requiredString(record.roomId, "roomId");
 
   if (!ROOM_ID_PATTERN.test(roomId)) {
-    throw new Error("Backend trả về Room ID không đúng định dạng.");
+    throw new Error("Máy chủ trả về Room ID không đúng định dạng.");
   }
 
   const code = roomCode(record.roomCode);
@@ -195,7 +196,7 @@ class RoomApi {
     const result = await apiClient.get<unknown>("/rooms");
 
     if (!Array.isArray(result)) {
-      throw new Error("Backend trả về danh sách phòng không hợp lệ.");
+      throw new Error("Máy chủ trả về danh sách phòng không hợp lệ.");
     }
 
     return result.map(parseRoomSummary);

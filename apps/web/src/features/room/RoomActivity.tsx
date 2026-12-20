@@ -5,6 +5,7 @@ import type { ApiRoomDetail } from "@/domain/api-room";
 import { ROOM_STATUS_META } from "@/domain/rules";
 import { DisputePanel } from "../disputes/DisputePanel";
 import { RoomChat } from "./RoomChat";
+import { completionSummary } from "./completionSummary";
 import styles from "./RoomActivity.module.css";
 
 const views = ["Trao đổi", "Điều khoản", "Thanh toán", "Hoạt động"] as const;
@@ -18,6 +19,7 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
   const terms = room.terms;
   const status = ROOM_STATUS_META[room.status].label;
   const closed = ["COMPLETED", "EXPIRED", "CANCELLED"].includes(room.status);
+  const timing = completionSummary(room.createdAt, room.completedAt);
   const paymentText =
     room.status === "DISPUTED"
       ? "Hai bên có thể tiếp tục trao đổi trong phòng."
@@ -36,12 +38,29 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
     <div className={styles.activity}>
       {closed && (
         <section className={styles.finish} aria-label="Kết quả phòng">
-          <small>{room.status === "COMPLETED" ? "ĐÃ HOÀN TẤT" : "ĐÃ ĐÓNG"}</small>
+          <small>KẾT QUẢ PHÒNG</small>
           <h2>{room.status === "COMPLETED" ? "Giao dịch đã hoàn tất" : status}</h2>
           <p>
             {terms.title} · {room.amount.toLocaleString("vi-VN")} ₫
           </p>
-          <p>Lịch sử trao đổi và điều khoản được giữ lại để xem.</p>
+          {room.status === "COMPLETED" &&
+            (timing ? (
+              <dl className={styles.timing}>
+                <div>
+                  <dt>Hoàn tất lúc</dt>
+                  <dd>
+                    <time dateTime={timing.iso}>{timing.label}</time>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Tổng thời gian giao dịch</dt>
+                  <dd>{timing.duration}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p>Chưa có dữ liệu về thời điểm hoàn tất.</p>
+            ))}
+          <p>Bạn có thể xem lại tin nhắn và điều khoản đã đồng ý.</p>
           <button type="button" onClick={() => setView("Hoạt động")}>
             Xem lịch sử hoạt động →
           </button>
@@ -76,7 +95,7 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
           <span role="status">{unread} tin chưa đọc · Xem trao đổi</span>
         </button>
       )}
-      {room.status !== "WAITING_FOR_PAYMENT" && demoStep}
+      {!closed && room.status !== "WAITING_FOR_PAYMENT" && demoStep}
       {!closed && room.participants.length === 2 && <DisputePanel role={role} roomId={room.roomId} />}
       <div hidden={view !== "Trao đổi" && view !== "Hoạt động"}>
         <RoomChat

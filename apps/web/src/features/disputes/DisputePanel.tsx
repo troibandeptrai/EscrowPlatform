@@ -30,6 +30,7 @@ type State = {
 };
 export const stamp = (ts: string) =>
   new Date(ts).toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
