@@ -1,13 +1,14 @@
-name: FE-4E.4 demo regression
+name: FE-4E.4, FE-4F and FE-4G demo regression
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'feat/fe4e*']
+    branches: [main, 'feat/fe4e*', 'feat/fe4f*', 'feat/fe4g*']
     paths:
       - '.github/workflows/fe4e4-demo.yml'
       - 'apps/api/scripts/**'
       - 'apps/web/public/admin-demo/**'
       - 'scripts/Verify-FE4E2-Admin-Demo.py'
+      - 'scripts/Verify-FE4G.cjs'
       - 'apps/api/package.json'
       - 'pnpm-lock.yaml'
   pull_request:
@@ -16,6 +17,7 @@ on:
       - 'apps/api/scripts/**'
       - 'apps/web/public/admin-demo/**'
       - 'scripts/Verify-FE4E2-Admin-Demo.py'
+      - 'scripts/Verify-FE4G.cjs'
       - 'apps/api/package.json'
       - 'pnpm-lock.yaml'
 permissions:
@@ -34,7 +36,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check FE-4G sample reports
+        run: node scripts/Verify-FE4G.cjs
       - name: Install test dependencies
+        id: dependencies
         run: |
           npm install --global pnpm@10.0.0
           pnpm --filter @escrow/api install --frozen-lockfile --ignore-scripts
@@ -42,6 +47,9 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Run both demos with disposable PostgreSQL
         run: node apps/api/scripts/fe4e4-demo/phase2.cjs --run-browser
+      - name: Run FE-4F isolated API, security and browser tests
+        if: always() && !cancelled() && steps.dependencies.outcome == 'success'
+        run: node apps/api/scripts/fe4f-demo/run.cjs --browser
       - name: Summarize checks
         if: always()
         run: |

@@ -1,5 +1,9 @@
 # LowPay / EscrowPlatform — FE-4E Refund Workflow
 
+## Rà soát ngày 20/12/2026
+
+Khi hai bên đồng ý hoàn tiền, người mua nhận lại giá trị giao dịch. LowPay giữ lại phí trung gian đã thu. Phí chờ xác minh chưa tính vào phí đã thu. Chưa xác lập doanh thu kế toán. Xem [kết quả kiểm thử và các phần còn mở của FE-4](FE4_MASTER_REVIEW_2026-12-20.md).
+
 **Ngày:** 2026-12-14  
 **Baseline:** `main` tại merge commit `f6fb824f15f14a9f874915f26e5c939602af56e9` (PR #14 / FE-4D).  
 **Branch dự kiến:** `feat/fe4e-refund-workflow`  

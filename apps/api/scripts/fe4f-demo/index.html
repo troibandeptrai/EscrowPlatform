@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đối chiếu hồ sơ · LowPay</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header><div class="wrap bar"><strong><i>LP</i> LowPay</strong><span class="demo">Mô phỏng</span>
+<span id="role"></span><button id="exit" hidden>Thoát</button></div></header>
+<main class="wrap">
+<small>QUẢN TRỊ &nbsp; / &nbsp; FE-4F</small>
+<h1>Đối chiếu hồ sơ</h1>
+<p>Dữ liệu người bán giả lập. Các thao tác chỉ ghi nhận kết quả kiểm tra tài liệu.</p>
+<form id="login" class="card" autocomplete="off">
+<h2>Mở phiên làm việc</h2>
+<label for="code">Mã vai trò từ PowerShell</label>
+<input id="code" type="password" autocomplete="off" maxlength="100" required placeholder="Dán mã hoặc cả dòng Local code">
+<button class="primary">Đăng nhập</button>
+<p>Mỗi tab dùng một vai trò. Mã chỉ được giữ trong bộ nhớ của tab.</p>
+</form>
+<div id="message" role="status" hidden></div>
+<div id="work" hidden>
+<section id="stats" aria-label="Thống kê toàn bộ hồ sơ"></section>
+<div class="tools">
+<input type="search" id="search" aria-label="Tìm hồ sơ" placeholder="Tìm mã hồ sơ hoặc mã phòng">
+<select id="filter" aria-label="Lọc trạng thái"></select>
+<button id="refresh">Tải lại</button>
+</div>
+<div class="grid">
+<section class="card"><h2>Danh sách <span id="count"></span></h2><div id="list"></div></section>
+<section class="card" id="detail" aria-live="polite" tabindex="-1"></section>
+</div>
+</div>
+</main>
+</body></html>
