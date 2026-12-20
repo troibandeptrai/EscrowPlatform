@@ -76,7 +76,9 @@ const demoFinance = (() => {
       refunded:entries.some(r=>r.refunded!=null)?total(entries,"refunded"):null};
   }
   function report(from,to){
-    if(!from||!to||from>to)throw Error("Invalid period");
+    const valid=date=>typeof date==="string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+      && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10)===date;
+    if(!valid(from)||!valid(to)||from>to)throw Error("Invalid period");
     const rows=all.filter(r=>r.date>=from&&r.date<=to);
     const start=opening+total(all.filter(r=>r.date<from),"ledger");
     const incoming=total(rows.filter(r=>r.ledger>0),"ledger");
@@ -112,7 +114,7 @@ const demoFinance = (() => {
       .map(value=>{
         if(value==null)return "";
         if(Number.isSafeInteger(value))return String(value);
-        if(!/^[a-z0-9][a-z0-9_-]*$/i.test(value))throw Error("Invalid demo export");
+        if(typeof value!=="string"||!/^[a-z0-9][a-z0-9_-]*$/i.test(value))throw Error("Invalid demo export");
         return value;
       }).join(","))].join("\r\n")+"\r\n";
   }

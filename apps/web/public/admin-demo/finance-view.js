@@ -1,12 +1,14 @@
 "use strict";
 const financeView=(()=>{
   const f=demoFinance, byId=id=>document.getElementById(id);
+  const policy="Khi hai bên đồng ý hoàn tiền, người mua nhận lại giá trị giao dịch. LowPay giữ lại phí trung gian đã thu.";
   const fmt=x=>x==null?"Chưa có":money(x);
   const pairs=rows=>rows.map(([key,value])=>'<div class="line-item"><span>'+safe(key)+'</span><strong>'+safe(value)+'</strong></div>').join("");
   let from,to,audit;
   function reset(){from="2026-12-12";to="2026-12-18";audit=[];}
   reset();
   function record(action,count){
+    if(byId('admin-shell').hidden)return;
     audit.unshift({at:new Date().toLocaleTimeString("vi-VN"),action,count});
     audit.length=Math.min(audit.length,50);
     if(byId("g-audit"))byId("g-audit").innerHTML=trail();
@@ -43,7 +45,7 @@ const financeView=(()=>{
       '<details id="fee-details"><summary>Phí theo phòng · '+v.entries.length+' dòng</summary>'+
       '<div class="table-wrap"><table><thead><tr><th>Phòng</th><th>Ngày</th><th>Đã tính</th><th>Đã thu</th><th>Đã hoàn</th></tr></thead>'+
       '<tbody>'+details+'</tbody></table></div></details>'+
-      '<p class="sub">CSV phí gồm tất cả phòng có khoản thu trong kỳ. Ô trống là dữ liệu chưa xác nhận. Hoàn tiền giao dịch không đồng nghĩa với hoàn phí.</p></section>';
+      '<p class="sub">CSV phí gồm tất cả phòng có khoản thu trong kỳ. Ô trống là dữ liệu chưa xác nhận. '+policy+'</p></section>';
   }
   function breakdown(rows){
     const inflows=rows.filter(x=>x.type==="IN");
@@ -165,7 +167,7 @@ const financeView=(()=>{
     return '<div class="section">'+card("Đối soát dòng tiền mẫu",from+" → "+to+" · Dữ liệu giới hạn trong 12–18/12/2026",
       r.rows.length?pairs([["Tiền vào",money(r.incoming)],["Tiền ra",money(r.outgoing)],["Số dư cuối kỳ",fmt(r.end)],
         ["Phí trung gian đã thu",paidText(r.fees)],["Phí chờ xác minh",money(r.fees.pending)],
-        ["Phí đã hoàn",fmt(r.fees.refunded)],["Thừa / thiếu",money(r.extra)+" / "+money(r.short)],["Cần xem xét",r.issues+" dòng"]]):"<p>Không có dữ liệu trong kỳ.</p>",
+        ["Phí đã hoàn",fmt(r.fees.refunded)],["Quy tắc hoàn tiền",policy],["Thừa / thiếu",money(r.extra)+" / "+money(r.short)],["Cần xem xét",r.issues+" dòng"]]):"<p>Không có dữ liệu trong kỳ.</p>",
       '<button class="outline" id="g-open">Xem dòng tiền</button>')+'</div>';
   }
   function printed(){record("Yêu cầu in báo cáo",f.report(from,to).rows.length);}
