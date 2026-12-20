@@ -131,3 +131,29 @@
 .mail summary {
   cursor: pointer;
 }
+.panel[hidden] {
+  display: none;
+}
+.history {
+  max-height: 55vh;
+  overflow: auto;
+  padding: 0 20px;
+  margin: 0;
+  list-style: none;
+}
+.history li {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #e4eee9;
+  overflow-wrap: anywhere;
+}
+.history time {
+  font-size: 12px;
+  color: #526763;
+}
+.history strong {
+  font-weight: 550;
+}

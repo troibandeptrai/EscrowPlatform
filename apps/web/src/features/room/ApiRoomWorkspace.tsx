@@ -10,7 +10,7 @@ import { Icon } from "@/components/ui/Icon";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useApiRoom } from "@/features/rooms/useApiRooms";
 import { ROOM_STATUS_META } from "@/domain/rules";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { RoomOverview } from "./RoomOverview";
 import { BankDestinationPanel } from "@/features/room/BankDestinationPanel";
 
 interface ApiRoomWorkspaceProps {
@@ -54,10 +54,6 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
 
   const currentRole = room.participants.find((participant) => participant.isCurrentUser)?.role;
   const status = ROOM_STATUS_META[room.status];
-  const participantsByRole = new Map(
-    room.participants.map((participant) => [participant.role, participant] as const),
-  );
-
   return (
     <div className="page-stack">
       <div className="page-breadcrumb">
@@ -75,61 +71,13 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
 
       <div className="workspace-grid">
         <div className="stack">
-          <Card className="card--md">
-            <div className="panel-title">
-              <div><h2>Tổng quan giao dịch</h2><p>Thông tin của phòng hiện tại.</p></div>
-              <Badge tone="success">Đã kết nối</Badge>
-            </div>
-            <div className="room-amount">{formatMoney(room.amount)}</div>
-            <div className="summary-row"><span>Room ID</span><strong>{room.roomId}</strong></div>
-            <div className="summary-row"><span>Mã phòng</span><strong>{room.roomCode ?? "Đã thu hồi"}</strong></div>
-            <div className="summary-row"><span>Trạng thái</span><strong>{status.label}</strong></div>
-            <div className="summary-row"><span>Tạo lúc</span><strong>{formatDateTime(room.createdAt)}</strong></div>
-            <div className="summary-row"><span>Hết hạn thiết lập</span><strong>{formatDateTime(room.setupExpiresAt)}</strong></div>
-            <div className="summary-row"><span>Đã dùng mã lúc</span><strong>{room.joinCodeClaimedAt ? formatDateTime(room.joinCodeClaimedAt) : "Chưa dùng"}</strong></div>
-            <div className="summary-row"><span>Thu hồi mã</span><strong>{room.codeReleasedAt ? formatDateTime(room.codeReleasedAt) : "Chưa thu hồi"}</strong></div>
-          </Card>
-
-          <Card className="card--md">
-            <div className="panel-title">
-              <div><h2>Thành viên</h2><p>Người mua và người bán.</p></div>
-              <Badge tone={room.participants.length === 2 ? "success" : "warning"}>
-                {room.participants.length}/2 đã tham gia
-              </Badge>
-            </div>
-            <div className="participant-list">
-              {(["BUYER", "SELLER"] as const).map((role) => {
-                const member = participantsByRole.get(role);
-                const roleLabel = role === "BUYER" ? "Người mua" : "Người bán";
-
-                return (
-                  <div className="participant-item" key={role}>
-                    <span className="participant-avatar">
-                      {member?.displayName.slice(0, 1).toUpperCase() ?? (role === "BUYER" ? "M" : "B")}
-                    </span>
-                    <span className="participant-item__copy">
-                      <strong>{member?.displayName ?? `Chưa có ${roleLabel.toLowerCase()}`}</strong>
-                      <span>{roleLabel}{member?.isCurrentUser ? " · Bạn" : ""}</span>
-                      {member && <span>Tham gia lúc {formatDateTime(member.joinedAt)}</span>}
-                      {member && <span>{member.termsAccepted ? "Đã đồng ý điều kiện" : "Chưa đồng ý điều kiện"}</span>}
-                    </span>
-                    <span className="participant-item__right">
-                      {member
-                        ? <Badge tone="success">Đã tham gia</Badge>
-                        : <Badge tone="warning">Đang chờ</Badge>}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-
+          <RoomOverview room={room} />
           <BankDestinationPanel roomId={room.roomId} roomStatus={room.status} />
         </div>
 
         <div className="stack">
           <RoomActivity key={"activity-" + room.roomId + currentRole} room={room} />
-          {currentRole && room.participants.length === 2 && room.status !== "DISPUTED" && (
+          {currentRole && room.participants.length === 2 && !["DISPUTED","COMPLETED","EXPIRED","CANCELLED"].includes(room.status) && (
             <ResolutionPanel key={room.roomId + currentRole} roomId={room.roomId} role={currentRole} amount={room.amount} />
           )}
           <Button block variant="outline" onClick={() => void reload()}>

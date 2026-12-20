@@ -10,6 +10,8 @@ module.exports = async function check({ root, room, cookies, demo = false }) {
       loader: "tsx",
       contents: `
       import {createRoot} from 'react-dom/client';
+      import '../api/scripts/fe5i-demo.css';
+      import {RoomOverview} from './src/features/room/RoomOverview';
       import {DemoStep} from '../api/scripts/fe5h-panel.jsx';
       import {RoomActivity} from './src/features/room/RoomActivity';
       import {useApiRoom} from './src/features/rooms/useApiRooms';
@@ -19,12 +21,15 @@ module.exports = async function check({ root, room, cookies, demo = false }) {
         if (!room) return error ? <p role="alert">Không thể truy cập phòng.</p> : <p>Đang tải phòng…</p>;
         const role=room.participants.find(p=>p.isCurrentUser)?.role;
         if(!role) return <p role="alert">Không thể truy cập phòng.</p>;
-        return <main style={{maxWidth:820,margin:'auto'}}>
-          <header style={{padding:'14px 0',font:'bold 14px system-ui',color:'#134d3c'}}>LowPay · {room.roomCode} · {role==="BUYER"?"Người mua":"Người bán"} · Mô phỏng</header>
+        return <main className="lp-main">
+          <header className="lp-top"><b>LowPay</b><small>Mô phỏng</small><span>{role==="BUYER"?"Người mua":"Người bán"}</span></header>
+          <div className="lp-grid">
+          <RoomOverview room={room}/>
           <RoomActivity room={room} key={room.roomId+role} demoStep={<DemoStep room={room} role={role}/>}/>
+          </div>
         </main>
       }
-      createRoot(document.getElementById('root')).render(location.hash==="#2"?<ObserverDesk/>:<ParticipantRoom/>);`,
+      createRoot(document.getElementById('root')).render(location.hash==="#2"?<main className="lp-main"><header className="lp-top"><b>LowPay</b><small>Mô phỏng</small><span>Quản trị viên</span></header><ObserverDesk/></main>:<ParticipantRoom/>);`,
     },
     nodePaths: [path.join(web, "node_modules")],
     tsconfig: path.join(web, "tsconfig.json"),

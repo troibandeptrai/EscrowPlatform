@@ -23,7 +23,8 @@ const role = (r: string | null) => (r === "BUYER" ? "Người mua" : "Người b
 function bot(entry: Entry) {
   switch (entry.kind) {
     case "DEMO":
-    case "DISPUTE": return entry.body;
+    case "DISPUTE":
+      return entry.body;
     case "CREATED":
       return "Đã tạo phòng";
     case "JOINED":
@@ -43,7 +44,19 @@ const time = (date: string) =>
   });
 const denied = (e: unknown) => e instanceof ApiError && [401, 403, 404].includes(e.status);
 
-export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boolean }) {
+export function RoomChat({
+  roomId,
+  shown = true,
+  history = false,
+  onUnread,
+  closed = false,
+}: {
+  roomId: string;
+  shown?: boolean;
+  history?: boolean;
+  onUnread?: (count: number) => void;
+  closed?: boolean;
+}) {
   const base = "/rooms/" + encodeURIComponent(roomId);
   const [page, setPage] = useState<Page>();
   const [draft, setDraft] = useState("");
@@ -174,7 +187,8 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
       pending = false;
     async function mark() {
       if (stopped || pending) return;
-      const seen = shown && visible && document.hasFocus() && !document.hidden && pin.current ? latest : 0;
+      const seen =
+        shown && visible && document.hasFocus() && !document.hidden && pin.current ? latest : 0;
       if (sent >= seen) return;
       pending = true;
       try {
@@ -187,7 +201,15 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
       } finally {
         pending = false;
       }
-      if (seen === 0 && sent === 0 && shown && visible && document.hasFocus() && !document.hidden && pin.current)
+      if (
+        seen === 0 &&
+        sent === 0 &&
+        shown &&
+        visible &&
+        document.hasFocus() &&
+        !document.hidden &&
+        pin.current
+      )
         void mark();
     }
     ack.current = () => void mark();
@@ -214,7 +236,7 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
     setPaging(true);
     try {
       const p = await apiClient.get<Page>(base + "/timeline?before=" + first);
-      olderHeight.current = feed.current?.scrollHeight ?? 0;
+      olderHeight.current = shown ? (feed.current?.scrollHeight ?? 0) : 0;
       setPage((prev) => prev && { ...prev, more: p.more, items: p.items.concat(prev.items) });
     } catch (e) {
       if (denied(e)) setBlocked(true);
@@ -253,152 +275,192 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
     }
   }
 
+  const unread = blocked ? 0 : (page?.unread ?? 0);
+  useEffect(() => {
+    onUnread?.(unread);
+  }, [onUnread, unread]);
   if (blocked) return <p role="alert">Phiên hoặc quyền xem phòng đã hết. Hãy tải lại trang.</p>;
   return (
-    <section aria-label="Trao đổi trong phòng" className={styles.panel}>
-      <header>
-        <div>
-          <h2>Trao đổi trong phòng</h2>
-          <small>
-            {failed
-              ? "Mất kết nối · Đang thử lại"
-              : !live
-                ? "Đang đồng bộ định kỳ"
-                : page?.online
-                  ? "Bên kia đang trực tuyến"
-                  : "Đã kết nối · Bên kia ngoại tuyến"}
-          </small>
-        </div>
-        <button
-          type="button"
-          aria-pressed={alerts}
-          onClick={async () => {
-            if (alerts) {
-              notify.current = false;
-              setAlerts(false);
-              return;
-            }
-            try {
-              if ("Notification" in window && (await Notification.requestPermission()) === "granted") {
-                notify.current = true;
-                setAlerts(true);
-                setError("");
-                return;
-              }
-            } catch {}
-            setError("Không thể bật thông báo trên trình duyệt này.");
-          }}
-        >
-          {alerts ? "Tắt thông báo" : "Bật thông báo"}
-        </button>
-      </header>
-      {page?.more && (
-        <button type="button" onClick={older} disabled={paging}>
-          {paging ? "Đang tải…" : "Xem tin trước"}
-        </button>
-      )}
-      <div
-        className={styles.feed}
-        ref={feed}
-        role="log"
-        aria-label="Lịch sử phòng"
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          pin.current = el.scrollHeight - el.scrollTop - el.clientHeight < 12;
-          ack.current();
-        }}
-      >
-        {!page && <small>{failed ? "Chưa tải được lịch sử." : "Đang tải lịch sử…"}</small>}
-        {page?.items.map((m) =>
-          m.kind === "MESSAGE" ? (
-            <article key={m.seq} className={m.mine ? styles.mine : styles.other}>
-              <strong>{m.mine ? "Bạn" : role(m.role)}</strong>
-              <p>{m.body}</p>
-              <small>
-                {time(m.at)}
-                {m.mine &&
-                  " · " +
-                    (page.peerSeen >= m.seq
-                      ? "Đã đọc"
-                      : page.peerReceived >= m.seq
-                        ? "Đã nhận"
-                        : "Đã gửi")}
-              </small>
-            </article>
+    <>
+      {history && (
+        <section className={styles.panel} aria-label="Lịch sử hoạt động">
+          <header>
+            <h2>Hoạt động của phòng</h2>
+            <small>Mới nhất trước · Chỉ sự kiện hệ thống</small>
+          </header>
+          {!page ? (
+            <p>{failed ? "Chưa tải được hoạt động. Đang thử lại…" : "Đang tải hoạt động…"}</p>
           ) : (
-            <div key={m.seq} className={styles.bot}>
-              Hệ thống · {bot(m)} · {time(m.at)}
-            </div>
-          ),
-        )}
-      </div>
-      {!!page?.unread && (
-        <button
-          type="button"
-          onClick={() => {
-            const el = feed.current;
-            if (el) {
-              el.scrollTop = el.scrollHeight;
-              pin.current = true;
-              ack.current();
-            }
-          }}
-        >
-          {page.unread} tin chưa đọc · Về cuối ↓
-        </button>
+            <ol className={styles.history}>
+              {page.items
+                .filter((item) => item.kind !== "MESSAGE")
+                .reverse()
+                .map((item) => (
+                  <li key={item.seq}>
+                    <time dateTime={item.at}>{time(item.at)}</time>
+                    <strong>{bot(item)}</strong>
+                  </li>
+                ))}
+            </ol>
+          )}
+          {page && !page.items.some((item) => item.kind !== "MESSAGE") && (
+            <p>Chưa có sự kiện trong phần lịch sử đã tải.</p>
+          )}
+          {page?.more && (
+            <button type="button" onClick={older} disabled={paging}>
+              {paging ? "Đang tải…" : "Tải hoạt động trước"}
+            </button>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </section>
       )}
-      {page?.preview && (
-        <details className={styles.mail}>
-          <summary>Thông báo email mẫu · {page.preview.enabled ? "Đang bật" : "Đang tắt"}</summary>
-          <p>Chỉ xem trước trong phòng này. Không gửi email thật.</p>
+      <section hidden={!shown} aria-label="Trao đổi trong phòng" className={styles.panel}>
+        <header>
+          <div>
+            <h2>Trao đổi trong phòng</h2>
+            <small>
+              {failed
+                ? "Mất kết nối · Đang thử lại"
+                : !live
+                  ? "Đang đồng bộ định kỳ"
+                  : page?.online
+                    ? "Bên kia đang trực tuyến"
+                    : "Đã kết nối · Bên kia ngoại tuyến"}
+            </small>
+          </div>
           <button
             type="button"
+            aria-pressed={alerts}
             onClick={async () => {
+              if (alerts) {
+                notify.current = false;
+                setAlerts(false);
+                return;
+              }
               try {
-                await apiClient.post(base + "/mail-preview", { enabled: !page.preview?.enabled });
-                refresh.current();
-              } catch (e) {
-                if (denied(e)) setBlocked(true);
-                else setError("Chưa lưu được tùy chọn.");
+                if ("Notification" in window && (await Notification.requestPermission()) === "granted") {
+                  notify.current = true;
+                  setAlerts(true);
+                  setError("");
+                  return;
+                }
+              } catch {}
+              setError("Không thể bật thông báo trên trình duyệt này.");
+            }}
+          >
+            {alerts ? "Tắt thông báo" : "Bật thông báo"}
+          </button>
+        </header>
+        {page?.more && (
+          <button type="button" onClick={older} disabled={paging}>
+            {paging ? "Đang tải…" : "Xem tin trước"}
+          </button>
+        )}
+        <div
+          className={styles.feed}
+          ref={feed}
+          role="log"
+          aria-label="Lịch sử phòng"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            pin.current = el.scrollHeight - el.scrollTop - el.clientHeight < 12;
+            ack.current();
+          }}
+        >
+          {!page && <small>{failed ? "Chưa tải được lịch sử." : "Đang tải lịch sử…"}</small>}
+          {page?.items.map((m) =>
+            m.kind === "MESSAGE" ? (
+              <article key={m.seq} className={m.mine ? styles.mine : styles.other}>
+                <strong>{m.mine ? "Bạn" : role(m.role)}</strong>
+                <p>{m.body}</p>
+                <small>
+                  {time(m.at)}
+                  {m.mine &&
+                    " · " +
+                      (page.peerSeen >= m.seq
+                        ? "Đã đọc"
+                        : page.peerReceived >= m.seq
+                          ? "Đã nhận"
+                          : "Đã gửi")}
+                </small>
+              </article>
+            ) : (
+              <div key={m.seq} className={styles.bot}>
+                Hệ thống · {bot(m)} · {time(m.at)}
+              </div>
+            ),
+          )}
+        </div>
+        {!!page?.unread && (
+          <button
+            type="button"
+            onClick={() => {
+              const el = feed.current;
+              if (el) {
+                el.scrollTop = el.scrollHeight;
+                pin.current = true;
+                ack.current();
               }
             }}
           >
-            {page.preview.enabled ? "Tắt email mẫu" : "Bật email mẫu"}
+            {page.unread} tin chưa đọc · Về cuối ↓
           </button>
-          {page.preview.lastSeq && <p>Thư mẫu gần nhất · Bạn có tin nhắn mới. Mở LowPay để xem.</p>}
-        </details>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {page?.closed ? (
-        <p>Phòng đã đóng · Chỉ xem lịch sử</p>
-      ) : (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
-          }}
-        >
-          <textarea
-            aria-label="Tin nhắn"
-            rows={2}
-            maxLength={1000}
-            value={draft}
-            readOnly={sending}
-            placeholder="Nhập tin nhắn…"
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void send();
-              }
+        )}
+        {!closed && !page?.closed && page?.preview && (
+          <details className={styles.mail}>
+            <summary>Thông báo email mẫu · {page.preview.enabled ? "Đang bật" : "Đang tắt"}</summary>
+            <p>Chỉ xem trước trong phòng này. Không gửi email thật.</p>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await apiClient.post(base + "/mail-preview", { enabled: !page.preview?.enabled });
+                  refresh.current();
+                } catch (e) {
+                  if (denied(e)) setBlocked(true);
+                  else setError("Chưa lưu được tùy chọn.");
+                }
+              }}
+            >
+              {page.preview.enabled ? "Tắt email mẫu" : "Bật email mẫu"}
+            </button>
+            {page.preview.lastSeq && <p>Thư mẫu gần nhất · Bạn có tin nhắn mới. Mở LowPay để xem.</p>}
+          </details>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {closed || page?.closed ? (
+          <p>Phòng đã đóng · Chỉ xem lịch sử</p>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send();
             }}
-          />
-          <footer>
-            <small>Shift + Enter để xuống dòng · {draft.length}/1.000</small>
-            <button disabled={!page || !draft.trim() || sending}>{sending ? "Đang gửi…" : "Gửi"}</button>
-          </footer>
-        </form>
-      )}
-    </section>
+          >
+            <textarea
+              aria-label="Tin nhắn"
+              rows={2}
+              maxLength={1000}
+              value={draft}
+              readOnly={sending}
+              placeholder="Nhập tin nhắn…"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+            />
+            <footer>
+              <small>Shift + Enter để xuống dòng · {draft.length}/1.000</small>
+              <button disabled={!page || !draft.trim() || sending}>
+                {sending ? "Đang gửi…" : "Gửi"}
+              </button>
+            </footer>
+          </form>
+        )}
+      </section>
+    </>
   );
 }
