@@ -37,28 +37,30 @@ export class DisputesService {
    WHERE d.room_id=${room} ORDER BY d.opened_at DESC LIMIT 1`)
     ).rows[0];
   }
-  private async log(
-    tx: Tx,
-    id: string,
-    user: string,
-    kind: string,
-    body: string | null = null,
-    proposal: string | null = null,
-  ) {
+  private async log(tx: Tx, id: string, user: string, kind: string, body: string | null = null) {
     await tx.execute(
-      sql`INSERT INTO room_dispute_events(dispute_id,actor,kind,body,proposal) VALUES(${id},${user},${kind},${body},${proposal})`,
+      sql`INSERT INTO room_dispute_events(dispute_id,actor,kind,body) VALUES(${id},${user},${kind},${body})`,
     );
   }
   private async bot(tx: Tx, room: string, label: string) {
     await tx.execute(sql`INSERT INTO room_timeline(room_id,seq,kind,body)
     SELECT ${room},coalesce(max(seq),0)+1,'DISPUTE',${label} FROM room_timeline WHERE room_id=${room}`);
   }
+  private async roomInfo(tx: Tx, room: string) {
+    return (
+      await tx.execute(sql`SELECT code,status,created_at AS "createdAt", amount::text AS amount,
+    terms->>'title' AS title,terms->>'description' AS description,terms->>'additionalTerms' AS extra,
+    terms->>'deliveryConditions' AS conditions,
+    (SELECT count(*)::int FROM room_participants WHERE room_id=${room} AND is_active AND terms_accepted_at IS NOT NULL) AS accepted
+    FROM rooms WHERE id=${room}`)
+    ).rows[0];
+  }
   private async history(tx: Tx, id: string, admin = false) {
     return (
       await tx.execute(sql`SELECT e.id,e.kind,e.body,e.happened_at AS "at",p.role FROM room_dispute_events e
     JOIN room_disputes d ON d.id=e.dispute_id
     LEFT JOIN room_participants p ON p.room_id=d.room_id AND p.principal_id=e.actor
-    WHERE e.dispute_id=${id} AND (e.kind IN ('OPEN','INVITE','PROPOSE','DECLINE','ACCEPT','JOIN','LEAVE','TIMEOUT')
+    WHERE e.dispute_id=${id} AND (e.kind IN ('OPEN','INVITE','WITHDRAW','JOIN','LEAVE','TIMEOUT')
      OR (${admin} AND e.kind='NOTE')) ORDER BY e.ordinal`)
     ).rows;
   }
@@ -90,21 +92,17 @@ export class DisputesService {
       );
       if (!access.rows.length || auth.accessLevel !== "USER") throw new ForbiddenException();
       const d = await this.current(tx, room);
-      if (!d) return { dispute: null, eligible: available.includes(status) };
+      const info = await this.roomInfo(tx, room);
+      if (!d) return { info, dispute: null, eligible: available.includes(status) };
       await this.expire(tx, room, d.id, status !== "DISPUTED");
       const counts = await tx.execute(
         sql`SELECT count(*)::int AS total FROM dispute_observers WHERE dispute_id=${d.id}`,
       );
-      const prior =
-        await tx.execute(sql`SELECT old.id,old.opened_at AS "openedAt",old.reason,e.body AS agreement
-      FROM room_disputes old JOIN room_dispute_events a ON a.dispute_id=old.id AND a.kind='ACCEPT'
-      JOIN room_dispute_events e ON e.id=a.proposal
-      WHERE old.room_id=${room} AND old.id<>${d.id} AND old.closed_at IS NOT NULL ORDER BY old.opened_at DESC`);
       return {
-        prior: prior.rows,
+        info,
         dispute: d,
         eligible: available.includes(status),
-        events: await this.history(tx, d.id),
+
         observers: counts.rows[0].total,
       };
     });
@@ -128,9 +126,10 @@ export class DisputesService {
         if (!available.includes(status) || (d && !d.closed)) throw stale();
         const row = await tx.execute<{
           id: string;
-        }>(sql`INSERT INTO room_disputes(room_id,prior_status,opened_by,reason)
-      VALUES(${room},${status},${me.id},${cmd.text}) RETURNING id`);
+        }>(sql`INSERT INTO room_disputes(room_id,prior_status,opened_by,reason,invited_at)
+      VALUES(${room},${status},${me.id},${cmd.text},clock_timestamp()) RETURNING id`);
         await this.log(tx, row.rows[0].id, user, "OPEN");
+        await this.log(tx, row.rows[0].id, user, "INVITE");
         await tx.execute(sql`UPDATE rooms SET status='DISPUTED' WHERE id=${room}`);
         return;
       }
@@ -142,24 +141,15 @@ export class DisputesService {
         await this.bot(tx, room, "Đã mời quản trị viên quan sát");
         return;
       }
-      const pending = (
-        await tx.execute(sql`SELECT id,actor FROM room_dispute_events e WHERE dispute_id=${d.id}
-     AND kind='PROPOSE' AND NOT EXISTS(SELECT 1 FROM room_dispute_events r WHERE r.proposal=e.id) LIMIT 1`)
-      ).rows[0];
-      if (cmd.action === "PROPOSE") {
-        if (pending) throw stale();
-        await this.log(tx, d.id, user, "PROPOSE", cmd.text);
-        await this.bot(tx, room, "Có đề xuất thỏa thuận mới");
-        return;
-      }
-      if (!pending || pending.id !== cmd.proposal || pending.actor === user) throw stale();
-      await this.log(tx, d.id, user, cmd.action, null, cmd.proposal);
-      if (cmd.action === "ACCEPT") {
-        await this.expire(tx, room, d.id, true);
-        await tx.execute(sql`UPDATE room_disputes SET closed_at=clock_timestamp() WHERE id=${d.id}`);
-        await this.bot(tx, room, "Hai bên đã đồng ý thỏa thuận và đóng tranh chấp");
-        await tx.execute(sql`UPDATE rooms SET status=${d.prior} WHERE id=${room}`);
-      } else await this.bot(tx, room, "Đề xuất chưa được đồng ý. Hai bên tiếp tục trao đổi");
+      const owner = await tx.execute(
+        sql`SELECT 1 FROM room_disputes WHERE id=${d.id} AND opened_by=${me.id}`,
+      );
+      if (!owner.rows.length) throw new ForbiddenException("Chỉ người mở tranh chấp được rút yêu cầu.");
+      await this.log(tx, d.id, user, "WITHDRAW");
+      await this.expire(tx, room, d.id, true);
+      await tx.execute(sql`UPDATE room_disputes SET closed_at=clock_timestamp() WHERE id=${d.id}`);
+      await this.bot(tx, room, "Người mở tranh chấp đã rút yêu cầu");
+      await tx.execute(sql`UPDATE rooms SET status=${d.prior} WHERE id=${room}`);
     });
     this.live.notify(room);
     return { ok: true };
@@ -238,10 +228,7 @@ export class DisputesService {
       await tx.execute(
         sql`UPDATE dispute_observers SET valid_until=now()+interval '45 seconds' WHERE dispute_id=${d.id} AND session_id=${sid}`,
       );
-      const info = (
-        await tx.execute(sql`SELECT code,terms->>'title' AS title,terms->>'description' AS description,
-      terms->>'additionalTerms' AS extra FROM rooms WHERE id=${room}`)
-      ).rows[0];
+      const info = await this.roomInfo(tx, room);
       const entries = (
         await tx.execute(sql`SELECT t.seq,t.kind,t.body,t.posted_at AS "at",p.role FROM room_timeline t
       LEFT JOIN room_participants p ON p.id=t.actor WHERE t.room_id=${room} AND t.seq<${cmd.before ?? 2147483648}::bigint

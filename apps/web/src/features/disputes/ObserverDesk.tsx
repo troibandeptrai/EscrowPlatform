@@ -3,12 +3,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiClient, ApiError } from "@/infrastructure/http/api-client";
 import { ROOM_STATUS_META } from "@/domain/rules";
 import type { RoomStatus } from "@/domain/models";
-import { Events, stamp, who, type Dispute, type Step } from "./DisputePanel";
+import { Facts, type RoomInfo, Events, stamp, who, type Dispute, type Step } from "./DisputePanel";
 import s from "./disputes.module.css";
 type Invitation = { roomId: string; id: string; code: string; invitedAt: string };
 type Entry = { seq: number; kind: string; role: string | null; body: string; at: string };
 type Detail = {
-  info: { code: string; title: string; description: string; extra: string };
+  info: RoomInfo;
   items: Entry[];
   events: Step[];
   dispute: Dispute;
@@ -230,11 +230,12 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
           </div>
           <div className={s.desk}>
             <div className={s.box}>
-              <h3>{detail.info.title}</h3>
-              <p>{detail.info.description}</p>
-              <p>{detail.info.extra}</p>
-              <strong>Lý do tranh chấp</strong>
+              <h3>Lý do tranh chấp</h3>
               <p className={s.quote}>{detail.dispute.reason}</p>
+              <small>
+                {who(detail.dispute.openedBy)} · {stamp(detail.dispute.openedAt)}
+              </small>
+              <Facts info={detail.info} />
               <small>Lượt xem số được ghi nhật ký. Tự ẩn sau 15 giây.</small>
               <div className={s.row}>
                 {["BUYER", "SELLER"].map((r) => (
@@ -249,18 +250,20 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
               </div>
             </div>
             <div className={s.box}>
-              <h3>Lịch sử và ghi chú quản trị</h3>
-              <Events events={detail.events} />
-              <textarea
-                maxLength={600}
-                aria-label="Ghi chú nội bộ"
-                placeholder="Chỉ quản trị viên được mời có thể xem…"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-              <button disabled={!note.trim() || busy} onClick={() => act("NOTE")}>
-                Lưu ghi chú nội bộ
-              </button>
+              <details>
+                <summary>Nhật ký và ghi chú nội bộ</summary>
+                <Events events={detail.events} />
+                <textarea
+                  maxLength={600}
+                  aria-label="Ghi chú nội bộ"
+                  placeholder="Chỉ quản trị viên được mời có thể xem…"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+                <button disabled={!note.trim() || busy} onClick={() => act("NOTE")}>
+                  Lưu ghi chú nội bộ
+                </button>
+              </details>
             </div>
           </div>
         </div>

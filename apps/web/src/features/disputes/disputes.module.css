@@ -130,3 +130,16 @@
     padding: 14px;
   }
 }
+.facts {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  margin: 12px 0;
+}
+.facts label {
+  font-weight: 600;
+}
+.facts textarea {
+  font-weight: 400;
+  margin-top: 6px;
+}

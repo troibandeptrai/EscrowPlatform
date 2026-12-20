@@ -25,8 +25,7 @@ const id = z.string().uuid();
 const member = z.discriminatedUnion("action", [
   z.object({ action: z.literal("OPEN"), text: content }).strict(),
   z.object({ action: z.literal("INVITE"), id }).strict(),
-  z.object({ action: z.literal("PROPOSE"), id, text: content }).strict(),
-  z.object({ action: z.enum(["ACCEPT", "DECLINE"]), id, proposal: id }).strict(),
+  z.object({ action: z.literal("WITHDRAW"), id }).strict(),
 ]);
 const admin = z.discriminatedUnion("action", [
   z.object({ action: z.enum(["JOIN", "LEAVE"]), id }).strict(),

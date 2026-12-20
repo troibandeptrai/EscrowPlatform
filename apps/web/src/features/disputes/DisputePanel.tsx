@@ -2,6 +2,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { apiClient } from "@/infrastructure/http/api-client";
 import type { ParticipantRole } from "@/domain/models";
+import { ROOM_STATUS_META } from "@/domain/rules";
+import type { RoomStatus } from "@/domain/models";
 import s from "./disputes.module.css";
 
 export type Dispute = {
@@ -20,9 +22,9 @@ export type Step = {
   body: string | null;
 };
 type State = {
-  prior?: { id: string; openedAt: string; reason: string; agreement: string }[];
+  info: RoomInfo;
   dispute: Dispute | null;
-  events?: Step[];
+
   observers?: number;
   eligible: boolean;
 };
@@ -38,9 +40,7 @@ export const who = (r: string | null) =>
 const labels: Record<string, string> = {
   OPEN: "Mở tranh chấp",
   INVITE: "Mời quản trị viên",
-  PROPOSE: "Đề xuất thỏa thuận",
-  ACCEPT: "Đồng ý và đóng tranh chấp",
-  DECLINE: "Từ chối đề xuất",
+  WITHDRAW: "Rút yêu cầu",
   JOIN: "Tham gia quan sát",
   LEAVE: "Rời phòng",
   TIMEOUT: "Hết phiên quan sát",
@@ -61,7 +61,55 @@ export function Events({ events }: { events: Step[] }) {
     </ol>
   );
 }
-export function DisputePanel({ roomId, role }: { roomId: string; role: ParticipantRole }) {
+export type RoomInfo = {
+  code: string;
+  status: RoomStatus;
+  title: string;
+  description: string;
+  extra: string | null;
+  amount: string;
+  createdAt: string;
+  accepted: number;
+  conditions: string | null;
+};
+export function Facts({ info }: { info: RoomInfo }) {
+  return (
+    <div className={s.facts}>
+      <h3>Thông tin phòng</h3>
+      <div className={s.row}>
+        <strong>{info.code}</strong>
+        <span>{ROOM_STATUS_META[info.status]?.label ?? info.status}</span>
+      </div>
+      <div className={s.row}>
+        <span>Giá trị giao dịch</span>
+        <strong>{Number(info.amount).toLocaleString("vi-VN")} ₫</strong>
+      </div>
+      <small>
+        Tạo lúc {stamp(info.createdAt)} · {info.accepted}/2 bên đã đồng ý điều khoản
+      </small>
+      <hr />
+      <h3>Điều khoản giao dịch</h3>
+      <strong>{info.title}</strong>
+      <p>{info.description}</p>
+      {info.conditions && <p>{info.conditions}</p>}
+      {info.extra && (
+        <>
+          <small>Điều khoản bổ sung</small>
+          <p>{info.extra}</p>
+        </>
+      )}
+    </div>
+  );
+}
+export function DisputePanel({
+  roomId,
+  role,
+  showInfo = false,
+}: {
+  roomId: string;
+  role: ParticipantRole;
+  showInfo?: boolean;
+}) {
   const base = "/rooms/" + encodeURIComponent(roomId) + "/dispute";
   const [state, setState] = useState<State>();
   const [draft, setDraft] = useState("");
@@ -98,27 +146,16 @@ export function DisputePanel({ roomId, role }: { roomId: string; role: Participa
     return () => clearInterval(timer);
   }, [load]);
   const d = state?.dispute;
-  const events = state?.events ?? [];
-  const last = events.filter((e) => ["PROPOSE", "ACCEPT", "DECLINE"].includes(e.kind)).at(-1);
-  const pending = last?.kind === "PROPOSE" ? last : null;
-  async function change(action: string) {
+  async function change(action: "OPEN" | "WITHDRAW" | "INVITE") {
     if (busy) return;
     setBusy(true);
     setError("");
-    const payload =
-      action === "OPEN"
-        ? { action, text: draft }
-        : action === "PROPOSE"
-          ? { action, id: d?.id, text: draft }
-          : action === "INVITE"
-            ? { action, id: d?.id }
-            : { action, id: d?.id, proposal: pending?.id };
     try {
-      await apiClient.post(base, payload);
+      await apiClient.post(base, action === "OPEN" ? { action, text: draft } : { action, id: d?.id });
       setDraft("");
       setOpening(false);
     } catch {
-      setError("Chưa xác nhận được thao tác. Kiểm tra lại lịch sử trước khi thử lại.");
+      setError("Chưa xác nhận được thao tác. Kiểm tra trạng thái phòng rồi thử lại.");
     } finally {
       await load();
       setBusy(false);
@@ -130,114 +167,89 @@ export function DisputePanel({ roomId, role }: { roomId: string; role: Participa
         <button onClick={load}>Tải lại trạng thái tranh chấp</button>
       </aside>
     );
-  if (!d && !state.eligible) return null;
   const active = d && !d.closed;
-  const editor = (
-    <>
-      <textarea
-        aria-label={active ? "Nội dung thỏa thuận" : "Lý do tranh chấp"}
-        placeholder={active ? "Ghi rõ nội dung để bên kia xác nhận…" : "Điều gì cần được làm rõ?"}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        maxLength={600}
-        rows={3}
-      />
-      <div className={s.row}>
-        <small>{draft.length}/600</small>
-        <button
-          className={s.primary}
-          disabled={busy || !draft.trim()}
-          onClick={() => change(active ? "PROPOSE" : "OPEN")}
-        >
-          {active ? "Gửi đề xuất" : "Xác nhận mở tranh chấp"}
-        </button>
-      </div>
-    </>
-  );
+  if (!active && !state.eligible && !showInfo) return null;
   return (
     <aside className={s.box} aria-label="Tranh chấp">
+      {showInfo && (
+        <details>
+          <summary>Thông tin phòng và điều khoản · {state.info.code}</summary>
+          <Facts info={state.info} />
+        </details>
+      )}
       {error && <p role="alert">{error}</p>}
       {active ? (
         <>
           <div className={s.row}>
-            <h2>Đang tranh chấp</h2>
+            <h3>Đang tranh chấp</h3>
             <span className={s.tag}>
-              {state.observers ? "Có quản trị viên quan sát" : d.invited ? "Đã gửi lời mời" : "Hai bên"}
+              {state.observers
+                ? "Quản trị viên đang quan sát"
+                : d.invited
+                  ? "Đã báo quản trị viên"
+                  : "Chưa báo quản trị viên"}
             </span>
           </div>
-          <p>{d.reason}</p>
+          <p className={s.quote}>{d.reason}</p>
           <small>
-            {who(d.openedBy)} · {stamp(d.openedAt)}
+            {who(d.openedBy)} · {stamp(d.openedAt)} · Tiếp tục trao đổi trong khung chat của phòng.
           </small>
-          <p>Hai bên vẫn có thể nhắn tin. Các thao tác hoàn tất và hoàn tiền đang tạm dừng.</p>
           {!d.invited && (
-            <>
-              <p>
-                Quản trị viên được mời có thể xem điều khoản, lịch sử chat và số điện thoại của hai bên.
-                Mỗi lần xem số đều được ghi lại.
-              </p>
-              <button disabled={busy} onClick={() => change("INVITE")}>
-                Mời quản trị viên quan sát
-              </button>
-            </>
-          )}
-          <hr />
-          <h3>Thỏa thuận giữa hai bên</h3>
-          {pending ? (
-            <>
-              <p className={s.quote}>{pending.body}</p>
-              {pending.role === role ? (
-                <small>Đợi bên kia phản hồi</small>
-              ) : (
-                <div className={s.row}>
-                  <button disabled={busy} onClick={() => change("DECLINE")}>
-                    Từ chối
-                  </button>
-                  <button className={s.primary} disabled={busy} onClick={() => change("ACCEPT")}>
-                    Đồng ý và đóng tranh chấp
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            editor
-          )}
-          <small>
-            Khi hai bên đồng ý, phòng trở lại trạng thái trước tranh chấp. Việc này không xác nhận hoàn
-            tất hay hoàn tiền.
-          </small>
-        </>
-      ) : (
-        <>
-          {d?.closed && <h3>Hai bên đã đóng tranh chấp</h3>}
-          {state.eligible && (
-            <button
-              disabled={busy}
-              onClick={() => {
-                setOpening(!opening);
-                setDraft("");
-              }}
-            >
-              {opening ? "Hủy" : "Mở tranh chấp"}
+            <button disabled={busy} onClick={() => change("INVITE")}>
+              Mời quản trị viên quan sát
             </button>
           )}
-          {opening && state.eligible && editor}
+          {d.openedBy === role && (
+            <button disabled={busy} onClick={() => change("WITHDRAW")}>
+              Rút yêu cầu tranh chấp
+            </button>
+          )}
         </>
+      ) : (
+        state.eligible &&
+        (opening ? (
+          <form
+            className={s.facts}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (draft.trim()) void change("OPEN");
+            }}
+          >
+            <label>
+              Lý do tranh chấp
+              <textarea
+                autoFocus
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                required
+                maxLength={600}
+                placeholder="Bạn cần quản trị viên xem xét vấn đề gì?"
+              />
+            </label>
+            <small>
+              Khi mở tranh chấp, quản trị viên được mời xem thông tin phòng, điều khoản, lịch sử chat và
+              số điện thoại hai bên. Mỗi lần xem số đều được ghi lại.
+            </small>
+            <div className={s.row}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setDraft("");
+                  setOpening(false);
+                }}
+              >
+                Hủy
+              </button>
+              <button className={s.primary} type="submit" disabled={busy || !draft.trim()}>
+                Xác nhận mở tranh chấp
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button onClick={() => setOpening(true)}>Mở tranh chấp</button>
+        ))
       )}
-      {d && (
-        <details>
-          <summary>Lịch sử tranh chấp · {events.length}</summary>
-          <p>{d.reason}</p>
-          <Events events={events} />
-        </details>
-      )}
-      {state.prior?.map((c) => (
-        <details key={c.id}>
-          <summary>Đã đóng · {stamp(c.openedAt)}</summary>
-          <p>{c.reason}</p>
-          <p className={s.quote}>Đã thống nhất · {c.agreement}</p>
-        </details>
-      ))}
     </aside>
   );
 }
