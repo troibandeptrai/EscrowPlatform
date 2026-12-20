@@ -51,21 +51,39 @@ async function suite(port, password, browser) {
         [user, createHash("sha256").update(token).digest("hex")],
       );
     }
+    process.env.PERSONAL_DATA_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+    const { encryptParticipantPersonalData } = require("../dist/common/personal-data.crypto");
     const seed = async (code) => {
       const room = randomUUID();
       await db.query(
-        "INSERT INTO rooms(id,code,creator_principal_id,amount,terms,setup_expires_at) VALUES($1,$2,$3,1,'{}',now()+interval '1 hour')",
+        "INSERT INTO rooms(id,code,creator_principal_id,amount,terms,setup_expires_at) VALUES($1,$2,$3,1,jsonb_build_object('title','Tài liệu mẫu','description','Đối chiếu hai phiên bản','additionalTerms','Trao đổi trong phòng'),now()+interval '1 hour')",
         [room, code, keys[0].user],
       );
-      for (const i of [0, 1])
-        await db.query(
-          "INSERT INTO room_participants(room_id,principal_id,role,display_name,phone_number,terms_accepted_at) VALUES($1,$2,$3,'sample','demo',now())",
-          [room, keys[i].user, i ? "SELLER" : "BUYER"],
+      for (const i of [0, 1]) {
+        const member = randomUUID();
+        const encrypted = encryptParticipantPersonalData(
+          { displayName: "Mẫu", phoneNumber: i ? "0000000002" : "0000000001" },
+          room,
+          member,
         );
+        await db.query(
+          "INSERT INTO room_participants(id,room_id,principal_id,role,encrypted_personal_data_payload,personal_data_iv,personal_data_auth_tag,terms_accepted_at) VALUES($1,$2,$3,$4,$5,$6,$7,now())",
+          [
+            member,
+            room,
+            keys[i].user,
+            i ? "SELLER" : "BUYER",
+            encrypted.encryptedPersonalDataPayload,
+            encrypted.personalDataIv,
+            encrypted.personalDataAuthTag,
+          ],
+        );
+      }
       return room;
     };
     const old = await seed("LP-TEST1");
     await db.query(fs.readFileSync(path.join(dir, "0020_room_chat.sql"), "utf8"));
+    await db.query(fs.readFileSync(path.join(dir, "0021_room_disputes.sql"), "utf8"));
     const room = await seed("LP-TEST2");
     Object.assign(process.env, {
       NODE_ENV: "test",
@@ -174,11 +192,23 @@ async function suite(port, password, browser) {
     console.log(
       "PASS FE5 API + SQL: bot, backfill, paging, identity, replay, rate limit, receipts, WebSocket, session revocation",
     );
+    const disputeRoom = await seed("LP-TEST4");
+    await db.query("UPDATE rooms SET status='TERMS_PENDING' WHERE id=$1", [disputeRoom]);
+    await require("./fe5-disputes.cjs")({
+      db,
+      root,
+      cookie,
+      room: "room_" + disputeRoom,
+      closed: "room_" + room,
+    });
     if (browser) {
-      const cookies = keys.slice(0, 2).map((k) => k.token);
+      const cookies = keys.filter((_, i) => i !== 2).map((k) => k.token);
+      await db.query("UPDATE rooms SET status='TERMS_PENDING' WHERE id=$1", [old]);
       await browser({ root, room: "room_" + old, cookies });
+      const fresh = await seed("LP-TEST3");
+      await db.query("UPDATE rooms SET status='TERMS_PENDING' WHERE id=$1", [fresh]);
       if (process.argv.includes("--demo"))
-        await browser({ root, room: "room_" + (await seed("LP-TEST3")), cookies, demo: true });
+        await browser({ root, room: "room_" + fresh, cookies, demo: true });
     }
   } finally {
     if (app) await app.close();

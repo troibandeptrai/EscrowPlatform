@@ -12,8 +12,8 @@ with sync_playwright() as p:
         page.on("pageerror", lambda error: print("Page error", error))
         page.route(root+"/chat-test", lambda r: r.fulfill(content_type="text/html",body='<meta charset="utf-8"><style>'+data["css"]+'</style><div id="root"></div><script src="/chat-test.js"></script>'))
         page.route(root+"/chat-test.js", lambda r: r.fulfill(content_type="application/javascript",body=data["js"]))
-        page.goto(root+"/chat-test")
-        if not data["demo"]:
+        page.goto(root+"/chat-test#"+str(index))
+        if not data["demo"] and index!=2:
             expect(page.get_by_text("Xem tin trước")).to_be_visible()
         return page
 
@@ -21,12 +21,13 @@ with sync_playwright() as p:
         import time
         a=open_room(0,650)
         b=open_room(1,650)
-        for tab,title in [(a,"Người mua"),(b,"Người bán")]:
+        c=open_room(2,1000)
+        for tab,title in [(a,"Người mua"),(b,"Người bán"),(c,"Quản trị viên")]:
             tab.evaluate("title=>document.title=title", title)
-        print("Demo: two isolated windows. Close both to stop. Expires in 30 minutes.",flush=True)
+        print("Demo: three isolated windows. Close all to stop. Expires in 30 minutes.",flush=True)
         deadline=time.monotonic()+1800
         while browser.is_connected() and time.monotonic()<deadline:
-            pages=[page for page in [a,b] if not page.is_closed()]
+            pages=[page for page in [a,b,c] if not page.is_closed()]
             if not pages:
                 break
             try:
@@ -83,5 +84,35 @@ with sync_playwright() as p:
     seller.get_by_role("textbox").press("Enter")
     for t in [tab,buyer]:
         expect(t.get_by_text("Đồng bộ nhiều tab",exact=True)).to_have_count(1)
+    admin=open_room(2,1100)
+    expect(admin.get_by_text("Chưa có lời mời phù hợp.")).to_be_visible()
+    buyer.get_by_text("Mở tranh chấp",exact=True).click()
+    buyer.get_by_label("Lý do tranh chấp").fill("Cần đối chiếu mẫu")
+    buyer.get_by_text("Xác nhận mở tranh chấp").click()
+    seller.get_by_text("Mời quản trị viên quan sát",exact=True).click(timeout=9000)
+    admin.get_by_text("Vào quan sát",exact=True).click(timeout=9000)
+    expect(admin.get_by_text("Cần đối chiếu mẫu",exact=True)).to_be_visible()
+    expect(admin.get_by_label("Tin nhắn",exact=True)).to_have_count(0)
+    expect(admin.get_by_text("Đồng bộ nhiều tab",exact=True)).to_be_visible()
+    admin.get_by_text("Xem SĐT người mua").click()
+    admin.get_by_text("Ẩn 0000000001").click()
+    admin.get_by_label("Ghi chú nội bộ").fill("Ghi chú mẫu riêng")
+    admin.get_by_text("Lưu ghi chú nội bộ").click()
+    expect(admin.get_by_text("Ghi chú mẫu riêng",exact=True)).to_be_visible()
+    admin.set_viewport_size({"width":375,"height":780})
+    assert admin.evaluate("document.body.scrollWidth<=window.innerWidth")
+    admin.get_by_text("Rời phòng",exact=True).click()
+    admin.get_by_text("Vào quan sát",exact=True).click(timeout=9000)
+    expect(admin.get_by_text("Ghi chú mẫu riêng",exact=True)).to_be_visible()
+    buyer.get_by_label("Nội dung thỏa thuận").fill("Dùng tài liệu phiên bản 2")
+    buyer.get_by_text("Gửi đề xuất",exact=True).click()
+    seller.get_by_text("Từ chối",exact=True).click(timeout=9000)
+    seller.get_by_label("Nội dung thỏa thuận").fill("Dùng bản đã rà soát")
+    seller.get_by_text("Gửi đề xuất",exact=True).click()
+    buyer.get_by_role("button", name="Đồng ý và đóng tranh chấp").click(timeout=9000)
+    expect(seller.get_by_text("Hai bên đã đóng tranh chấp",exact=True)).to_be_visible(timeout=9000)
+    expect(admin.get_by_text("Phiên quan sát đã kết thúc.")).to_be_visible(timeout=9000)
+    expect(buyer.get_by_text("Ghi chú mẫu riêng")).to_have_count(0)
+    print("PASS FE5E/F browser: Buyer, Seller, Observer, contact, notes, responsive layout, rejoin, decline, close")
     browser.close()
     print("PASS FE5 browser 1280/375: presence, paging, plain text, receipts, offline catch-up, lost response and reload")

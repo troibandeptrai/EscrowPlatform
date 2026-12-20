@@ -177,15 +177,14 @@ export class RoomResourceController {
     );
   }
 
-  // Keep all room-scoped REST handlers in this controller so the membership guard
-  // protects every current and future handler at the controller boundary.
+  // DisputeController likewise requires room membership at the controller boundary.
   @Get()
   async getRoom(
     @Param("roomId") roomId: string,
     @Req() request: AuthenticatedRequest,
   ) {
     const isAdmin = request.auth!.accessLevel === "ADMIN";
-    const room = await this.rooms.getMemberRoom(roomId, request.auth!.principalId);
+    const room = await this.rooms.getMemberRoom(roomId, request.auth!.principalId, isAdmin);
 
     // Audit only after confirming the target room exists.
     if (isAdmin) {

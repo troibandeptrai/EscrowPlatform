@@ -22,6 +22,7 @@ type Page = {
 const role = (r: string | null) => (r === "BUYER" ? "Người mua" : "Người bán");
 function bot(entry: Entry) {
   switch (entry.kind) {
+    case "DISPUTE": return entry.body;
     case "CREATED":
       return "Đã tạo phòng";
     case "JOINED":

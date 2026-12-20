@@ -1,0 +1,270 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiClient, ApiError } from "@/infrastructure/http/api-client";
+import { ROOM_STATUS_META } from "@/domain/rules";
+import type { RoomStatus } from "@/domain/models";
+import { Events, stamp, who, type Dispute, type Step } from "./DisputePanel";
+import s from "./disputes.module.css";
+type Invitation = { roomId: string; id: string; code: string; invitedAt: string };
+type Entry = { seq: number; kind: string; role: string | null; body: string; at: string };
+type Detail = {
+  info: { code: string; title: string; description: string; extra: string };
+  items: Entry[];
+  events: Step[];
+  dispute: Dispute;
+  more: boolean;
+};
+const base = "/observer/disputes";
+function label(m: Entry) {
+  switch (m.kind) {
+    case "CREATED":
+      return "Phòng được tạo";
+    case "JOINED":
+      return who(m.body) + " đã tham gia";
+    case "ACCEPTED":
+      return who(m.body) + " đã đồng ý điều khoản";
+    case "STATUS":
+      return ROOM_STATUS_META[m.body as RoomStatus]?.label ?? "Đã đổi trạng thái";
+    default:
+      return m.body;
+  }
+}
+function invoke<T>(room: Invitation, action: string, props: object = {}) {
+  return apiClient.request<T>(base + "/" + encodeURIComponent(room.roomId), {
+    method: "POST",
+    body: JSON.stringify({ ...props, action, id: room.id }),
+    signal: AbortSignal.timeout(9000),
+  });
+}
+export function ObserverDesk({ roomId }: { roomId?: string }) {
+  const [rooms, setRooms] = useState<Invitation[]>([]);
+  const [selected, setSelected] = useState<Invitation>();
+  const [filter, setFilter] = useState(roomId ?? "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      setRooms(await apiClient.get<Invitation[]>(base));
+    } catch {
+      setRooms([]);
+      setError("Không thể đọc danh sách. Cần phiên quản trị hợp lệ.");
+    }
+  }, []);
+  useEffect(() => {
+    if (selected) return;
+    const initial = setTimeout(load, 0);
+    const t = setInterval(load, 3000);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(t);
+    };
+  }, [load, selected]);
+  async function join(room: Invitation) {
+    setBusy(true);
+    setError("");
+    try {
+      await invoke(room, "JOIN");
+      setSelected(room);
+    } catch {
+      setError("Không thể tham gia. Kiểm tra lại lời mời.");
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+  const exit = useCallback((message: string) => {
+    setSelected(undefined);
+    setError(message);
+  }, []);
+  if (selected) return <Room key={selected.id} room={selected} exit={exit} />;
+  const found = rooms.filter((r) =>
+    (r.code + " " + r.roomId).toLowerCase().includes(filter.trim().toLowerCase()),
+  );
+  return (
+    <section className={s.box}>
+      <div className={s.row}>
+        <h2>Phòng mời quan sát</h2>
+        <span className={s.tag}>{found.length} phòng</span>
+      </div>
+      <input
+        aria-label="Tìm phòng tranh chấp"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        placeholder="Tìm theo mã phòng hoặc Room ID"
+      />
+      {error && <p role="alert">{error}</p>}
+      {!found.length && <p>Chưa có lời mời phù hợp.</p>}
+      {found.map((r) => (
+        <div className={s.row} key={r.id}>
+          <div>
+            <strong>{r.code}</strong>
+            <small>Mời lúc {stamp(r.invitedAt)}</small>
+          </div>
+          <button className={s.primary} disabled={busy} onClick={() => join(r)}>
+            Vào quan sát
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+function Room({ room, exit }: { room: Invitation; exit: (message: string) => void }) {
+  const [detail, setDetail] = useState<Detail>();
+  const [phone, setPhone] = useState<{ role: string; value: string }>();
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const active = useRef(true),
+    reading = useRef(false);
+  const load = useCallback(
+    async (before?: number) => {
+      if (reading.current) return;
+      reading.current = true;
+      try {
+        const data = await invoke<Detail>(room, "READ", { before });
+        if (!active.current) return;
+        setDetail((old) => {
+          if (!old) return data;
+          const entries = new Map(old.items.map((e) => [e.seq, e]));
+          for (const m of data.items) entries.set(m.seq, m);
+          const sorted = [...entries.values()].sort((a, b) => a.seq - b.seq);
+          return { ...data, items: sorted, more: sorted[0]?.seq > 1 };
+        });
+      } catch (e) {
+        if (active.current) {
+          setPhone(undefined);
+          setDetail(undefined);
+          if (e instanceof ApiError && [401, 403, 404].includes(e.status))
+            exit("Phiên quan sát đã kết thúc.");
+          else setError("Mất kết nối. Đang tải lại…");
+        }
+      } finally {
+        reading.current = false;
+      }
+    },
+    [room, exit],
+  );
+  useEffect(() => {
+    active.current = true;
+    const initial = setTimeout(() => void load(), 0);
+    const timer = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 3000);
+    const hide = () => {
+      setPhone(undefined);
+      if (!document.hidden) void load();
+    };
+    window.addEventListener("blur", hide);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      active.current = false;
+      clearTimeout(initial);
+      clearInterval(timer);
+      window.removeEventListener("blur", hide);
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [load]);
+  useEffect(() => {
+    if (!phone) return;
+    const timer = setTimeout(() => setPhone(undefined), 15000);
+    return () => clearTimeout(timer);
+  }, [phone]);
+  async function act(action: string, role?: string) {
+    setPhone(undefined);
+    setBusy(true);
+    setError("");
+    try {
+      const res = await invoke<{ phone?: string }>(
+        room,
+        action,
+        action === "PHONE" ? { role } : action === "NOTE" ? { text: note } : {},
+      );
+      if (action === "LEAVE") {
+        active.current = false;
+        exit("");
+        return;
+      }
+      if (role && res.phone && !document.hidden && document.hasFocus())
+        setPhone({ role, value: res.phone });
+      if (action === "NOTE") {
+        setNote("");
+        await load();
+      }
+    } catch {
+      setError("Chưa xác nhận được thao tác. Hãy kiểm tra lịch sử.");
+      void load();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className={s.desk}>
+      <div className={s.box}>
+        <div className={s.row}>
+          <h2>Quan sát · {room.code}</h2>
+          <button disabled={busy} onClick={() => act("LEAVE")}>
+            Rời phòng
+          </button>
+        </div>
+        <span className={s.tag}>Người thứ ba · Chỉ quan sát</span>
+        <p>Không thể nhắn tin, sửa điều khoản hoặc quyết định thay hai bên.</p>
+        {error && <p role="alert">{error}</p>}
+      </div>
+      {detail && (
+        <div className={s.columns}>
+          <div className={s.box}>
+            <h3>Lịch sử trao đổi</h3>
+            {detail.more && (
+              <button onClick={() => load(detail.items[0]?.seq)}>Xem trao đổi trước</button>
+            )}
+            <ol className={s.chat}>
+              {detail.items.map((m) => (
+                <li key={m.seq}>
+                  <small>
+                    {m.kind === "MESSAGE" ? who(m.role) : "Hệ thống"} · {stamp(m.at)}
+                  </small>
+                  <p>{label(m)}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className={s.desk}>
+            <div className={s.box}>
+              <h3>{detail.info.title}</h3>
+              <p>{detail.info.description}</p>
+              <p>{detail.info.extra}</p>
+              <strong>Lý do tranh chấp</strong>
+              <p className={s.quote}>{detail.dispute.reason}</p>
+              <small>Lượt xem số được ghi nhật ký. Tự ẩn sau 15 giây.</small>
+              <div className={s.row}>
+                {["BUYER", "SELLER"].map((r) => (
+                  <button
+                    key={r}
+                    disabled={busy}
+                    onClick={() => (phone?.role === r ? setPhone(undefined) : act("PHONE", r))}
+                  >
+                    {phone?.role === r ? "Ẩn " + phone.value : "Xem SĐT " + who(r).toLowerCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className={s.box}>
+              <h3>Lịch sử và ghi chú quản trị</h3>
+              <Events events={detail.events} />
+              <textarea
+                maxLength={600}
+                aria-label="Ghi chú nội bộ"
+                placeholder="Chỉ quản trị viên được mời có thể xem…"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <button disabled={!note.trim() || busy} onClick={() => act("NOTE")}>
+                Lưu ghi chú nội bộ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

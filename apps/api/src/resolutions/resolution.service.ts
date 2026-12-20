@@ -39,7 +39,7 @@ type ResolutionContext = {
   paymentEvidenceVerified: boolean;
 };
 
-const TERMINAL_ROOM_STATUSES = new Set(["EXPIRED", "CANCELLED", "COMPLETED"]);
+const BLOCKED_ROOM_STATUSES = new Set(["EXPIRED", "CANCELLED", "COMPLETED", "DISPUTED"]);
 
 @Injectable()
 export class ResolutionService {
@@ -62,7 +62,7 @@ export class ResolutionService {
     return this.database.db.transaction(async tx => {
       const c = await this.loadContext(tx, publicRoomId, principalId, false);
       const legacy = c.intent && await this.getResolutionRow(tx, c.intent.id);
-      const reason = TERMINAL_ROOM_STATUSES.has(c.roomStatus) ? "ROOM_CLOSED"
+      const reason = BLOCKED_ROOM_STATUSES.has(c.roomStatus) ? "ROOM_CLOSED"
         : legacy ? "LEGACY_REVIEW"
         : !c.intent ? "PAYMENT_NOT_CONFIRMED"
         : !c.paymentEvidenceVerified ? "PAYMENT_EVIDENCE_UNVERIFIED" : null;
@@ -81,7 +81,7 @@ export class ResolutionService {
       // Serialize all actions, including the very first proposal, on the same room.
       const c = await this.loadContext(tx, publicRoomId, principalId, true);
       const { intent, buyer, seller, actor, roomId } = c;
-      if (!intent || !buyer || !seller || !c.paymentEvidenceVerified || TERMINAL_ROOM_STATUSES.has(c.roomStatus)
+      if (!intent || !buyer || !seller || !c.paymentEvidenceVerified || BLOCKED_ROOM_STATUSES.has(c.roomStatus)
           || await this.getResolutionRow(tx, intent.id)) {
         throw new ConflictException("Giao dịch chưa đủ điều kiện xử lý.");
       }

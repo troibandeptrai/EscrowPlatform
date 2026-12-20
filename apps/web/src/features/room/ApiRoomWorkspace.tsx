@@ -1,5 +1,6 @@
 "use client";
 
+import { DisputePanel } from "../disputes/DisputePanel";
 import { RoomChat } from "./RoomChat";
 import { ResolutionPanel } from "./ResolutionPanel";
 import Link from "next/link";
@@ -140,8 +141,9 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
         </div>
 
         <div className="stack">
+          {currentRole && room.participants.length === 2 && <DisputePanel key={room.roomId + currentRole + "dispute"} roomId={room.roomId} role={currentRole}/>}
           {currentRole && <RoomChat key={room.roomId + currentRole} roomId={room.roomId} />}
-          {currentRole && room.participants.length === 2 && (
+          {currentRole && room.participants.length === 2 && room.status !== "DISPUTED" && (
             <ResolutionPanel key={room.roomId + currentRole} roomId={room.roomId} role={currentRole} amount={room.amount} />
           )}
           <Card className="card--md">
@@ -152,7 +154,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
             </div>
             <div className="notice notice--warning">
               <Icon name="info" size={17}/>
-              <p>Thanh toán và tranh chấp chưa có đầy đủ API thao tác. Không có nút nào ở trang này giả lập thành công.</p>
+              <p>Thanh toán chưa có đầy đủ API thao tác. Không có nút nào ở trang này giả lập thành công.</p>
             </div>
             <Button block variant="outline" onClick={() => void reload()}>
               <Icon name="refresh" size={14}/> Tải lại dữ liệu

@@ -11,7 +11,14 @@ module.exports = async function check({ root, room, cookies, demo = false }) {
       contents: `
       import {createRoot} from 'react-dom/client';
       import {RoomChat} from './src/features/room/RoomChat';
-      createRoot(document.getElementById('root')).render(<RoomChat roomId="${room}"/>);`,
+      import {DisputePanel} from './src/features/disputes/DisputePanel';
+      import {ObserverDesk} from './src/features/disputes/ObserverDesk';
+      const who=location.hash.slice(1);
+      const role=who==="1"?"SELLER":"BUYER";
+      const title=who==="2"?"Quản trị viên":who==="1"?"Người bán":"Người mua";
+      createRoot(document.getElementById('root')).render(<><div style={{padding:14,font:'bold 14px system-ui',color:'#134d3c'}}>LowPay · {title} · Dữ liệu mẫu</div>{who==="2"?<ObserverDesk/>:
+      <main style={{maxWidth:820,margin:'auto',display:'grid',gap:14,gridTemplateColumns:'minmax(0,1fr)'}}>
+       <DisputePanel role={role} roomId="${room}"/><RoomChat roomId="${room}"/></main>}</>);`,
     },
     tsconfig: path.join(web, "tsconfig.json"),
     jsx: "automatic",

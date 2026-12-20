@@ -1,5 +1,7 @@
 "use client";
 
+import { ObserverDesk } from "../disputes/ObserverDesk";
+import { useApp } from "@/providers/AppProvider";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -13,6 +15,7 @@ import { formatDateTime, formatMoney } from "@/lib/format";
 type RoomFilter = "ALL" | "ACTIVE" | "DISPUTED" | "COMPLETED";
 
 export function ApiHomePage() {
+  const {accessLevel}=useApp();
   const { rooms, loading, error, reload } = useApiRooms();
   const [filter, setFilter] = useState<RoomFilter>("ALL");
   const [search, setSearch] = useState("");
@@ -42,6 +45,7 @@ export function ApiHomePage() {
 
   return (
     <div className="page-stack">
+      {accessLevel==="ADMIN" && <ObserverDesk />}
       <SectionHeading
         eyebrow="Dữ liệu Backend"
         title="Không gian giao dịch của bạn"
