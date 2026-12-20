@@ -1,3 +1,7 @@
+import { DisputeController, DisputeObserverController } from "./disputes.controller";
+import { DisputesService } from "./disputes.service";
+import { RoomLiveService } from "./room-live.service";
+import { RoomChatService } from "./room-chat.service";
 import { Module } from "@nestjs/common";
 import { RoomMembershipGuard } from "./room-membership.guard";
 import { RoomResourceController, RoomsController } from "./rooms.controller";
@@ -10,7 +14,7 @@ import { BankDestinationService } from "./bank-destination.service";
 import { BankCatalogueService } from "./bank-catalogue.service";
 
 @Module({
-  controllers: [RoomsController, RoomResourceController],
-  providers: [RoomsService, RoomMembershipGuard, RoomCodeClaimService, AdminAuditService, EndUserOnlyGuard, RoomLifecycleService, BankDestinationService, BankCatalogueService],
+  controllers: [DisputeController, DisputeObserverController, RoomsController, RoomResourceController],
+  providers: [DisputesService, RoomChatService, RoomLiveService, RoomsService, RoomMembershipGuard, RoomCodeClaimService, AdminAuditService, EndUserOnlyGuard, RoomLifecycleService, BankDestinationService, BankCatalogueService],
 })
 export class RoomsModule {}

@@ -152,7 +152,7 @@ export class RoomsService {
       const rows = await this.database.db.select({
         ...sharedFields,
         role: sql<"BUYER" | "SELLER" | null>`null`,
-      }).from(rooms).orderBy(desc(rooms.createdAt));
+      }).from(rooms).where(sql`${rooms.status} <> 'DISPUTED'`).orderBy(desc(rooms.createdAt));
 
       return rows.map((row) => ({
         roomId: toPublicRoomId(row.roomId),
@@ -192,7 +192,7 @@ export class RoomsService {
       codeReleasedAt: row.codeReleasedAt?.toISOString() ?? null,
     }));
   }
-  async getMemberRoom(publicRoomId: string, principalId: string) {
+  async getMemberRoom(publicRoomId: string, principalId: string, isAdmin = false) {
     const roomId = assertRoomIdInput(publicRoomId);
 
     // MembershipGuard authorizes ordinary members before this method.
@@ -203,7 +203,7 @@ export class RoomsService {
       .where(eq(rooms.id, roomId))
       .limit(1);
 
-    if (!room) {
+    if (!room || (isAdmin && room.status === "DISPUTED")) {
       throw new NotFoundException("Không tìm thấy phòng hoặc bạn không có quyền truy cập.");
     }
 
