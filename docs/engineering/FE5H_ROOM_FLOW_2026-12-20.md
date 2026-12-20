@@ -22,3 +22,29 @@ Giao diện phòng API dùng chung thanh trạng thái và số bên đã đồn
 ## Kết quả
 
 Linux, PostgreSQL 18.7 và Chromium 158 · Đạt kiểm thử FE‑5 API, SQL, WebSocket, ba phiên trình duyệt, từ chối và đề nghị lại, hai yêu cầu đồng thời chỉ ghi một sự kiện hoàn tất, rút tranh chấp, tải lại và đóng phòng. Đạt kiểm tra cấu trúc, TypeScript web và API, build API, bảo mật và chính sách FE‑4E.1. ESLint còn hai cảnh báo cũ trong admin-demo. Chưa chạy PowerShell Windows hoặc build Next.js đầy đủ.
+
+## Kiểm thử thủ công trên Windows · 20/12/2026
+
+Hai ảnh do người kiểm thử cung cấp ghi lại phòng mẫu LP-TEST3, giá trị 1 ₫, từ 20 giờ 04 đến 20 giờ 12. Các mốc dưới đây là những gì quan sát được trên giao diện.
+
+| Bước | Kết quả quan sát |
+| --- | --- |
+| Vào phòng | Hai bên đã đồng ý điều khoản. Lịch sử chuyển sang Chờ thanh toán. |
+| Xác nhận mẫu | Hệ thống ghi nhận thanh toán mô phỏng, tiếp đến là đề nghị hoàn tất của người bán. |
+| Mở tranh chấp | Người mua mở tranh chấp. Admin vào chế độ chỉ quan sát, thấy lý do, thông tin phòng, điều khoản và lịch sử chung. |
+| Rút tranh chấp | Lịch sử ghi nhận Admin rời phòng, người mở rút yêu cầu và phòng trở lại Chờ hai bên thống nhất. |
+| Kết thúc | Người mua gửi đề nghị mới, người bán đồng ý và hệ thống ghi Đã hoàn tất. |
+
+Đã xác nhận luồng trên qua ảnh. Ảnh không xác nhận toàn bộ bộ kiểm thử tự động trên Windows, quyền đọc dữ liệu ở máy chủ hoặc thao tác tiền thật. Không lưu mã phiên, số điện thoại hoặc ảnh chụp vào Git.
+
+## Bàn giao FE‑5 đến FE‑5H
+
+| Commit | Phạm vi |
+| --- | --- |
+| `8b2bd01` | Chat thành viên, WebSocket, thông báo hệ thống và trạng thái đọc |
+| `11cbc97` | Tranh chấp và phiên quan sát theo lời mời |
+| `af56d4b` | Một khung chat chung, chỉ người mở được rút tranh chấp |
+| `9c95a5f` | Các tab phòng, bảo vệ phiên và kiểm thử ba vai trò |
+| `6722e77` | Đồng bộ trạng thái mẫu, xử lý xác nhận đồng thời và kiểm thử kết thúc phòng |
+
+Bước dự kiến tiếp theo là FE‑5I. Ưu tiên đồng bộ trải nghiệm phòng và màn hình kết thúc, sau đó chạy lại kiểm thử hồi quy. Các thao tác chuyển kịch bản vẫn chỉ thuộc bộ chạy demo.
