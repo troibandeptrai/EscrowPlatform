@@ -1,0 +1,76 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f4f7f4;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  color: #15382e;
+}
+.lp-main {
+  max-width: 1190px;
+  margin: auto;
+  padding: 0 24px 40px;
+}
+.lp-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid #dae5de;
+  padding: 17px 0;
+  margin-bottom: 22px;
+}
+.lp-top b {
+  font-size: 19px;
+  letter-spacing: -0.04em;
+}
+.lp-top b::before {
+  content: "L";
+  background: #155944;
+  display: inline-grid;
+  place-items: center;
+  color: white;
+  border-radius: 11px;
+  width: 34px;
+  height: 34px;
+  margin-right: 9px;
+}
+.lp-top span {
+  font-weight: 650;
+  margin-left: auto;
+}
+.lp-top small {
+  border-radius: 8px;
+  background: #fcefcf;
+  color: #82520c;
+  padding: 4px 8px;
+}
+.lp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .lp-main {
+    padding: 0 10px 26px;
+  }
+  .lp-top {
+    margin-bottom: 12px;
+    padding: 10px 0;
+    font-size: 13px;
+  }
+  .lp-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .lp-grid > * {
+    width: 100%;
+  }
+  .lp-grid > aside {
+    order: 2;
+  }
+}

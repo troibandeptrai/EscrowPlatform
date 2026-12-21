@@ -4,7 +4,7 @@ const { createHash } = require("node:crypto");
 const { Pool } = require("pg");
 const assert = require("node:assert/strict");
 
-module.exports = async function install(app, connectionString) {
+module.exports = async function install(app, connectionString, mainPreview = false) {
   const url = new URL(connectionString);
   assert.equal(url.hostname, "127.0.0.1");
   assert.match(url.pathname, /^\/chat_[a-f0-9]{32}$/);
@@ -21,7 +21,7 @@ module.exports = async function install(app, connectionString) {
   app
     .getHttpAdapter()
     .getInstance()
-    .all("/chat-test/flow/:id", async (req, res) => {
+    .all(mainPreview ? "/api/v1/preview/finish/:id" : "/chat-test/flow/:id", async (req, res) => {
       res.set("Cache-Control", "private, no-store");
       const room = req.params.id.slice(5);
       if (!fixtures.has(req.params.id)) return res.sendStatus(404);
@@ -76,8 +76,9 @@ module.exports = async function install(app, connectionString) {
         let next = null,
           proposer = null,
           note;
-        if (action === "SCENARIO" && r.status === "WAITING_FOR_PAYMENT" && role === "BUYER") {
+        if (!mainPreview && action === "SCENARIO" && r.status === "WAITING_FOR_PAYMENT" && role === "BUYER") {
           note = "Thanh toán đã xác nhận (mô phỏng)";
+          await require("./fe6a1-fixture.cjs")(client,room);
           next = "AWAITING_RESOLUTION";
         } else if (r.status === "AWAITING_RESOLUTION") {
           if (action === "REQUEST" && !latest.proposer) {
@@ -115,6 +116,12 @@ module.exports = async function install(app, connectionString) {
       }
     });
   return {
+    async includeConfirmed(room) {
+      assert.ok(mainPreview);
+      const result = await pool.query("SELECT id FROM rooms WHERE id=$1 AND status='AWAITING_RESOLUTION'", [room]);
+      assert.equal(result.rowCount, 1);
+      fixtures.add("room_" + room);
+    },
     async prepare(room) {
       const result = await pool.query(
         `UPDATE rooms SET status='WAITING_FOR_PAYMENT',join_code_claimed_at=now()

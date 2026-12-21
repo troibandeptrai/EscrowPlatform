@@ -1,5 +1,6 @@
 "use client";
 
+import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -38,7 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <div className="app-frame">
-        <div className="prototype-ribbon"><span className="prototype-ribbon__dot" /> {appMode === "mock" ? "BẢN THỬ NGHIỆM · DỮ LIỆU MÔ PHỎNG · KHÔNG CÓ THANH TOÁN THẬT" : "API INTEGRATION · PHIÊN DANH TÍNH BACKEND · NGHIỆP VỤ GIAO DỊCH ĐANG TÍCH HỢP"}</div>
+        <div className="prototype-ribbon"><span className="prototype-ribbon__dot" /> {ROOM_PREVIEW ? "KIỂM THỬ PHÒNG · DỮ LIỆU MẪU · KHÔNG NHẬP THÔNG TIN THẬT" : appMode === "mock" ? "BẢN THỬ NGHIỆM · DỮ LIỆU MÔ PHỎNG · KHÔNG CÓ THANH TOÁN THẬT" : "API INTEGRATION · PHIÊN DANH TÍNH BACKEND · NGHIỆP VỤ GIAO DỊCH ĐANG TÍCH HỢP"}</div>
         <header className="app-header">
           <div className="app-header__inner">
             <Brand />

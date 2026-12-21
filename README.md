@@ -2,15 +2,12 @@
 
 A web-first transaction coordination platform. The current project baseline is documentation and UX-first implementation; live-money flows are out of scope until payment-provider capabilities, contracts, and legal requirements are verified.
 
-## Current status
+## Current status · 2026-12-21
 
-- G0 v1.2 remains the approved product and architecture baseline. Live-money operations are not authorized.
-- FE-3 Room Code Preview/One-Time Claim, participant consent, lifecycle, and full two-profile Browser E2E are VERIFIED / CLOSED based on user-reported test results and the user's confirmation on 2026-12-12.
-- FE-4A room-scoped bank destinations and FE-4A catalogue/update UI were merged through PR #9 and PR #11.
-- FE-4A.1 security hardening is implemented and user-tested on local branch `fix/fe4a-bank-destination-hardening-2026-12-12`. All current work remains local and uncommitted/unpushed.
-- FE-4A.1 hardening tests and the relevant API/browser checks were user-reported PASS. The latest repository-wide `pnpm check` also passed after the FE-4B lifecycle changes.
-- FE-4B backend foundation is implemented locally: Payment Intent persistence, provider-neutral service, Mock Provider, fee-quote fail-closed behavior, and room-lifecycle synchronization. Policy, PostgreSQL, lifecycle, and HTTP/session tests passed on 2026-12-12.
-
+- [FE-6 handoff, test evidence and remaining work (Vietnamese)](docs/engineering/FE6_HANDOFF_2026-12-21.md)
+- The main web app supports two-party room entry, consent checks, chat, dispute observation and closed-room history. FE-6H adds audited, read-only observation outside disputes.
+- Room payment confirmation in the browser tests uses synthetic fixtures. The QR preview is illustrative. Live-money operations remain out of scope.
+- [FE-4 review and integration limits](docs/engineering/FE4_MASTER_REVIEW_2026-12-20.md)
 
 ## Documentation
 

@@ -12,6 +12,7 @@ export interface ApiRoomSummary {
   role: ParticipantRole | null;
   terms: RoomTerms;
   createdAt: string;
+  endedAt?: string | null;
   setupExpiresAt: string;
   joinCodeClaimedAt: string | null;
   codeReleasedAt: string | null;
@@ -27,6 +28,9 @@ export interface ApiRoomParticipant {
 }
 
 export interface ApiRoomDetail extends ApiRoomSummary {
+  paymentHint?: "FAILED" | "EXPIRED" | "VERIFYING" | "PENDING" | null;
+  interactionAllowed: boolean;
+  completedAt: string | null;
   participants: ApiRoomParticipant[];
 }
 

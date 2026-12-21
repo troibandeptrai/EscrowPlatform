@@ -1,9 +1,11 @@
+import { roomUnlocked } from "./room-access";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
 import {
   availableRoomCodes,
+  paymentIntents,
   participantBankDestinations,
   roomParticipants,
   rooms,
@@ -138,6 +140,11 @@ export class RoomsService {
   ) {
     const sharedFields = {
       roomId: rooms.id,
+      endedAt: sql<Date | string | null>`CASE WHEN ${rooms.status} IN ('COMPLETED','EXPIRED','CANCELLED')
+        THEN (SELECT t.posted_at FROM room_timeline t
+          WHERE t.room_id=${rooms.id} AND t.kind='STATUS' AND t.body=${rooms.status}
+            AND t.posted_at>=${rooms.createdAt} ORDER BY t.seq DESC LIMIT 1)
+        ELSE NULL END`,
       roomCode: rooms.code,
       codeReleasedAt: rooms.codeReleasedAt,
       status: rooms.status,
@@ -160,6 +167,7 @@ export class RoomsService {
         status: row.status,
         amount: row.amount,
         role: null,
+        endedAt: row.endedAt ? new Date(row.endedAt).toISOString() : null,
         terms: row.terms,
         createdAt: row.createdAt.toISOString(),
         setupExpiresAt: row.setupExpiresAt.toISOString(),
@@ -185,6 +193,7 @@ export class RoomsService {
       status: row.status,
       amount: row.amount,
       role: row.role as "BUYER" | "SELLER",
+      endedAt: row.endedAt ? new Date(row.endedAt).toISOString() : null,
       terms: row.terms,
       createdAt: row.createdAt.toISOString(),
       setupExpiresAt: row.setupExpiresAt.toISOString(),
@@ -205,6 +214,20 @@ export class RoomsService {
 
     if (!room || (isAdmin && room.status === "DISPUTED")) {
       throw new NotFoundException("Không tìm thấy phòng hoặc bạn không có quyền truy cập.");
+    }
+
+    // Only a matching terminal event establishes the end time.
+    let endedAt: string | null = null;
+    if (["COMPLETED", "EXPIRED", "CANCELLED"].includes(room.status)) {
+      const result = await this.database.db.execute<{ posted_at: Date | string }>(sql`
+        SELECT posted_at FROM room_timeline
+        WHERE room_id = ${roomId} AND kind = 'STATUS' AND body = ${room.status}
+        ORDER BY seq DESC LIMIT 1
+      `);
+      const posted = result.rows[0]?.posted_at;
+      if (posted && new Date(posted).getTime() >= room.createdAt.getTime()) {
+        endedAt = new Date(posted).toISOString();
+      }
     }
 
     const participants = await this.database.db.select({
@@ -241,7 +264,22 @@ export class RoomsService {
       };
     });
 
+    // A display hint never grants access. Only roomUnlocked verifies confirmation.
+    const [latest] = !isAdmin && ["WAITING_FOR_PAYMENT", "PAYMENT_DETECTED"].includes(room.status)
+      ? await this.database.db.select({
+          status: paymentIntents.status,
+          expiresAt: paymentIntents.expiresAt,
+        }).from(paymentIntents)
+          .where(eq(paymentIntents.roomId, roomId))
+          .orderBy(desc(paymentIntents.createdAt), desc(paymentIntents.id)).limit(1)
+      : [];
+    const paymentHint = !latest ? null
+      : latest.status === "FAILED" || latest.status === "CANCELLED" ? "FAILED"
+      : latest.status === "EXPIRED" ? "EXPIRED"
+      : latest.status === "DETECTED" || latest.status === "CONFIRMED" ? "VERIFYING"
+      : latest.expiresAt.getTime() <= Date.now() ? "EXPIRED" : "PENDING";
     return {
+      paymentHint,
       roomId: toPublicRoomId(room.id),
       roomCode: room.codeReleasedAt ? null : room.code,
       status: room.status,
@@ -251,6 +289,9 @@ export class RoomsService {
       setupExpiresAt: room.setupExpiresAt.toISOString(),
       joinCodeClaimedAt: room.joinCodeClaimedAt?.toISOString() ?? null,
       codeReleasedAt: room.codeReleasedAt?.toISOString() ?? null,
+      endedAt,
+      completedAt: room.status === "COMPLETED" ? endedAt : null,
+      interactionAllowed: !isAdmin && await this.database.db.transaction(tx => roomUnlocked(tx, roomId, true)),
       participants: participantSummaries,
     };
   }

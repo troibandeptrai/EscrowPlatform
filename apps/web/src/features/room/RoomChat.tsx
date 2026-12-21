@@ -23,7 +23,8 @@ const role = (r: string | null) => (r === "BUYER" ? "Người mua" : "Người b
 function bot(entry: Entry) {
   switch (entry.kind) {
     case "DEMO":
-    case "DISPUTE": return entry.body;
+    case "DISPUTE":
+      return entry.body;
     case "CREATED":
       return "Đã tạo phòng";
     case "JOINED":
@@ -36,6 +37,7 @@ function bot(entry: Entry) {
 }
 const time = (date: string) =>
   new Date(date).toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
     hour: "2-digit",
     minute: "2-digit",
     day: "2-digit",
@@ -43,7 +45,19 @@ const time = (date: string) =>
   });
 const denied = (e: unknown) => e instanceof ApiError && [401, 403, 404].includes(e.status);
 
-export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boolean }) {
+export function RoomChat({
+  roomId,
+  shown = true,
+  history = false,
+  onUnread,
+  closed = false,
+}: {
+  roomId: string;
+  shown?: boolean;
+  history?: boolean;
+  onUnread?: (count: number) => void;
+  closed?: boolean;
+}) {
   const base = "/rooms/" + encodeURIComponent(roomId);
   const [page, setPage] = useState<Page>();
   const [draft, setDraft] = useState("");
@@ -53,6 +67,12 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
   const [sending, setSending] = useState(false);
   const [paging, setPaging] = useState(false);
   const [error, setError] = useState("");
+  const [offline, setOffline] = useState(false);
+  const [away, setAway] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [retryText, setRetryText] = useState<string | null>(null);
+  const submitting = useRef(false);
+  const popup = useRef<Notification | null>(null);
   const [alerts, setAlerts] = useState(false);
   const lastTry = useRef<{ text: string; clientId: string } | null>(null);
   const feed = useRef<HTMLDivElement>(null);
@@ -63,6 +83,41 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
   const olderHeight = useRef(0);
   const latest = page?.items.at(-1)?.seq ?? 0;
   const first = page?.items[0]?.seq ?? 0;
+
+  const readOnly = closed || page?.closed === true || blocked;
+  const unread = blocked ? 0 : (page?.unread ?? 0);
+
+  useEffect(() => {
+    if (!unread || readOnly) return;
+    const previous = document.title;
+    const title = "(" + (unread > 99 ? "99+" : unread) + ") Tin mới · LowPay";
+    document.title = title;
+    return () => { if (document.title === title) document.title = previous; };
+  }, [unread, readOnly]);
+
+  useEffect(() => {
+    const update = () => {
+      setOffline(!navigator.onLine);
+      if (navigator.onLine) refresh.current();
+    };
+    const clear = () => {
+      if (!document.hidden) {
+        popup.current?.close();
+        popup.current = null;
+      }
+    };
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    document.addEventListener("visibilitychange", clear);
+    if (!navigator.onLine) queueMicrotask(update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+      document.removeEventListener("visibilitychange", clear);
+      popup.current?.close();
+      popup.current = null;
+    };
+  }, [readOnly]);
 
   useEffect(() => {
     if (blocked) return;
@@ -91,20 +146,34 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
           if (!active) return;
           if (
             initialized &&
-            document.hidden &&
+            !closed && !p.closed && document.hidden &&
             notify.current &&
             p.items.some((m) => !m.mine && m.kind === "MESSAGE")
           ) {
             try {
-              new Notification("LowPay · Có tin nhắn mới", { tag: "lowpay-room" });
+              if (Notification.permission !== "granted") throw Error();
+              popup.current?.close();
+              const message = new Notification("LowPay · Có tin nhắn mới", { tag: "lowpay-room" });
+              popup.current = message;
+              message.onclick = () => {
+                window.focus();
+                message.close();
+              };
             } catch {
-              /* browser may require a service worker */
+              notify.current = false;
+              setAlerts(false);
+              setNotice("Thông báo trình duyệt không khả dụng. Bạn vẫn xem được số tin mới trong phòng.");
             }
           }
           if (initialized && p.more) queued = true;
           high = p.items.at(-1)?.seq ?? high;
+          // A new subscription (including the transition to read-only) starts
+          // with a full page, not a delta from the previous subscription.
+          const incremental = initialized;
           initialized = true;
-          setPage((prev) => (prev ? { ...p, more: prev.more, items: prev.items.concat(p.items) } : p));
+          setPage((prev) => incremental && prev
+            ? { ...p, more: prev.more, items: prev.items.concat(p.items) }
+            : p);
           setFailed(false);
         } while (queued && active);
       } catch (e) {
@@ -143,7 +212,7 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
       };
     }
     void sync();
-    connect();
+    if (!closed) connect();
     const poll = window.setInterval(sync, 5000);
     document.addEventListener("visibilitychange", sync);
     return () => {
@@ -154,7 +223,7 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
       document.removeEventListener("visibilitychange", sync);
       socket?.close();
     };
-  }, [base, blocked]);
+  }, [base, blocked, closed]);
 
   useLayoutEffect(() => {
     const el = feed.current;
@@ -174,7 +243,8 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
       pending = false;
     async function mark() {
       if (stopped || pending) return;
-      const seen = shown && visible && document.hasFocus() && !document.hidden && pin.current ? latest : 0;
+      const seen =
+        shown && visible && document.hasFocus() && !document.hidden && pin.current ? latest : 0;
       if (sent >= seen) return;
       pending = true;
       try {
@@ -187,7 +257,15 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
       } finally {
         pending = false;
       }
-      if (seen === 0 && sent === 0 && shown && visible && document.hasFocus() && !document.hidden && pin.current)
+      if (
+        seen === 0 &&
+        sent === 0 &&
+        shown &&
+        visible &&
+        document.hasFocus() &&
+        !document.hidden &&
+        pin.current
+      )
         void mark();
     }
     ack.current = () => void mark();
@@ -214,7 +292,7 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
     setPaging(true);
     try {
       const p = await apiClient.get<Page>(base + "/timeline?before=" + first);
-      olderHeight.current = feed.current?.scrollHeight ?? 0;
+      olderHeight.current = shown ? (feed.current?.scrollHeight ?? 0) : 0;
       setPage((prev) => prev && { ...prev, more: p.more, items: p.items.concat(prev.items) });
     } catch (e) {
       if (denied(e)) setBlocked(true);
@@ -226,7 +304,9 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
 
   async function send() {
     const text = draft.trim();
-    if (!text || sending || !page || page.closed) return;
+    if (!text || submitting.current || !page || readOnly || offline || !navigator.onLine) return;
+    submitting.current = true;
+    setRetryText(null);
     setSending(true);
     setError("");
     try {
@@ -242,163 +322,229 @@ export function RoomChat({ roomId, shown = true }: { roomId: string; shown?: boo
       refresh.current();
     } catch (e) {
       if (denied(e)) setBlocked(true);
-      else
-        setError(
-          e instanceof ApiError && e.status < 500
-            ? e.message
-            : "Chưa xác nhận được. Gửi lại cùng nội dung để thử lại.",
-        );
+      else if (e instanceof ApiError && e.status < 500) setError(e.message);
+      else {
+        setRetryText(text);
+        setError("Chưa xác nhận được kết quả gửi. Thử lại cùng nội dung để tránh gửi trùng.");
+      }
     } finally {
+      submitting.current = false;
       setSending(false);
     }
   }
 
+  useEffect(() => {
+    onUnread?.(unread);
+  }, [onUnread, unread]);
   if (blocked) return <p role="alert">Phiên hoặc quyền xem phòng đã hết. Hãy tải lại trang.</p>;
   return (
-    <section aria-label="Trao đổi trong phòng" className={styles.panel}>
-      <header>
-        <div>
-          <h2>Trao đổi trong phòng</h2>
-          <small>
-            {failed
-              ? "Mất kết nối · Đang thử lại"
-              : !live
-                ? "Đang đồng bộ định kỳ"
-                : page?.online
-                  ? "Bên kia đang trực tuyến"
-                  : "Đã kết nối · Bên kia ngoại tuyến"}
-          </small>
-        </div>
-        <button
-          type="button"
-          aria-pressed={alerts}
-          onClick={async () => {
-            if (alerts) {
-              notify.current = false;
-              setAlerts(false);
-              return;
-            }
-            try {
-              if ("Notification" in window && (await Notification.requestPermission()) === "granted") {
-                notify.current = true;
-                setAlerts(true);
-                setError("");
+    <>
+      {history && (
+        <section className={styles.panel} aria-label="Lịch sử hoạt động">
+          <header>
+            <h2>Hoạt động của phòng</h2>
+            <small>Mới nhất trước · Chỉ sự kiện hệ thống</small>
+          </header>
+          {!page ? (
+            <p>{failed ? "Chưa tải được hoạt động. Đang thử lại…" : "Đang tải hoạt động…"}</p>
+          ) : (
+            <ol className={styles.history}>
+              {page.items
+                .filter((item) => item.kind !== "MESSAGE")
+                .reverse()
+                .map((item) => (
+                  <li key={item.seq}>
+                    <time dateTime={item.at}>{time(item.at)}</time>
+                    <strong>{bot(item)}</strong>
+                  </li>
+                ))}
+            </ol>
+          )}
+          {page && !page.items.some((item) => item.kind !== "MESSAGE") && (
+            <p>Chưa có sự kiện trong phần lịch sử đã tải.</p>
+          )}
+          {page?.more && (
+            <button type="button" onClick={older} disabled={paging}>
+              {paging ? "Đang tải…" : "Tải hoạt động trước"}
+            </button>
+          )}
+          {error && !retryText && <p role="alert">{error}</p>}
+        </section>
+      )}
+      <section hidden={!shown} aria-label="Trao đổi trong phòng" className={styles.panel}>
+        <header>
+          <div>
+            <h2>Trao đổi trong phòng</h2>
+            <small role="status">
+              {readOnly ? "Chỉ xem lịch sử" : offline ? "Đang ngoại tuyến" : failed
+                ? "Mất kết nối · Đang thử lại"
+                : !live
+                  ? "Đang đồng bộ định kỳ"
+                  : page?.online
+                    ? "Bên kia đang trực tuyến"
+                    : "Đã kết nối · Bên kia ngoại tuyến"}
+            </small>
+          </div>
+          {!readOnly && <button
+            type="button"
+            aria-pressed={alerts}
+            onClick={async () => {
+              if (alerts) {
+                notify.current = false;
+                popup.current?.close();
+                popup.current = null;
+                setAlerts(false);
+                setNotice("Đã tắt thông báo của phòng.");
                 return;
               }
-            } catch {}
-            setError("Không thể bật thông báo trên trình duyệt này.");
-          }}
-        >
-          {alerts ? "Tắt thông báo" : "Bật thông báo"}
-        </button>
-      </header>
-      {page?.more && (
-        <button type="button" onClick={older} disabled={paging}>
-          {paging ? "Đang tải…" : "Xem tin trước"}
-        </button>
-      )}
-      <div
-        className={styles.feed}
-        ref={feed}
-        role="log"
-        aria-label="Lịch sử phòng"
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          pin.current = el.scrollHeight - el.scrollTop - el.clientHeight < 12;
-          ack.current();
-        }}
-      >
-        {!page && <small>{failed ? "Chưa tải được lịch sử." : "Đang tải lịch sử…"}</small>}
-        {page?.items.map((m) =>
-          m.kind === "MESSAGE" ? (
-            <article key={m.seq} className={m.mine ? styles.mine : styles.other}>
-              <strong>{m.mine ? "Bạn" : role(m.role)}</strong>
-              <p>{m.body}</p>
-              <small>
-                {time(m.at)}
-                {m.mine &&
-                  " · " +
-                    (page.peerSeen >= m.seq
-                      ? "Đã đọc"
-                      : page.peerReceived >= m.seq
-                        ? "Đã nhận"
-                        : "Đã gửi")}
-              </small>
-            </article>
-          ) : (
-            <div key={m.seq} className={styles.bot}>
-              Hệ thống · {bot(m)} · {time(m.at)}
-            </div>
-          ),
-        )}
-      </div>
-      {!!page?.unread && (
-        <button
-          type="button"
-          onClick={() => {
-            const el = feed.current;
-            if (el) {
-              el.scrollTop = el.scrollHeight;
-              pin.current = true;
-              ack.current();
-            }
-          }}
-        >
-          {page.unread} tin chưa đọc · Về cuối ↓
-        </button>
-      )}
-      {page?.preview && (
-        <details className={styles.mail}>
-          <summary>Thông báo email mẫu · {page.preview.enabled ? "Đang bật" : "Đang tắt"}</summary>
-          <p>Chỉ xem trước trong phòng này. Không gửi email thật.</p>
-          <button
-            type="button"
-            onClick={async () => {
               try {
-                await apiClient.post(base + "/mail-preview", { enabled: !page.preview?.enabled });
-                refresh.current();
-              } catch (e) {
-                if (denied(e)) setBlocked(true);
-                else setError("Chưa lưu được tùy chọn.");
+                if (!("Notification" in window)) throw Error();
+                const permission = Notification.permission === "default"
+                  ? await Notification.requestPermission() : Notification.permission;
+                if (permission !== "granted") {
+                  setNotice(permission === "denied"
+                    ? "Trình duyệt đã chặn thông báo. Bạn có thể đổi quyền trong cài đặt trang."
+                    : "Bạn chưa cấp quyền thông báo.");
+                  return;
+                }
+                notify.current = true;
+                setAlerts(true);
+                setNotice("Chỉ báo tin mới khi thẻ đang ẩn. Không hiện nội dung. Tự tắt khi rời phòng hoặc tải lại.");
+              } catch {
+                setNotice("Trình duyệt này không hỗ trợ thông báo.");
               }
             }}
           >
-            {page.preview.enabled ? "Tắt email mẫu" : "Bật email mẫu"}
+            {alerts ? "Tắt thông báo" : "Bật thông báo"}
+          </button>}
+        </header>
+        {!readOnly && notice && <p role="status" className={styles.hint}>{notice}</p>}
+        {!readOnly && offline && <p role="status" className={styles.hint}>
+          Bản nháp được giữ trong thẻ này. Khi có mạng, hãy nhấn Gửi. Không tự gửi.
+        </p>}
+        {failed && !offline && <button type="button" onClick={() => refresh.current()}>Đồng bộ lại</button>}
+        {page?.more && (
+          <button type="button" onClick={older} disabled={paging}>
+            {paging ? "Đang tải…" : "Xem tin trước"}
           </button>
-          {page.preview.lastSeq && <p>Thư mẫu gần nhất · Bạn có tin nhắn mới. Mở LowPay để xem.</p>}
-        </details>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {page?.closed ? (
-        <p>Phòng đã đóng · Chỉ xem lịch sử</p>
-      ) : (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
+        )}
+        <div
+          className={styles.feed}
+          ref={feed}
+          role="log"
+          aria-label="Lịch sử phòng"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            pin.current = el.scrollHeight - el.scrollTop - el.clientHeight < 12;
+            setAway(!pin.current);
+            ack.current();
           }}
         >
-          <textarea
-            aria-label="Tin nhắn"
-            rows={2}
-            maxLength={1000}
-            value={draft}
-            readOnly={sending}
-            placeholder="Nhập tin nhắn…"
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void send();
+          {!page && <small>{failed ? "Chưa tải được lịch sử." : "Đang tải lịch sử…"}</small>}
+          {page?.items.map((m) =>
+            m.kind === "MESSAGE" ? (
+              <article key={m.seq} className={m.mine ? styles.mine : styles.other}>
+                <strong>{m.mine ? "Bạn" : role(m.role)}</strong>
+                <p>{m.body}</p>
+                <small>
+                  {time(m.at)}
+                  {m.mine &&
+                    " · " +
+                      (page.peerSeen >= m.seq
+                        ? "Đã đọc"
+                        : page.peerReceived >= m.seq
+                          ? "Đã nhận"
+                          : "Đã gửi")}
+                </small>
+              </article>
+            ) : (
+              <div key={m.seq} className={styles.bot}>
+                Hệ thống · {bot(m)} · {time(m.at)}
+              </div>
+            ),
+          )}
+        </div>
+        {(away || unread > 0) && (
+          <button
+            type="button"
+            onClick={() => {
+              const el = feed.current;
+              if (el) {
+                el.scrollTop = el.scrollHeight;
+                pin.current = true;
+                setAway(false);
+                ack.current();
               }
             }}
-          />
-          <footer>
-            <small>Shift + Enter để xuống dòng · {draft.length}/1.000</small>
-            <button disabled={!page || !draft.trim() || sending}>{sending ? "Đang gửi…" : "Gửi"}</button>
-          </footer>
-        </form>
-      )}
-    </section>
+          >
+            {unread > 0 ? unread + " tin chưa đọc · Về cuối ↓" : "Về cuối cuộc trò chuyện ↓"}
+          </button>
+        )}
+        {!closed && !page?.closed && page?.preview && (
+          <details className={styles.mail}>
+            <summary>Thông báo email mẫu · {page.preview.enabled ? "Đang bật" : "Đang tắt"}</summary>
+            <p>Chỉ xem trước trong phòng này. Không gửi email thật.</p>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await apiClient.post(base + "/mail-preview", { enabled: !page.preview?.enabled });
+                  refresh.current();
+                } catch (e) {
+                  if (denied(e)) setBlocked(true);
+                  else setError("Chưa lưu được tùy chọn.");
+                }
+              }}
+            >
+              {page.preview.enabled ? "Tắt email mẫu" : "Bật email mẫu"}
+            </button>
+            {page.preview.lastSeq && <p>Thư mẫu gần nhất · Bạn có tin nhắn mới. Mở LowPay để xem.</p>}
+          </details>
+        )}
+        {error && !readOnly && <div className={styles.retry} role="alert">
+          <span>{error}</span>
+          {retryText && retryText === draft.trim() &&
+            <button type="button" disabled={sending || offline} onClick={() => void send()}>Thử gửi lại</button>}
+        </div>}
+        {closed || page?.closed ? (
+          <p>Phòng đã đóng · Chỉ xem lịch sử</p>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send();
+            }}
+          >
+            <textarea
+              aria-label="Tin nhắn"
+              rows={2}
+              maxLength={1000}
+              value={draft}
+              readOnly={sending}
+              placeholder="Nhập tin nhắn…"
+              onChange={(e) => {
+                setDraft(e.target.value);
+                if (retryText) {
+                  setError("");
+                  setRetryText(null);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+            />
+            <footer>
+              <small>Enter gửi · Shift + Enter xuống dòng · {draft.length}/1.000</small>
+              <button disabled={!page || !draft.trim() || sending || offline}>
+                {sending ? "Đang gửi…" : "Gửi"}
+              </button>
+            </footer>
+          </form>
+        )}
+      </section>
+    </>
   );
 }

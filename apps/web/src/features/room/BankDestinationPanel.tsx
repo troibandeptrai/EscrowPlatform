@@ -129,7 +129,7 @@ export function BankDestinationPanel({ roomId, roomStatus }: BankDestinationPane
       if (editing && cause instanceof ApiError && [404, 405].includes(cause.status)) {
         setFormError({
           roomId,
-          message: "Giao diện chỉnh sửa đã sẵn sàng, nhưng Backend chưa triển khai API PATCH. Chưa có thông tin nào được thay đổi.",
+          message: "Chưa thể chỉnh sửa tài khoản. Thông tin đã lưu vẫn được giữ nguyên.",
         });
       } else {
         setFormError({
@@ -152,7 +152,7 @@ export function BankDestinationPanel({ roomId, roomStatus }: BankDestinationPane
       <div className="panel-title">
         <div>
           <h2>Tài khoản ngân hàng theo phòng</h2>
-          <p>Chỉ hiển thị thông tin của participant hiện tại.</p>
+          <p>Mục này chỉ hiển thị tài khoản của bạn.</p>
         </div>
         <Badge tone={data?.destination ? "success" : "warning"}>
           {data?.destination ? "Đã lưu" : "Theo phòng"}
@@ -170,7 +170,7 @@ export function BankDestinationPanel({ roomId, roomStatus }: BankDestinationPane
           <div className="summary-row"><span>Số tài khoản</span><strong>{data.destination.accountNumberMasked}</strong></div>
           <div className="summary-row"><span>Chủ tài khoản</span><strong>{data.destination.accountHolderNameMasked}</strong></div>
           <p className="fine-print">
-            Đã lưu lúc {formatDateTime(data.destination.createdAt)}. Số tài khoản và tên chủ tài khoản đầy đủ không được trả về trong API đọc thông thường.
+            Đã lưu lúc {formatDateTime(data.destination.createdAt)}. Số tài khoản và tên chủ tài khoản được che một phần.
           </p>
           {canEditSavedDestination ? (
             <Button
@@ -195,7 +195,7 @@ export function BankDestinationPanel({ roomId, roomStatus }: BankDestinationPane
           <Icon name="shield-check" size={16}/>
           <p>
             {roomStatus === "WAITING_FOR_PARTICIPANT"
-              ? "Bổ sung tài khoản cho participant đã tạo phòng trước khi người còn lại tham gia."
+              ? "Bổ sung tài khoản cho người tạo phòng trước khi người còn lại tham gia."
               : "Phòng được tạo trước FE-4A; bạn có thể bổ sung tài khoản một lần khi đang chờ thanh toán."}
           </p>
         </div>
@@ -246,7 +246,7 @@ export function BankDestinationPanel({ roomId, roomStatus }: BankDestinationPane
       {!loading && data && !data.destination && !data.canAddDestination && (
         <div className="notice notice--warning">
           <Icon name="info" size={16}/>
-          <p>Chưa có tài khoản ngân hàng cho participant này và trạng thái phòng hiện tại không cho phép bổ sung.</p>
+          <p>Chưa có tài khoản ngân hàng cho thành viên này và trạng thái phòng hiện tại không cho phép bổ sung.</p>
         </div>
       )}
 

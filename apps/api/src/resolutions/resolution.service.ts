@@ -1,19 +1,17 @@
+import { verifyPaymentEvidence, actionableStatus } from "../rooms/room-access";
 import {
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
 import {
   participantBankDestinations,
-  feeQuotes,
   proposals,
   paymentIntentResolutions,
-  paymentIntentEvents,
   paymentIntents,
-  paymentProviderEventInbox,
   roomParticipants,
   rooms,
 } from "../database/schema";
@@ -141,6 +139,7 @@ export class ResolutionService {
       id: roomParticipants.id,
       principalId: roomParticipants.principalId,
       role: roomParticipants.role,
+      accepted: roomParticipants.termsAcceptedAt,
     }).from(roomParticipants).where(and(
       eq(roomParticipants.roomId, roomId),
       eq(roomParticipants.isActive, true),
@@ -159,7 +158,7 @@ export class ResolutionService {
     if (actor.role !== "BUYER" && actor.role !== "SELLER") {
       throw new ForbiddenException("Chỉ Buyer và Seller được chọn kết quả giao dịch.");
     }
-    if (!buyer || !seller) {
+    if (!buyer?.accepted || !seller?.accepted || buyer.principalId === seller.principalId || !actionableStatus(room.status)) {
       return { roomId, roomStatus: room.status, actor, buyer, seller, intent: null, paymentEvidenceVerified: false };
     }
 
@@ -178,73 +177,8 @@ export class ResolutionService {
     if (intent.buyerParticipantId !== buyer.id) {
       throw new ConflictException("Payment Intent Buyer binding does not match the active Buyer participant.");
     }
-    const paymentEvidenceVerified = room.amount === intent.transactionAmount && await this.verifyPaymentEvidence(tx, intent);
+    const paymentEvidenceVerified = room.amount === intent.transactionAmount && await verifyPaymentEvidence(tx, intent);
     return { roomId, roomStatus: room.status, actor, buyer, seller, intent, paymentEvidenceVerified };
-  }
-
-  private async verifyPaymentEvidence(
-    tx: DatabaseTransaction,
-    intent: typeof paymentIntents.$inferSelect,
-  ): Promise<boolean> {
-    if (
-      intent.status !== "CONFIRMED"
-      || !intent.confirmedAt
-      || !intent.providerReference
-      || !Number.isSafeInteger(intent.transactionAmount)
-      || intent.transactionAmount <= 0
-      || !Number.isSafeInteger(intent.feeAmount)
-      || intent.feeAmount < 0
-      || !Number.isSafeInteger(intent.totalAmount)
-      || intent.totalAmount !== intent.transactionAmount + intent.feeAmount
-      || intent.currency !== "VND"
-    ) return false;
-
-    const [quote] = await tx.select().from(feeQuotes).where(eq(feeQuotes.id, intent.feeQuoteId)).limit(1);
-    if (!quote || quote.roomId !== intent.roomId || quote.buyerParticipantId !== intent.buyerParticipantId
-        || quote.termsFingerprint !== intent.termsFingerprint || quote.transactionAmount !== intent.transactionAmount
-        || quote.feeAmount !== intent.feeAmount || quote.totalAmount !== intent.totalAmount
-        || quote.currency !== intent.currency) return false;
-
-    const confirmationEvents = await tx.select({
-      metadata: paymentIntentEvents.metadata,
-      fromStatus: paymentIntentEvents.fromStatus,
-    }).from(paymentIntentEvents)
-      .where(and(
-        eq(paymentIntentEvents.paymentIntentId, intent.id),
-        eq(paymentIntentEvents.roomId, intent.roomId),
-        eq(paymentIntentEvents.eventType, "PAYMENT_CONFIRMED"),
-        isNull(paymentIntentEvents.actorPrincipalId),
-        eq(paymentIntentEvents.toStatus, "CONFIRMED"),
-      ));
-    if (confirmationEvents.length === 0) return false;
-
-    const providerEventIds = confirmationEvents.map((event) => {
-      const metadata = event.metadata as Record<string, unknown>;
-      if (event.fromStatus !== "DETECTED" || metadata?.provider !== intent.provider) return null;
-      return typeof metadata.providerEventId === "string" ? metadata.providerEventId : null;
-    }).filter((value): value is string => value !== null);
-    if (providerEventIds.length === 0) return false;
-
-    const inboxRows = await tx.select({
-      providerEventId: paymentProviderEventInbox.providerEventId,
-      amount: paymentProviderEventInbox.amount,
-      currency: paymentProviderEventInbox.currency,
-      processingStatus: paymentProviderEventInbox.processingStatus,
-      processedAt: paymentProviderEventInbox.processedAt,
-    }).from(paymentProviderEventInbox).where(and(
-      eq(paymentProviderEventInbox.provider, intent.provider),
-      eq(paymentProviderEventInbox.providerReference, intent.providerReference),
-      eq(paymentProviderEventInbox.eventType, "PAYMENT_NOTIFICATION"),
-      eq(paymentProviderEventInbox.processingStatus, "PROCESSED"),
-      inArray(paymentProviderEventInbox.providerEventId, providerEventIds),
-    ));
-
-    return inboxRows.some((row) =>
-      row.processingStatus === "PROCESSED"
-      && row.processedAt !== null
-      && row.amount === intent.totalAmount
-      && row.currency === intent.currency,
-    );
   }
 
   private async hasIntegrityProtectedBuyerDestination(

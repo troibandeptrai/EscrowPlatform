@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { type ReactNode, useState, useEffect, useCallback, useRef } from "react";
 import { apiClient } from "@/infrastructure/http/api-client";
 import type { ParticipantRole } from "@/domain/models";
 import { ROOM_STATUS_META } from "@/domain/rules";
@@ -30,6 +30,7 @@ type State = {
 };
 export const stamp = (ts: string) =>
   new Date(ts).toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -41,10 +42,13 @@ const labels: Record<string, string> = {
   OPEN: "Mở tranh chấp",
   INVITE: "Mời quản trị viên",
   WITHDRAW: "Rút yêu cầu",
+  READ: "Xem lại lịch sử",
   JOIN: "Tham gia quan sát",
   LEAVE: "Rời phòng",
   TIMEOUT: "Hết phiên quan sát",
   NOTE: "Ghi chú nội bộ",
+  PHONE_BUYER: "Đã xem SĐT người mua",
+  PHONE_SELLER: "Đã xem SĐT người bán",
 };
 export function Events({ events }: { events: Step[] }) {
   return (
@@ -105,10 +109,12 @@ export function DisputePanel({
   roomId,
   role,
   showInfo = false,
+  children,
 }: {
   roomId: string;
   role: ParticipantRole;
   showInfo?: boolean;
+  children?: ReactNode;
 }) {
   const base = "/rooms/" + encodeURIComponent(roomId) + "/dispute";
   const [state, setState] = useState<State>();
@@ -117,6 +123,7 @@ export function DisputePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const version = useRef(0);
+  const changing = useRef(false);
   const previous = useRef("");
   const load = useCallback(async () => {
     const seq = ++version.current;
@@ -141,23 +148,30 @@ export function DisputePanel({
   }, [load]);
   useEffect(() => {
     const timer = setInterval(() => {
-      if (!document.hidden) void load();
+      if (!document.hidden && !changing.current) void load();
     }, 2500);
     return () => clearInterval(timer);
   }, [load]);
   const d = state?.dispute;
   async function change(action: "OPEN" | "WITHDRAW" | "INVITE") {
-    if (busy) return;
+    if (changing.current) return;
+    changing.current = true;
+    version.current++;
     setBusy(true);
     setError("");
     try {
-      await apiClient.post(base, action === "OPEN" ? { action, text: draft } : { action, id: d?.id });
+      await apiClient.request(base, {
+        method: "POST",
+        body: JSON.stringify(action === "OPEN" ? { action, text: draft.trim() } : { action, id: d?.id }),
+        signal: AbortSignal.timeout(9000),
+      });
       setDraft("");
       setOpening(false);
     } catch {
       setError("Chưa xác nhận được thao tác. Kiểm tra trạng thái phòng rồi thử lại.");
     } finally {
       await load();
+      changing.current = false;
       setBusy(false);
     }
   }
@@ -170,7 +184,14 @@ export function DisputePanel({
   const active = d && !d.closed;
   if (!active && !state.eligible && !showInfo) return null;
   return (
+    <>
     <aside className={s.box} aria-label="Tranh chấp">
+      {!showInfo && (opening || active) && (
+        <details className={s.context} open={opening}>
+          <summary>Thông tin phòng và điều khoản · {state.info.code}</summary>
+          <Facts info={state.info} />
+        </details>
+      )}
       {showInfo && (
         <details>
           <summary>Thông tin phòng và điều khoản · {state.info.code}</summary>
@@ -182,7 +203,7 @@ export function DisputePanel({
         <>
           <div className={s.row}>
             <h3>Đang tranh chấp</h3>
-            <span className={s.tag}>
+            <span role="status" className={s.tag}>
               {state.observers
                 ? "Quản trị viên đang quan sát"
                 : d.invited
@@ -194,6 +215,7 @@ export function DisputePanel({
           <small>
             {who(d.openedBy)} · {stamp(d.openedAt)} · Tiếp tục trao đổi trong khung chat của phòng.
           </small>
+          <p className={s.pause}>Đề nghị hoàn tất và hoàn tiền đang tạm dừng. Chỉ người mở tranh chấp được rút yêu cầu.</p>
           {!d.invited && (
             <button disabled={busy} onClick={() => change("INVITE")}>
               Mời quản trị viên quan sát
@@ -218,6 +240,7 @@ export function DisputePanel({
             <label>
               Lý do tranh chấp
               <textarea
+                readOnly={busy}
                 autoFocus
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
@@ -226,6 +249,9 @@ export function DisputePanel({
                 placeholder="Bạn cần quản trị viên xem xét vấn đề gì?"
               />
             </label>
+            <small>
+              {draft.length}/600 ký tự · Tránh nhập thông tin cá nhân vào lý do.
+            </small>
             <small>
               Khi mở tranh chấp, quản trị viên được mời xem thông tin phòng, điều khoản, lịch sử chat và
               số điện thoại hai bên. Mỗi lần xem số đều được ghi lại.
@@ -251,5 +277,7 @@ export function DisputePanel({
         ))
       )}
     </aside>
+    {!active && state.eligible && !opening && !busy && children}
+    </>
   );
 }

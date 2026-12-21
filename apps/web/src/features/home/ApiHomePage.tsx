@@ -1,6 +1,5 @@
 "use client";
 
-import { ObserverDesk } from "../disputes/ObserverDesk";
 import { useApp } from "@/providers/AppProvider";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -9,15 +8,18 @@ import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useApiRooms } from "@/features/rooms/useApiRooms";
-import { ROOM_STATUS_META } from "@/domain/rules";
+import styles from "./RoomArchive.module.css";
+import { ROOM_STATUS_META, isTerminalRoomStatus } from "@/domain/rules";
 import { formatDateTime, formatMoney } from "@/lib/format";
 
-type RoomFilter = "ALL" | "ACTIVE" | "DISPUTED" | "COMPLETED";
+type RoomFilter = "ALL" | "ACTIVE" | "DISPUTED" | "COMPLETED" | "ARCHIVE";
 
 export function ApiHomePage() {
   const {accessLevel}=useApp();
   const { rooms, loading, error, reload } = useApiRooms();
   const [filter, setFilter] = useState<RoomFilter>("ALL");
+  const [result, setResult] = useState("ALL");
+  const [role, setRole] = useState("ALL");
   const [search, setSearch] = useState("");
 
   const activeCount = rooms.filter(
@@ -27,6 +29,7 @@ export function ApiHomePage() {
   const disputedCount = rooms.filter((room) => room.status === "DISPUTED").length;
   const completedCount = rooms.filter((room) => room.status === "COMPLETED").length;
 
+  const archive = filter === "ARCHIVE";
   const filteredRooms = useMemo(() => rooms.filter((room) => {
     const query = search.trim().toLowerCase();
     const matchesSearch = !query || [
@@ -38,18 +41,27 @@ export function ApiHomePage() {
     const matchesFilter = filter === "ALL"
       || (filter === "ACTIVE" && !["COMPLETED", "EXPIRED", "CANCELLED"].includes(room.status))
       || (filter === "DISPUTED" && room.status === "DISPUTED")
-      || (filter === "COMPLETED" && room.status === "COMPLETED");
+      || (filter === "COMPLETED" && room.status === "COMPLETED")
+      || (archive && isTerminalRoomStatus(room.status)
+        && (result === "ALL" || room.status === result)
+        && (role === "ALL" || room.role === role));
 
     return matchesSearch && matchesFilter;
-  }), [rooms, search, filter]);
+  }).sort((a,b) => archive
+    ? (b.endedAt ? Date.parse(b.endedAt) : 0) - (a.endedAt ? Date.parse(a.endedAt) : 0)
+    : 0), [rooms, search, filter, archive, result, role]);
 
   return (
     <div className="page-stack">
-      {accessLevel==="ADMIN" && <ObserverDesk />}
+      {accessLevel === "ADMIN" && (
+        <Link className="button button--outline button--md" href="/admin/disputes">
+          Quan sát phòng giao dịch
+        </Link>
+      )}
       <SectionHeading
-        eyebrow="Dữ liệu Backend"
+        eyebrow="Phòng giao dịch"
         title="Không gian giao dịch của bạn"
-        description="Danh sách lấy từ PostgreSQL thông qua phiên danh tính hiện tại. Room ID và trạng thái do Backend quản lý."
+        description="Theo dõi các phòng bạn đã tham gia và xem lại lịch sử giao dịch."
         action={
           <Button
             variant="outline"
@@ -68,7 +80,7 @@ export function ApiHomePage() {
           <div className="action-hub__icon"><Icon name="plus" size={22}/></div>
           <div>
             <h2>Bắt đầu giao dịch mới</h2>
-            <p>Backend sẽ cấp Room ID và Room Code sau khi lưu phòng thành công.</p>
+            <p>Sau khi tạo phòng, bạn sẽ nhận được mã để mời người còn lại.</p>
             <Link className="button button--outline button--md" href="/create">
               Tạo giao dịch <Icon name="arrow-right" size={16}/>
             </Link>
@@ -78,9 +90,9 @@ export function ApiHomePage() {
           <div>
             <div className="action-hub__icon"><Icon name="log-in" size={17}/></div>
             <h3>Tham gia giao dịch</h3>
-            <p>Nhập Room Code để xem trước điều kiện và xác nhận tham gia.</p>
+            <p>Nhập mã phòng để xem trước điều khoản và xác nhận tham gia.</p>
           </div>
-          <Link className="text-link" href="/join">Mở trang tham gia <Icon name="arrow-up-right" size={13}/></Link>
+          <Link className="text-link" href="/join">Tham gia bằng mã <Icon name="arrow-up-right" size={13}/></Link>
         </div>
       </div>
 
@@ -114,7 +126,7 @@ export function ApiHomePage() {
       <section className="home-transactions" aria-labelledby="api-transactions-heading">
         <div className="home-transactions__head">
           <div>
-            <p className="eyebrow">Server-backed rooms</p>
+            <p className="eyebrow">Phòng của bạn</p>
             <h2 id="api-transactions-heading">Phòng giao dịch</h2>
             <p>Phòng đang hoạt động và lịch sử bạn có quyền truy cập.</p>
           </div>
@@ -127,6 +139,7 @@ export function ApiHomePage() {
               ["ACTIVE", "Đang hoạt động"],
               ["DISPUTED", `Tranh chấp · ${disputedCount}`],
               ["COMPLETED", "Đã hoàn tất"],
+              ["ARCHIVE", "Lịch sử phòng"],
             ] as const).map(([value, label]) => (
               <button
                 key={value}
@@ -144,18 +157,40 @@ export function ApiHomePage() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Tìm theo mã, Room ID hoặc tên giao dịch"
+              placeholder="Tìm theo mã phòng hoặc tên giao dịch"
               aria-label="Tìm phòng"
             />
           </label>
         </div>
 
+        {archive && (
+          <div className={styles.archive} role="group" aria-label="Lọc lịch sử phòng">
+            <label>Kết quả
+              <select value={result} onChange={e => setResult(e.target.value)}>
+                <option value="ALL">Mọi kết quả</option>
+                <option value="COMPLETED">Đã hoàn tất</option>
+                <option value="CANCELLED">Đã hủy</option>
+                <option value="EXPIRED">Hết hạn</option>
+              </select>
+            </label>
+            {accessLevel !== "ADMIN" && <label>Vai trò của bạn
+              <select value={role} onChange={e => setRole(e.target.value)}>
+                <option value="ALL">Cả hai vai trò</option>
+                <option value="BUYER">Người mua</option>
+                <option value="SELLER">Người bán</option>
+              </select>
+            </label>}
+            <Button variant="outline" onClick={() => { setSearch(""); setRole("ALL"); setResult("ALL"); }}>Đặt lại</Button>
+            <small role="status">{filteredRooms.length} phòng · Kết thúc gần nhất trước</small>
+          </div>
+        )}
         {loading ? (
-          <div className="empty-state"><Icon name="activity" size={26}/><strong>Đang tải phòng từ Backend…</strong></div>
+          <div className="empty-state"><Icon name="activity" size={26}/><strong>Đang tải danh sách phòng…</strong></div>
         ) : filteredRooms.length > 0 ? (
           <div className="transaction-grid">
             {filteredRooms.map((room) => {
               const status = ROOM_STATUS_META[room.status];
+              const closed = isTerminalRoomStatus(room.status);
               const roleLabel = room.role === "BUYER"
                 ? "Người mua"
                 : room.role === "SELLER"
@@ -163,13 +198,13 @@ export function ApiHomePage() {
                   : "Quản trị · chỉ đọc";
 
               return (
-                <Link href={`/room/${room.roomId}`} className="transaction-card" key={room.roomId}>
+                <Link href={accessLevel === "ADMIN" ? `/observer/disputes/${room.roomId}` : `/room/${room.roomId}`} className="transaction-card" key={room.roomId}>
                   <div className="transaction-card__top">
                     <div className="transaction-card__title">
                       <span className="transaction-card__icon"><Icon name="file" size={17}/></span>
                       <span>
                         <strong>{room.terms.title}</strong>
-                        <small>{room.roomCode ?? "Room Code đã thu hồi"} · {roleLabel}</small>
+                        <small>{room.roomCode ?? "Mã đã thu hồi"} · {roleLabel}</small>
                       </span>
                     </div>
                     <Badge tone={status.tone} dot>{status.label}</Badge>
@@ -179,12 +214,14 @@ export function ApiHomePage() {
                     <span>Giá trị khai báo</span>
                   </div>
                   <div className="transaction-card__meta">
-                    <span><Icon name="clock" size={12}/>{formatDateTime(room.createdAt)}</span>
-                    {room.codeReleasedAt && <span><Icon name="file" size={12}/>Lưu trữ</span>}
+                    <span><Icon name="clock" size={12}/>Tạo · {formatDateTime(room.createdAt)}</span>
+                    {closed && <span>{room.endedAt
+                      ? <>Kết thúc · <time dateTime={room.endedAt}>{formatDateTime(room.endedAt)}</time></>
+                      : "Chưa có thời điểm kết thúc"}</span>}
                   </div>
                   <div className="transaction-card__bottom">
-                    <span className="fine-print">Dữ liệu Backend</span>
-                    <span className="transaction-card__action">Mở phòng <Icon name="arrow-right" size={13}/></span>
+                    <span className="fine-print">Phòng giao dịch</span>
+                    <span className="transaction-card__action">{closed ? "Xem lịch sử" : "Mở phòng"} <Icon name="arrow-right" size={13}/></span>
                   </div>
                 </Link>
               );
@@ -194,9 +231,8 @@ export function ApiHomePage() {
           <div className="empty-state">
             <Icon name="package" size={28}/>
             <strong>{rooms.length === 0 ? "Bạn chưa có phòng giao dịch" : "Không tìm thấy phòng"}</strong>
-            <span>{rooms.length === 0 ? "Tạo phòng đầu tiên hoặc tham gia bằng Room Code." : "Thử thay đổi bộ lọc hoặc nội dung tìm kiếm."}</span>
-            {rooms.length === 0 && <Link className="button button--outline button--md" href="/create">Tạo phòng</Link>}
-            {rooms.length > 0 && <Button variant="outline" size="sm" onClick={() => { setSearch(""); setFilter("ALL"); }}>Xóa bộ lọc</Button>}
+            <span>{rooms.length === 0 ? "Tạo phòng đầu tiên hoặc tham gia bằng mã phòng." : "Thử thay đổi bộ lọc hoặc nội dung tìm kiếm."}</span>
+            {!archive && rooms.length > 0 && <Button variant="outline" size="sm" onClick={() => { setSearch(""); setFilter("ALL"); }}>Xóa bộ lọc</Button>}
           </div>
         )}
       </section>

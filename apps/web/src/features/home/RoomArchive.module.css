@@ -1,0 +1,29 @@
+.archive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  padding: 16px;
+  margin: 0 0 18px;
+  background: #edf6f1;
+  border: 1px solid #d4e6dd;
+  border-radius: 16px;
+  color: #194539;
+}
+.archive label {
+  display: grid;
+  flex: 1 1 155px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.archive select {
+  min-height: 44px;
+  background: white;
+  color: inherit;
+  border: 1px solid #b5ccc1;
+  border-radius: 10px;
+  padding: 8px;
+  font: inherit;
+}
+.archive small { align-self: center; }

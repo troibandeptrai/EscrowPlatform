@@ -16,27 +16,6 @@ module.exports = async ({ db, root, cookie, room, closed }) => {
   const member = "rooms/" + room + "/dispute",
     list = "observer/disputes",
     obs = list + "/" + room;
-  const open = { action: "OPEN", text: "Khác phiên bản" };
-  await call(0, "rooms/" + closed + "/dispute", 409, open);
-  await call(-1, member, 401);
-  await call(2, member, 404, open);
-  await call(3, member, 403, open);
-  await call(0, list, 403);
-  await call(0, member, 400, { ...open, text: "  " });
-  assert.deepEqual((await Promise.all([0, 1].map((i) => call(i, member, 0, open)))).sort(), [201, 409]);
-  const { id } = (await call(0, member, 200)).dispute;
-  const admin = (action, status = 201, fields = {}) => call(3, obs, status, { id, action, ...fields });
-  const act = (i, action, fields = {}, s = 201) => call(i, member, s, { id, action, ...fields });
-  assert.equal((await call(3, list, 200)).length, 1);
-  await call(3, "rooms/" + room, 404);
-
-  await act(1, "INVITE");
-  await act(0, "INVITE");
-  assert.equal((await call(3, list, 200)).length, 1);
-  await call(1, obs, 403, { id, action: "JOIN" });
-  await admin("READ", 403);
-  await admin("PHONE", 403, { role: "BUYER" });
-  await Promise.all([admin("JOIN"), admin("JOIN")]);
   const otherToken = randomBytes(20).toString("hex");
   const digest = (token) => createHash("sha256").update(token).digest("hex");
   const other = await db.query(
@@ -54,6 +33,63 @@ module.exports = async ({ db, root, cookie, room, closed }) => {
     assert.doesNotMatch(await res.text(), /000000000[12]|Khác phiên bản|Đối chiếu hai phiên bản/);
   }
   const second = "escrow_session=" + otherToken;
+  const directory = list + "/all";
+  await call(-1, directory, 401);
+  await call(0, directory, 403);
+  const all = await call(3, directory, 200);
+  assert.ok(all.some(r => r.roomId === closed));
+  assert.doesNotMatch(JSON.stringify(all), /000000000[12]|encryptedPersonalData|principalId/);
+  const visit = (action, status = 201, extra = {}) =>
+    call(3, obs, status, { id: room.slice(5), action, ...extra });
+  await visit("READ", 403);
+  await visit("PHONE", 403, { role: "BUYER" });
+  await visit("JOIN", 404, { id: closed.slice(5) });
+  await visit("JOIN");
+  await denied(obs, second, root, {id:room.slice(5),action:"READ"},403);
+  await denied(obs, second, root, {id:room.slice(5),action:"PHONE",role:"SELLER"},403);
+  assert.equal((await db.query("SELECT * FROM admin_audit_logs WHERE room_id=$1 AND action='OBSERVER_JOIN'",[room.slice(5)])).rowCount,1);
+  const first = await visit("READ");
+  assert.equal(first.dispute, null);
+  assert.equal(first.info.status, "AWAITING_RESOLUTION");
+  assert.equal((await visit("PHONE", 201, {role:"BUYER"})).phone, "0000000001");
+  await visit("NOTE", 201, {text:"Ghi chú FE6H"});
+  const record = await visit("READ");
+  assert.deepEqual(record.events.map(e => e.kind), ["JOIN","PHONE_BUYER","NOTE"]);
+  assert.doesNotMatch(JSON.stringify(record), /0000000001/);
+  await visit("LEAVE");
+  await visit("READ",403);
+  await visit("JOIN");
+  await db.query("UPDATE room_observer_visits SET valid_until=now()-interval '1 second'");
+  await visit("READ",403);
+  assert.equal((await db.query("SELECT * FROM room_observer_events WHERE kind='TIMEOUT'")).rowCount,1);
+  await visit("JOIN");
+  await assert.rejects(db.query("DELETE FROM room_observer_events"), {code:"23514"});
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM room_disputes")).rows[0].n,0);
+  const open = { action: "OPEN", text: "Khác phiên bản" };
+  await call(0, "rooms/" + closed + "/dispute", 409, open);
+  await call(-1, member, 401);
+  await call(2, member, 404, open);
+  await call(3, member, 403, open);
+  await call(0, list, 403);
+  await call(0, member, 400, { ...open, text: "  " });
+  assert.deepEqual((await Promise.all([0, 1].map((i) => call(i, member, 0, open)))).sort(), [201, 409]);
+  await visit("READ",404);
+  assert.equal((await call(3, directory, 200))[0].roomId,room);
+  assert.equal((await db.query("SELECT * FROM room_observer_visits")).rowCount,0);
+  console.log("PASS FE6H directory, visit binding, private notes, phone audit, expiry and dispute handoff");
+  const { id } = (await call(0, member, 200)).dispute;
+  const admin = (action, status = 201, fields = {}) => call(3, obs, status, { id, action, ...fields });
+  const act = (i, action, fields = {}, s = 201) => call(i, member, s, { id, action, ...fields });
+  assert.equal((await call(3, list, 200)).length, 1);
+  await call(3, "rooms/" + room, 404);
+
+  await act(1, "INVITE");
+  await act(0, "INVITE");
+  assert.equal((await call(3, list, 200)).length, 1);
+  await call(1, obs, 403, { id, action: "JOIN" });
+  await admin("READ", 403);
+  await admin("PHONE", 403, { role: "BUYER" });
+  await Promise.all([admin("JOIN"), admin("JOIN")]);
   for (const payload of [
     { action: "READ" },
     { action: "PHONE", role: "SELLER" },
@@ -80,6 +116,10 @@ module.exports = async ({ db, root, cookie, room, closed }) => {
   assert.ok(!JSON.stringify(detail).includes("0000000001"));
   assert.equal((await admin("PHONE", 201, { role: "BUYER" })).phone, "0000000001");
   assert.equal((await admin("PHONE", 201, { role: "SELLER" })).phone, "0000000002");
+  const audit = await admin("READ");
+  assert.deepEqual(audit.events.filter(e => e.kind.startsWith("PHONE_")).map(e => e.kind),
+    ["PHONE_BUYER", "PHONE_SELLER"]);
+  assert.doesNotMatch(JSON.stringify(audit), /000000000[12]/);
   assert.equal(
     (await db.query("SELECT count(*) FROM room_dispute_events WHERE kind LIKE 'PHONE_%'")).rows[0].count,
     "2",
@@ -110,7 +150,7 @@ module.exports = async ({ db, root, cookie, room, closed }) => {
   assert.equal((await call(0, member, 200)).dispute.closed, true);
   assert.equal(
     (await db.query("SELECT status FROM rooms WHERE id=$1", [room.slice(5)])).rows[0].status,
-    "WAITING_FOR_PAYMENT",
+    "AWAITING_RESOLUTION",
   );
   await call(0, member, 201, open);
   const next = (await call(0, member, 200)).dispute;

@@ -81,3 +81,93 @@
   font-size: 13px;
   color: #3d6458;
 }
+.finish {
+  padding: 22px;
+  border-radius: 18px;
+  background: #103d36;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.finish small {
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #b5ebd7;
+}
+.finish h2 {
+  margin: 8px 0;
+  font-size: 23px;
+  color: white;
+}
+.finish p {
+  margin: 4px 0;
+  color: #e2f3ee;
+  font-size: 14px;
+}
+.finish button,
+.notice {
+  cursor: pointer;
+  font: 600 14px system-ui;
+  border: 0;
+  border-radius: 10px;
+  background: #def5eb;
+  color: #11543f;
+  padding: 12px;
+}
+.finish button {
+  margin-top: 14px;
+}
+.value {
+  display: grid;
+  gap: 4px;
+  background: #f1f7f4;
+  padding: 15px;
+  border-radius: 14px;
+  margin: 14px 0;
+}
+.value strong {
+  font-size: 25px;
+}
+.badge {
+  display: inline-block;
+  border-radius: 16px;
+  padding: 2px 6px;
+  color: white;
+  background: #18624c;
+  margin-left: 4px;
+  font-size: 11px;
+}
+@media (max-width: 520px) {
+  .switcher {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .switcher button {
+    font-size: 13px;
+  }
+}
+.timing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+  padding: 14px 0;
+  border-block: 1px solid #ffffff38;
+}
+.timing dt {
+  font-size: 13px;
+  color: #c5ebd8;
+}
+.timing dd {
+  margin: 3px 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate {
+  padding: 14px 18px;
+  background: #eff7f3;
+  border-left: 3px solid #246b55;
+  border-radius: 10px;
+}
+.gate p { margin: 4px 0 0; font-size: 14px; }
+.switcher button:disabled { color: #697873; background: #f4f6f5; cursor: not-allowed; }

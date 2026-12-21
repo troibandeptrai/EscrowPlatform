@@ -1,3 +1,4 @@
+import { roomUnlocked } from "./room-access";
 import { Injectable, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 import { createHash } from "node:crypto";
@@ -33,7 +34,8 @@ export class RoomLiveService implements OnApplicationBootstrap, OnModuleDestroy 
       JOIN room_participants m ON m.principal_id=p.id
       WHERE s.token_hash=${hash} AND s.revoked_at IS NULL AND s.expires_at>now()
         AND p.access_level='USER' AND m.room_id=${room} AND m.is_active`);
-    return result.rows[0]?.id;
+    if (!result.rows[0] || !(await this.db.db.transaction(tx => roomUnlocked(tx, room, true)))) return;
+    return result.rows[0].id;
   }
 
   online(room: string, user: string) {

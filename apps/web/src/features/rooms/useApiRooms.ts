@@ -61,7 +61,7 @@ export function useApiRooms() {
           loading: false,
           error: getErrorMessage(
             cause,
-            "Không thể tải danh sách phòng từ Backend.",
+            "Không thể tải danh sách phòng.",
           ),
         });
       },
@@ -104,7 +104,7 @@ export function useApiRooms() {
         loading: false,
         error: getErrorMessage(
           cause,
-          "Không thể tải danh sách phòng từ Backend.",
+          "Không thể tải danh sách phòng.",
         ),
       }));
     }
@@ -164,7 +164,7 @@ export function useApiRoom(roomId: string) {
               loading: false,
               error: getErrorMessage(
                 cause,
-                "Không thể tải chi tiết phòng từ Backend.",
+                "Không thể tải chi tiết phòng.",
               ),
             });
       } finally {
@@ -183,11 +183,13 @@ export function useApiRoom(roomId: string) {
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("online", handleVisibilityChange);
 
     return () => {
       active = false;
       window.clearInterval(pollTimer);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("online", handleVisibilityChange);
       requestSequence.current += 1;
     };
   }, [roomId]);
@@ -222,7 +224,7 @@ export function useApiRoom(roomId: string) {
         loading: false,
         error: getErrorMessage(
           cause,
-          "Không thể tải chi tiết phòng từ Backend.",
+          "Không thể tải chi tiết phòng.",
         ),
       });
     }

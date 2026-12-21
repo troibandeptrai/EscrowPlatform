@@ -1,6 +1,10 @@
 "use client";
 
+import { useState } from "react";
+import { isTerminalRoomStatus } from "@/domain/rules";
+import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { RoomActivity } from "./RoomActivity";
+import { PreviewFinish } from "./PreviewFinish";
 import { ResolutionPanel } from "./ResolutionPanel";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
@@ -9,12 +13,35 @@ import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useApiRoom } from "@/features/rooms/useApiRooms";
-import { ROOM_STATUS_META } from "@/domain/rules";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { roomDisplayStatus } from "./PaymentPreview";
+import { RoomOverview } from "./RoomOverview";
 import { BankDestinationPanel } from "@/features/room/BankDestinationPanel";
 
 interface ApiRoomWorkspaceProps {
   roomId: string;
+}
+
+function InviteCode({ code }: { code: string }) {
+  const [feedback, setFeedback] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setFeedback("Đã sao chép mã phòng.");
+    } catch {
+      setFeedback("Hãy chọn mã phía trên và sao chép thủ công.");
+    }
+  }
+  return (
+    <section className="notice notice--info" aria-label="Mời người còn lại">
+      <div className="stack">
+        <strong>Mã mời dùng một lần</strong>
+        <code style={{ fontSize: "1.4rem", userSelect: "all" }}>{code}</code>
+        <span>Gửi riêng mã này cho người còn lại. Mã phân biệt chữ hoa và chữ thường.</span>
+        <Button variant="outline" onClick={copy}>Sao chép mã phòng</Button>
+        <span role="status">{feedback}</span>
+      </div>
+    </section>
+  );
 }
 
 export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
@@ -24,7 +51,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
     return (
       <div className="app-loading">
         <div className="loader-mark"><Icon name="shield-check" size={25}/></div>
-        <strong>Đang tải phòng từ Backend</strong>
+        <strong>Đang tải thông tin phòng</strong>
         <span>Đang xác minh quyền truy cập và đọc dữ liệu phòng…</span>
       </div>
     );
@@ -34,14 +61,14 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
     return (
       <div className="page-stack">
         <SectionHeading
-          eyebrow="Backend room"
+          eyebrow="Phòng giao dịch"
           title="Không thể mở phòng giao dịch"
-          description={error ?? "Backend không trả về dữ liệu phòng."}
+          description={error ?? "Chưa tải được thông tin phòng."}
         />
         <Card className="card--md">
           <div className="notice notice--danger">
             <Icon name="lock" size={17}/>
-            <p>Backend từ chối hoặc không tìm thấy phòng. Trang này không sử dụng dữ liệu local để thay thế.</p>
+            <p>Kiểm tra lại đường dẫn và quyền truy cập phòng của bạn.</p>
           </div>
           <div className="row">
             <Button variant="outline" onClick={() => void reload()}>Thử lại</Button>
@@ -53,85 +80,44 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
   }
 
   const currentRole = room.participants.find((participant) => participant.isCurrentUser)?.role;
-  const status = ROOM_STATUS_META[room.status];
-  const participantsByRole = new Map(
-    room.participants.map((participant) => [participant.role, participant] as const),
-  );
-
+  const status = roomDisplayStatus(room);
   return (
     <div className="page-stack">
       <div className="page-breadcrumb">
         <Link href="/">Trang chủ</Link>
         <Icon name="arrow-right" size={12}/>
-        <span>{room.roomCode ?? room.roomId}</span>
+        <span>{room.roomCode ?? "Mã đã thu hồi"}</span>
       </div>
 
       <SectionHeading
         eyebrow="Phòng giao dịch"
         title={room.terms.title}
         description="Hai bên dùng chung một cuộc trò chuyện. Khi có tranh chấp, quản trị viên chỉ được quan sát."
-        action={<Badge tone={status.tone} dot>{status.label}</Badge>}
+        action={room.status === "COMPLETED" ? undefined : <Badge tone={status.tone} dot>{status.label}</Badge>}
       />
 
       <div className="workspace-grid">
         <div className="stack">
-          <Card className="card--md">
-            <div className="panel-title">
-              <div><h2>Tổng quan giao dịch</h2><p>Thông tin của phòng hiện tại.</p></div>
-              <Badge tone="success">Đã kết nối</Badge>
-            </div>
-            <div className="room-amount">{formatMoney(room.amount)}</div>
-            <div className="summary-row"><span>Room ID</span><strong>{room.roomId}</strong></div>
-            <div className="summary-row"><span>Mã phòng</span><strong>{room.roomCode ?? "Đã thu hồi"}</strong></div>
-            <div className="summary-row"><span>Trạng thái</span><strong>{status.label}</strong></div>
-            <div className="summary-row"><span>Tạo lúc</span><strong>{formatDateTime(room.createdAt)}</strong></div>
-            <div className="summary-row"><span>Hết hạn thiết lập</span><strong>{formatDateTime(room.setupExpiresAt)}</strong></div>
-            <div className="summary-row"><span>Đã dùng mã lúc</span><strong>{room.joinCodeClaimedAt ? formatDateTime(room.joinCodeClaimedAt) : "Chưa dùng"}</strong></div>
-            <div className="summary-row"><span>Thu hồi mã</span><strong>{room.codeReleasedAt ? formatDateTime(room.codeReleasedAt) : "Chưa thu hồi"}</strong></div>
-          </Card>
-
-          <Card className="card--md">
-            <div className="panel-title">
-              <div><h2>Thành viên</h2><p>Người mua và người bán.</p></div>
-              <Badge tone={room.participants.length === 2 ? "success" : "warning"}>
-                {room.participants.length}/2 đã tham gia
-              </Badge>
-            </div>
-            <div className="participant-list">
-              {(["BUYER", "SELLER"] as const).map((role) => {
-                const member = participantsByRole.get(role);
-                const roleLabel = role === "BUYER" ? "Người mua" : "Người bán";
-
-                return (
-                  <div className="participant-item" key={role}>
-                    <span className="participant-avatar">
-                      {member?.displayName.slice(0, 1).toUpperCase() ?? (role === "BUYER" ? "M" : "B")}
-                    </span>
-                    <span className="participant-item__copy">
-                      <strong>{member?.displayName ?? `Chưa có ${roleLabel.toLowerCase()}`}</strong>
-                      <span>{roleLabel}{member?.isCurrentUser ? " · Bạn" : ""}</span>
-                      {member && <span>Tham gia lúc {formatDateTime(member.joinedAt)}</span>}
-                      {member && <span>{member.termsAccepted ? "Đã đồng ý điều kiện" : "Chưa đồng ý điều kiện"}</span>}
-                    </span>
-                    <span className="participant-item__right">
-                      {member
-                        ? <Badge tone="success">Đã tham gia</Badge>
-                        : <Badge tone="warning">Đang chờ</Badge>}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-
-          <BankDestinationPanel roomId={room.roomId} roomStatus={room.status} />
+          {currentRole && room.status === "WAITING_FOR_PARTICIPANT" && room.roomCode &&
+            !room.joinCodeClaimedAt && room.participants.length === 1 && (
+              <InviteCode key={room.roomId} code={room.roomCode} />
+            )}
+          <RoomOverview room={room} />
+          {room.joinCodeClaimedAt && !room.codeReleasedAt && (
+            <p className="notice" role="status">Mã mời đã dùng. Phòng đã đủ hai thành viên.</p>
+          )}
+          {!ROOM_PREVIEW && !isTerminalRoomStatus(room.status) && <BankDestinationPanel roomId={room.roomId} roomStatus={room.status} />}
         </div>
 
         <div className="stack">
-          <RoomActivity key={"activity-" + room.roomId + currentRole} room={room} />
-          {currentRole && room.participants.length === 2 && room.status !== "DISPUTED" && (
+          <RoomActivity key={"activity-" + room.roomId + currentRole} room={room}>
+          {ROOM_PREVIEW && currentRole && room.interactionAllowed && room.status === "AWAITING_RESOLUTION" && (
+            <PreviewFinish key={room.roomId + currentRole} roomId={room.roomId} role={currentRole} />
+          )}
+          {!ROOM_PREVIEW && room.interactionAllowed && currentRole && room.participants.length === 2 && !["DISPUTED","COMPLETED","EXPIRED","CANCELLED"].includes(room.status) && (
             <ResolutionPanel key={room.roomId + currentRole} roomId={room.roomId} role={currentRole} amount={room.amount} />
           )}
+          </RoomActivity>
           <Button block variant="outline" onClick={() => void reload()}>
             <Icon name="refresh" size={14}/> Tải lại dữ liệu
           </Button>

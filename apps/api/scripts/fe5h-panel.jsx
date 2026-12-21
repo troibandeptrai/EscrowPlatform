@@ -85,8 +85,6 @@ export function DemoStep({ room, role }) {
       );
   else if (data.status === "DISPUTED")
     content = <span>Đang tranh chấp. Đề nghị hoàn tất trước đó không còn hiệu lực.</span>;
-  else if (data.status === "COMPLETED")
-    content = <strong>Hai bên đã xác nhận kết thúc phòng mẫu.</strong>;
   else if (data.status === "AWAITING_RESOLUTION") {
     if (!data.proposer)
       content = (

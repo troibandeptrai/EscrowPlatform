@@ -183,6 +183,7 @@ export class RoomResourceController {
 
   // DisputeController likewise requires room membership at the controller boundary.
   @Get()
+  @Header("Cache-Control", "private, no-store")
   async getRoom(
     @Param("roomId") roomId: string,
     @Req() request: AuthenticatedRequest,
