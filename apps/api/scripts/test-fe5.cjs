@@ -100,6 +100,12 @@ async function suite(port, password, browser, mainWeb = false) {
     app.use(require("cookie-parser")());
     app.setGlobalPrefix("api/v1");
     if (mainWeb) {
+      await db.query(fs.readFileSync(path.join(dir, "0017_bank_destination_integrity_v2.sql"), "utf8"));
+      process.env.BANK_DESTINATION_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+      // Keep the normal DTO and catalogue checks, with a local-only fictional listing.
+      const { BankCatalogueService } = require("../dist/rooms/bank-catalogue.service");
+      app.get(BankCatalogueService).getBanks = async () =>
+        new Map([["DEMO", {code:"DEMO", shortName:"Demo", name:"Demo"}]]);
       let allowed = "";
       app.enableCors({ credentials: true, origin: (origin, done) => done(null, !!origin && origin === allowed) });
       await app.listen(0, "127.0.0.1");

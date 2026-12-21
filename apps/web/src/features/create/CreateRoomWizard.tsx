@@ -1,5 +1,6 @@
 "use client";
 
+import { ROOM_PREVIEW, ROOM_SAMPLE } from "@/lib/app-runtime";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,6 +22,7 @@ export function CreateRoomWizard() {
   const [step, setStep] = useState<1 | 2>(1);
   const [role, setRole] = useState<ParticipantRole>("BUYER");
   const [amountText, setAmountText] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [values, setValues] = useState({
@@ -28,11 +30,11 @@ export function CreateRoomWizard() {
     description: "",
     additionalTerms: "",
     displayName: "",
-    phoneNumber: "",
+    phoneNumber: ROOM_PREVIEW ? "0000000001" : "",
     phoneShareConsent: false,
   });
 
-  const [bankValues, setBankValues] = useState({
+  const [bankValues, setBankValues] = useState(ROOM_PREVIEW ? ROOM_SAMPLE : {
     bankCode: "",
     bankName: "",
     accountNumber: "",
@@ -46,6 +48,7 @@ export function CreateRoomWizard() {
     key: keyof typeof values,
     value: string,
   ) => {
+    setAccepted(false);
     setValues((current) => ({
       ...current,
       [key]: value,
@@ -65,6 +68,7 @@ export function CreateRoomWizard() {
     }
 
     setError("");
+    setAccepted(false);
     setStep(2);
   };
 
@@ -74,7 +78,7 @@ export function CreateRoomWizard() {
   const publishTerms = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (submitting) return;
+    if (submitting || !accepted) return;
 
     if (
       !Number.isFinite(amount)
@@ -151,7 +155,7 @@ export function CreateRoomWizard() {
         cause instanceof Error
           ? cause.message
           : appMode === "api"
-            ? "Không thể tạo phòng trên Backend. Hãy thử lại."
+            ? "Không thể tạo phòng. Hãy thử lại."
             : "Không thể tạo phòng trong dữ liệu mô phỏng. Hãy thử lại.",
       );
     } finally {
@@ -316,7 +320,7 @@ export function CreateRoomWizard() {
 
                     <Field
                       label="Số điện thoại liên hệ"
-                      name="phoneNumber"
+                      name="phoneNumber" readOnly={ROOM_PREVIEW}
                       type="tel"
                       value={values.phoneNumber}
                       onChange={(event) => update("phoneNumber", event.target.value)}
@@ -325,7 +329,8 @@ export function CreateRoomWizard() {
                     />
                   </div>
 
-                  {appMode === "api" && (
+                  {ROOM_PREVIEW && <p className="notice">Số điện thoại và tài khoản là dữ liệu mẫu. Dùng tên giả để thử tạo phòng.</p>}
+                  {appMode === "api" && !ROOM_PREVIEW && (
                     <div className="stack">
                       <div>
                         <h3>Thông tin tài khoản ngân hàng của bạn</h3>
@@ -385,6 +390,12 @@ export function CreateRoomWizard() {
                   />
                 </div>
 
+                <label className="checkbox-row">
+                  <input type="checkbox" required checked={accepted}
+                    onChange={event => setAccepted(event.target.checked)} />
+                  Tôi đồng ý với vai trò, số tiền và điều khoản vừa nhập.
+                </label>
+
                 {error && (
                   <p className="inline-error" role="alert">
                     {error}
@@ -403,7 +414,7 @@ export function CreateRoomWizard() {
 
                   <Button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || !accepted}
                     trailingIcon={<Icon name="arrow-right" size={15} />}
                   >
                     {submitting
@@ -446,7 +457,7 @@ export function CreateRoomWizard() {
             ) : (
               <div className="summary-row">
                 <span>Phí giao dịch</span>
-                <strong>Chưa được Backend xác định</strong>
+                <strong>Chưa xác định</strong>
               </div>
             )}
           </Card>
@@ -456,7 +467,7 @@ export function CreateRoomWizard() {
             <p>
               {appMode === "mock"
                 ? "Sau khi tạo phòng, có 1 giờ để người còn lại tham gia, hai bên thống nhất điều kiện và người mua hoàn thành thanh toán mô phỏng."
-                : "Backend quản lý thời hạn thiết lập phòng. Luồng thanh toán thật chưa được tích hợp."}
+                : "Mã phòng chỉ dùng một lần. Chỉ gửi cho người bạn muốn mời."}
             </p>
           </div>
 

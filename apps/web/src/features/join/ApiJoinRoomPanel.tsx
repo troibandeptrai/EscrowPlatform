@@ -10,9 +10,11 @@ import { Field } from "@/components/ui/Field";
 import { Icon } from "@/components/ui/Icon";
 import { formatMoney, formatDateTime } from "@/lib/format";
 import { getRoomCodeCandidate } from "@/lib/room-reference";
+import { ApiError } from "@/infrastructure/http/api-client";
 import { roomCodeApi } from "@/infrastructure/http/room-code-api";
 import type { ApiRoomCodePreview } from "@/infrastructure/http/room-code-api";
 import type { ParticipantRole } from "@/domain/models";
+import { ROOM_PREVIEW, ROOM_SAMPLE } from "@/lib/app-runtime";
 import { BankDestinationFields } from "@/features/bank/BankDestinationFields";
 
 function formatRole(role: ParticipantRole): string {
@@ -28,10 +30,10 @@ export function ApiJoinRoomPanel() {
   );
   const [preview, setPreview] = useState<ApiRoomCodePreview | null>(null);
   const [displayName, setDisplayName] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState(ROOM_PREVIEW ? "0000000002" : "");
   const [phoneShareConsent, setPhoneShareConsent] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const [bankValues, setBankValues] = useState({
+  const [bankValues, setBankValues] = useState(ROOM_PREVIEW ? ROOM_SAMPLE : {
     bankCode: "",
     bankName: "",
     accountNumber: "",
@@ -130,10 +132,16 @@ export function ApiJoinRoomPanel() {
 
       router.push(`/room/${result.roomId}?joined=1`);
     } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 404) {
+        changeRoomCode();
+        setCodeOrLink("");
+        setError("Mã phòng không còn khả dụng. Hãy kiểm tra lại với người tạo phòng.");
+        return;
+      }
       setError(
         cause instanceof Error
           ? cause.message
-          : "Không thể tham gia phòng. Phòng có thể đã được người khác claim.",
+          : "Không thể tham gia phòng. Phòng có thể đã có đủ hai thành viên.",
       );
     } finally {
       setSubmitting(false);
@@ -144,10 +152,10 @@ export function ApiJoinRoomPanel() {
     setPreview(null);
     setError("");
     setDisplayName("");
-    setPhoneNumber("");
+    setPhoneNumber(ROOM_PREVIEW ? "0000000002" : "");
     setPhoneShareConsent(false);
     setTermsAccepted(false);
-    setBankValues({ bankCode: "", bankName: "", accountNumber: "", accountHolderName: "" });
+    setBankValues(ROOM_PREVIEW ? ROOM_SAMPLE : { bankCode: "", bankName: "", accountNumber: "", accountHolderName: "" });
   };
 
   const joiningRole = preview?.joiningRole ?? null;
@@ -166,7 +174,7 @@ export function ApiJoinRoomPanel() {
             <Badge tone="success">THAM GIA PHÒNG</Badge>
             <h2>Được mời vào một giao dịch?</h2>
             <p>
-              Nhập Room Code do người tạo chia sẻ. Người đầu tiên claim
+              Nhập mã do người tạo chia sẻ. Người đầu tiên tham gia
               thành công sẽ nhận vị trí còn trống.
             </p>
           </div>
@@ -187,16 +195,19 @@ export function ApiJoinRoomPanel() {
         <Card className="join-form-card">
           {!preview ? (
             <>
-              <h2>Nhập Room Code</h2>
+              <h2>Nhập mã phòng</h2>
               <p>
                 Xem trước thông tin phòng trước khi quyết định tham gia.
-                Preview không chiếm vị trí và không cấp quyền đọc phòng.
+                Xem trước không giữ chỗ và không cấp quyền đọc lịch sử phòng.
               </p>
 
               <form className="stack" onSubmit={lookupRoom}>
                 <Field
-                  label="Room Code hoặc link chứa mã"
+                  label="Mã phòng hoặc liên kết"
                   name="join-code"
+                  disabled={loadingPreview}
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={codeOrLink}
                   onChange={(event) => {
                     setCodeOrLink(event.target.value);
@@ -234,15 +245,15 @@ export function ApiJoinRoomPanel() {
             <form className="join-result" onSubmit={submitClaim}>
               <div className="panel-title">
                 <div>
-                  <p className="eyebrow">Room Code preview</p>
+                  <p className="eyebrow">Mã phòng</p>
                   <h2>Xem thông tin phòng</h2>
                 </div>
-                <Badge tone="success">Đủ điều kiện preview</Badge>
+                <Badge tone="success">Còn một chỗ</Badge>
               </div>
 
               <div className="room-preview">
                 <div className="room-preview__code">
-                  <span>ROOM CODE</span>
+                  <span>MÃ PHÒNG</span>
                   <strong>{preview.roomCode}</strong>
                 </div>
 
@@ -339,7 +350,7 @@ export function ApiJoinRoomPanel() {
 
                 <Field
                   label="Số điện thoại liên hệ"
-                  name="phone-number"
+                  name="phone-number" readOnly={ROOM_PREVIEW}
                   type="tel"
                   value={phoneNumber}
                   onChange={(event) => setPhoneNumber(event.target.value)}
@@ -348,6 +359,7 @@ export function ApiJoinRoomPanel() {
                   required
                 />
 
+                {ROOM_PREVIEW ? <p className="notice">Số điện thoại và tài khoản là dữ liệu mẫu. Chỉ nhập tên giả.</p> : (
                 <div className="stack">
                   <div>
                     <p className="field__label">Tài khoản ngân hàng cho vai trò {joiningRole ? formatRole(joiningRole) : "của bạn"}</p>
@@ -361,6 +373,7 @@ export function ApiJoinRoomPanel() {
                     onChange={(patch) => setBankValues((current) => ({ ...current, ...patch }))}
                   />
                 </div>
+                )}
 
                 <label className="checkbox-row">
                   <input
@@ -377,9 +390,7 @@ export function ApiJoinRoomPanel() {
               <div className="notice notice--warning">
                 <Icon name="info" size={17}/>
                 <p>
-                  Preview không giữ chỗ. Người khác có thể claim trước bạn.
-                  Backend sẽ kiểm tra lại và chỉ người đầu tiên thành công
-                  mới nhận được vị trí còn trống.
+                  Chỉ người đầu tiên xác nhận thành công mới vào được phòng. Sau đó mã sẽ hết hiệu lực.
                 </p>
               </div>
 
@@ -394,7 +405,7 @@ export function ApiJoinRoomPanel() {
                   disabled={submitting}
                   onClick={changeRoomCode}
                 >
-                  Đổi Room Code
+                  Đổi mã phòng
                 </Button>
 
                 <Button

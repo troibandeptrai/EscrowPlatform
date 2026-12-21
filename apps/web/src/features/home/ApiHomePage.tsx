@@ -83,7 +83,7 @@ export function ApiHomePage() {
             <h3>Tham gia giao dịch</h3>
             <p>Nhập mã phòng để xem trước điều khoản và xác nhận tham gia.</p>
           </div>
-          <Link className="text-link" href="/join">Mở trang tham gia <Icon name="arrow-up-right" size={13}/></Link>
+          <Link className="text-link" href="/join">Tham gia bằng mã <Icon name="arrow-up-right" size={13}/></Link>
         </div>
       </div>
 
@@ -198,7 +198,6 @@ export function ApiHomePage() {
             <Icon name="package" size={28}/>
             <strong>{rooms.length === 0 ? "Bạn chưa có phòng giao dịch" : "Không tìm thấy phòng"}</strong>
             <span>{rooms.length === 0 ? "Tạo phòng đầu tiên hoặc tham gia bằng mã phòng." : "Thử thay đổi bộ lọc hoặc nội dung tìm kiếm."}</span>
-            {rooms.length === 0 && <Link className="button button--outline button--md" href="/create">Tạo phòng</Link>}
             {rooms.length > 0 && <Button variant="outline" size="sm" onClick={() => { setSearch(""); setFilter("ALL"); }}>Xóa bộ lọc</Button>}
           </div>
         )}

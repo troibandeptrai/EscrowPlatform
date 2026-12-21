@@ -41,7 +41,7 @@ module.exports = async ({ api, cookies, room, locked, ready, demo }) => {
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error("Invalid Next port");
     const root = "http://" + hostname + ":" + port;
     ready(root);
-    const browser = spawn("python", ["-X", "utf8", path.join(__dirname, "fe6a-main.py")], {
+    const browser = spawn("python", ["-B", "-X", "utf8", path.join(__dirname, "fe6a-main.py")], {
       env, stdio: ["pipe", "inherit", "inherit"], timeout: demo ? 2100000 : 300000,
     });
     browser.stdin.on("error", () => browser.kill());

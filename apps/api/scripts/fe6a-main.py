@@ -34,6 +34,10 @@ with sync_playwright() as p:
         expect(page.get_by_role("log")).to_be_visible()
         return page
 
+    from fe6b_entry import entry
+    for tested in entry(browser, root, data["api"], errors, creator_role="BUYER"):
+        tested.context.close()
+    creator, guest = entry(browser, root, data["api"], errors)
     buyer = participant(0, 1280)
     seller = participant(1, 375)
     admin = session(2, 1100)
@@ -73,6 +77,11 @@ with sync_playwright() as p:
         raise AssertionError(errors)
     print("PASS FE6A Next.js home, participant rooms, chat, admin guard, observation and withdrawal", flush=True)
     if data["demo"]:
+        buyer.context.close()
+        seller.context.close()
+        buyer, seller = guest, creator
+        for page in (buyer, seller):
+            page.goto(root)
         print("Web chính · 3 phiên mẫu · Đóng cả ba cửa sổ để dừng · Tối đa 30 phút", flush=True)
         deadline = time.monotonic() + 1800
         while browser.is_connected() and time.monotonic() < deadline:

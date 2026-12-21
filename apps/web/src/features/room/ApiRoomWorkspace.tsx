@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { RoomActivity } from "./RoomActivity";
 import { ResolutionPanel } from "./ResolutionPanel";
@@ -16,6 +17,29 @@ import { BankDestinationPanel } from "@/features/room/BankDestinationPanel";
 
 interface ApiRoomWorkspaceProps {
   roomId: string;
+}
+
+function InviteCode({ code }: { code: string }) {
+  const [feedback, setFeedback] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setFeedback("Đã sao chép mã phòng.");
+    } catch {
+      setFeedback("Hãy chọn mã phía trên và sao chép thủ công.");
+    }
+  }
+  return (
+    <section className="notice notice--info" aria-label="Mời người còn lại">
+      <div className="stack">
+        <strong>Mã mời dùng một lần</strong>
+        <code style={{ fontSize: "1.4rem", userSelect: "all" }}>{code}</code>
+        <span>Gửi riêng mã này cho người còn lại. Mã phân biệt chữ hoa và chữ thường.</span>
+        <Button variant="outline" onClick={copy}>Sao chép mã phòng</Button>
+        <span role="status">{feedback}</span>
+      </div>
+    </section>
+  );
 }
 
 export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
@@ -72,7 +96,14 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
 
       <div className="workspace-grid">
         <div className="stack">
+          {currentRole && room.status === "WAITING_FOR_PARTICIPANT" && room.roomCode &&
+            !room.joinCodeClaimedAt && room.participants.length === 1 && (
+              <InviteCode key={room.roomId} code={room.roomCode} />
+            )}
           <RoomOverview room={room} />
+          {room.joinCodeClaimedAt && !room.codeReleasedAt && (
+            <p className="notice" role="status">Mã mời đã dùng. Phòng đã đủ hai thành viên.</p>
+          )}
           {!ROOM_PREVIEW && <BankDestinationPanel roomId={room.roomId} roomStatus={room.status} />}
         </div>
 
