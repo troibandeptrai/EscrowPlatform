@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 import { useApp } from "@/providers/AppProvider";
@@ -8,10 +8,11 @@ import { ROOM_STATUS_META, isTerminalRoomStatus } from "@/domain/rules";
 import { apiClient } from "@/infrastructure/http/api-client";
 import { Room, invoke, type Invitation } from "../disputes/ObserverDesk";
 import { stamp } from "../disputes/DisputePanel";
+import { Reports, reportTabs } from "./Reports";
 import s from "./AdminConsole.module.css";
 
-const tabs = ["Tổng quan", "Tất cả phòng", "Tranh chấp ưu tiên"] as const;
-const icons = ["activity", "layers", "alert"] as const;
+const tabs = ["Tổng quan", "Tất cả phòng", "Tranh chấp ưu tiên", ...reportTabs] as const;
+const icons = ["activity", "layers", "alert", "wallet", "file", "users", "shield", "clock", "zap"] as const;
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("đ", "d").trim();
 const pageSize = 10;
 
@@ -116,12 +117,13 @@ function Workspace({ initial }: { initial: number }) {
   return <div className={s.shell}>
     <nav className={s.nav} aria-label="Quản trị">
       <strong><Icon name="shield-check" size={22}/> LowPay Admin</strong>
-      {tabs.map((name,i) => <button key={name} aria-pressed={tab===i} onClick={() => show(i)}>
+      {tabs.map((name,i) => <Fragment key={name}>{i===3 && <small className={s.label}>Báo cáo mẫu</small>}<button aria-pressed={tab===i} onClick={() => show(i)}>
         <Icon name={icons[i]} size={17}/>{name}{i===2 && !!disputes.length && <b>{disputes.length}</b>}
-      </button>)}
+      </button></Fragment>)}
       <Link href="/">← Trang chủ</Link>
     </nav>
     <div className={s.main}>
+      {tab >= 3 ? <Reports key={tab} name={tabs[tab] as typeof reportTabs[number]} /> : <>
       <header className={s.row}>
         <div><h1>{["Tổng quan","Giao dịch","Tranh chấp"][tab]}</h1>
           <small>{rooms ? "Cập nhật lúc " + updated : offline ? "Dữ liệu tạm ẩn" : "Đang tải…"}</small>
@@ -165,6 +167,7 @@ function Workspace({ initial }: { initial: number }) {
             <button disabled={current===last} onClick={() => paginate(current+1)}>Trang sau</button>
           </div>}
         </section>
+      </>}
       </>}
     </div>
   </div>;

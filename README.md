@@ -33,4 +33,4 @@ See [`docs/g0/`](docs/g0/) for the approved G0 baseline:
 
 ## Next step
 
-Complete FE-7 phase 2 in the development environment. Follow the updated roadmap, keeping simulated financial features explicitly labeled. The repository contains no verified live-money integration.
+Verify [FE-7 phase 2](docs/engineering/FE7_PHASE2_2026-12-21.md) on Windows. Follow the updated roadmap, keeping simulated financial features explicitly labeled. The repository contains no verified live-money integration.

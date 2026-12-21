@@ -44,3 +44,22 @@
 .filters select {width:100%}
 .main {gap:12px}
 }
+.nav .label {font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#b1d7ce;padding:14px 10px 3px;border-top:1px solid #35605a;grid-column:1/-1}
+.main {align-content:start;grid-template-columns:minmax(0,1fr)}
+.metrics,.charts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px}
+.metrics>div {padding:16px;background:#fff;border:1px solid #d6e5df;border-radius:15px}
+.metrics>div:first-child,.filters button[aria-pressed=true] {color:white;background:#115746}
+.metrics>div:first-child small {color:#d0eee5}
+.metrics strong {display:block;font-size:20px;letter-spacing:-.04em;margin-top:6px;font-variant-numeric:tabular-nums}
+.charts {grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr))}
+.bar {display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;font-size:13px;font-variant-numeric:tabular-nums}
+.bar i,.bar b {display:block;background:#e9f1ed;border-radius:6px;height:10px}
+.bar b {background:#27856e}
+.charts section:last-child b {background:#6886a4}
+.record {border-top:1px solid #dfebe6;padding:12px 0;overflow-wrap:anywhere}
+.record summary {cursor:pointer}
+.record small {margin:6px 0 0 18px}
+.notice {color:#795216;background:#fff5d9;border-radius:10px;padding:10px 14px;font-size:14px}
+.filters label {display:grid;gap:4px;font-size:13px;min-width:0}
+.filters label input {width:100%}
+@media(max-width:660px){.metrics {grid-template-columns:repeat(2,minmax(0,1fr))}.metrics>div {padding:10px}.metrics strong {font-size:15px;overflow-wrap:anywhere}.filters label {width:100%}}
