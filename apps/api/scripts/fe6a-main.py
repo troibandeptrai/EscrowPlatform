@@ -24,7 +24,7 @@ with sync_playwright() as p:
 
     def participant(index, width):
         page = session(index, width)
-        expect(page.locator('a[href="/admin/disputes"]')).to_have_count(0)
+        expect(page.locator('a[href="/admin"]')).to_have_count(0)
         page.locator('a[href="/room/' + data["locked"] + '"]').click()
         expect(page.get_by_role("button", name="Trao đổi", exact=True)).to_be_disabled()
         expect(page.get_by_role("textbox")).to_have_count(0)
@@ -51,8 +51,12 @@ with sync_playwright() as p:
     from fe6d_chat import check_chat
     check_chat(buyer, seller)
     admin = session(2, 1100)
-    admin.locator('a[href="/admin/disputes"]').click()
-    expect(admin.get_by_text("Danh sách phòng", exact=True)).to_be_visible()
+    admin.locator('a[href="/admin"]').click()
+    expect(admin.get_by_text("Phòng mới tạo", exact=True)).to_be_visible()
+    admin.get_by_role("button", name="Đã hoàn tất").click()
+    expect(admin.get_by_label("Trạng thái phòng")).to_have_value("COMPLETED")
+    expect(admin.get_by_role("button", name="Vào quan sát").first).to_be_visible()
+    admin.get_by_role("button", name="Tổng quan").click()
     from fe6h_global import verify_directory
     verify_directory(admin)
     other = buyer.context.new_page()
@@ -84,6 +88,8 @@ with sync_playwright() as p:
     buyer.get_by_text("Xác nhận mở tranh chấp").click()
     expect(seller.get_by_text("Đã báo quản trị viên", exact=True)).to_be_visible()
     expect(seller.get_by_text("Rút yêu cầu tranh chấp", exact=True)).to_have_count(0)
+    admin.get_by_role("button", name="Tranh chấp ưu tiên").click()
+    expect(admin.get_by_role("heading", name="Tranh chấp", exact=True)).to_be_visible()
     from fe6e_observer import verify_observer
     verify_observer(buyer, seller, admin, message)
     buyer.get_by_text("Rút yêu cầu tranh chấp", exact=True).click()

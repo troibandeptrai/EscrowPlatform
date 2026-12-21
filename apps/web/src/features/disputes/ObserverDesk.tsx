@@ -5,7 +5,7 @@ import { ROOM_STATUS_META } from "@/domain/rules";
 import type { RoomStatus } from "@/domain/models";
 import { Facts, type RoomInfo, Events, stamp, who, type Dispute, type Step } from "./DisputePanel";
 import s from "./disputes.module.css";
-type Invitation = { roomId: string; id: string; code: string | null; invitedAt: string | null; status: RoomStatus; title: string; createdAt: string };
+export type Invitation = { roomId: string; id: string; code: string | null; invitedAt: string | null; status: RoomStatus; title: string; createdAt: string };
 type Entry = { seq: number; kind: string; role: string | null; body: string; at: string };
 type Detail = {
   info: RoomInfo;
@@ -29,7 +29,7 @@ function label(m: Entry) {
       return m.body;
   }
 }
-function invoke<T>(room: Invitation, action: string, props: object = {}) {
+export function invoke<T>(room: Invitation, action: string, props: object = {}) {
   return apiClient.request<T>(base + "/" + encodeURIComponent(room.roomId), {
     method: "POST",
     body: JSON.stringify({ ...props, action, id: room.id }),
@@ -132,7 +132,7 @@ export function ObserverDesk({ roomId }: { roomId?: string }) {
     </section>
   );
 }
-function Room({ room, exit }: { room: Invitation; exit: (message: string) => void }) {
+export function Room({ room, exit }: { room: Invitation; exit: (message: string) => void }) {
   const [detail, setDetail] = useState<Detail>();
   const [phone, setPhone] = useState<{ role: string; value: string }>();
   const [note, setNote] = useState("");
