@@ -20,7 +20,7 @@ if (require.main === module) {
   serve().catch(error => { console.error(error); process.exit(1); });
 }
 
-module.exports = async ({ api, cookies, room, ready, demo }) => {
+module.exports = async ({ api, cookies, room, locked, ready, demo }) => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     /^(PATH|SystemRoot|COMSPEC|PATHEXT|TEMP|TMP|HOME|USERPROFILE|LOCALAPPDATA|APPDATA|CHROMIUM_PATH|LANG|LD_LIBRARY_PATH)$/i.test(key)));
   const fs = require("node:fs");
@@ -45,7 +45,7 @@ module.exports = async ({ api, cookies, room, ready, demo }) => {
       env, stdio: ["pipe", "inherit", "inherit"], timeout: demo ? 2100000 : 300000,
     });
     browser.stdin.on("error", () => browser.kill());
-    browser.stdin.end(JSON.stringify({ root, room, cookies, demo, api }));
+    browser.stdin.end(JSON.stringify({ root, room, locked, cookies, demo, api }));
     const [code] = await once(browser, "close");
     if (code !== 0) throw Error("FE6A Next.js browser check failed");
   } finally {

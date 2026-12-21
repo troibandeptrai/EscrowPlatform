@@ -1,3 +1,4 @@
+import { roomUnlocked } from "./room-access";
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { sql } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
@@ -21,7 +22,7 @@ type Case = {
   openedBy: string;
 };
 const stale = () => new ConflictException("Trạng thái đã thay đổi. Vui lòng kiểm tra lại.");
-const available = ["WAITING_FOR_PAYMENT", "TERMS_PENDING", "AWAITING_RESOLUTION", "PAYMENT_DETECTED"];
+
 
 @Injectable()
 export class DisputesService {
@@ -93,7 +94,7 @@ export class DisputesService {
       if (!access.rows.length || auth.accessLevel !== "USER") throw new ForbiddenException();
       const d = await this.current(tx, room);
       const info = await this.roomInfo(tx, room);
-      if (!d) return { info, dispute: null, eligible: available.includes(status) };
+      if (!d) return { info, dispute: null, eligible: await roomUnlocked(tx, room) };
       await this.expire(tx, room, d.id, status !== "DISPUTED");
       const counts = await tx.execute(
         sql`SELECT count(*)::int AS total FROM dispute_observers WHERE dispute_id=${d.id}`,
@@ -101,7 +102,7 @@ export class DisputesService {
       return {
         info,
         dispute: d,
-        eligible: available.includes(status),
+        eligible: await roomUnlocked(tx, room),
 
         observers: counts.rows[0].total,
       };
@@ -123,7 +124,7 @@ export class DisputesService {
       if (!me || people.length !== 2 || auth.accessLevel !== "USER") throw new ForbiddenException();
       const d = await this.current(tx, room);
       if (cmd.action === "OPEN") {
-        if (!available.includes(status) || (d && !d.closed)) throw stale();
+        if (!(await roomUnlocked(tx, room)) || (d && !d.closed)) throw stale();
         const row = await tx.execute<{
           id: string;
         }>(sql`INSERT INTO room_disputes(room_id,prior_status,opened_by,reason,invited_at)

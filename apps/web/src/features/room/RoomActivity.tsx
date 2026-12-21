@@ -11,7 +11,7 @@ import styles from "./RoomActivity.module.css";
 const views = ["Trao đổi", "Điều khoản", "Thanh toán", "Hoạt động"] as const;
 
 export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep?: ReactNode }) {
-  const [view, setView] = useState<(typeof views)[number]>("Trao đổi");
+  const [selected, setView] = useState<(typeof views)[number]>("Trao đổi");
   const [unread, setUnread] = useState(0);
   const role = room.participants.find((p) => p.isCurrentUser)?.role;
   if (!role) return <p role="alert">Không xác định được thành viên trong phòng.</p>;
@@ -19,6 +19,16 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
   const terms = room.terms;
   const status = ROOM_STATUS_META[room.status].label;
   const closed = ["COMPLETED", "EXPIRED", "CANCELLED"].includes(room.status);
+  const unlocked = room.interactionAllowed && room.participants.length === 2 && accepted === 2;
+  const locked = !closed && !unlocked;
+  const view = locked && selected === "Trao đổi"
+    ? (accepted < 2 ? "Điều khoản" : "Thanh toán")
+    : selected;
+  const hint = room.participants.length < 2 ? "Chờ người còn lại vào phòng."
+    : accepted < 2 ? "Hai bên cần đồng ý điều khoản."
+    : room.status === "PAYMENT_DETECTED" ? "Đã phát hiện thanh toán. Chờ hệ thống xác minh."
+    : role === "BUYER" ? "Chờ hệ thống xác nhận thanh toán của bạn."
+    : "Chờ hệ thống xác nhận thanh toán của người mua.";
   const timing = completionSummary(room.createdAt, room.completedAt);
   const paymentText =
     room.status === "DISPUTED"
@@ -72,10 +82,15 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
           <span>{accepted}/2 bên đã đồng ý điều khoản</span>
         </div>
       )}
+      {locked && <section className={styles.gate} role="status">
+        <strong>{hint}</strong>
+        <p>Chat, mở tranh chấp, hoàn tất và hoàn tiền chỉ khả dụng sau khi cả hai đồng ý điều khoản và thanh toán được xác nhận.</p>
+      </section>}
       <div className={styles.switcher} role="group" aria-label="Nội dung phòng">
         {views.map((label) => (
           <button
             key={label}
+            disabled={locked && label === "Trao đổi"}
             type="button"
             aria-label={label}
             aria-pressed={label === view}
@@ -90,21 +105,21 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
           </button>
         ))}
       </div>
-      {unread > 0 && view !== "Trao đổi" && (
+      {!locked && unread > 0 && view !== "Trao đổi" && (
         <button className={styles.notice} type="button" onClick={() => setView("Trao đổi")}>
           <span role="status">{unread} tin chưa đọc · Xem trao đổi</span>
         </button>
       )}
-      {!closed && room.status !== "WAITING_FOR_PAYMENT" && demoStep}
-      {!closed && room.participants.length === 2 && <DisputePanel role={role} roomId={room.roomId} />}
+      {unlocked && room.status !== "WAITING_FOR_PAYMENT" && demoStep}
+      {!closed && (unlocked || room.status === "DISPUTED") && <DisputePanel role={role} roomId={room.roomId} />}
       <div hidden={view !== "Trao đổi" && view !== "Hoạt động"}>
-        <RoomChat
+        {(!locked || view === "Hoạt động") && <RoomChat
           roomId={room.roomId}
           shown={view === "Trao đổi"}
           history={view === "Hoạt động"}
           onUnread={setUnread}
-          closed={closed}
-        />
+          closed={closed || locked}
+        />}
       </div>
       <section className={styles.panel} hidden={view !== "Điều khoản"}>
         <small>
@@ -132,7 +147,7 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
           <strong>{room.amount.toLocaleString("vi-VN")} ₫</strong>
         </div>
         {paymentText !== status && <p>{paymentText}</p>}
-        {room.status === "WAITING_FOR_PAYMENT" && demoStep}
+        {accepted === 2 && room.status === "WAITING_FOR_PAYMENT" && demoStep}
 
         <p>Không tạo mã QR hoặc chuyển tiền thật.</p>
       </section>

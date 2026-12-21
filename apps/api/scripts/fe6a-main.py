@@ -23,6 +23,13 @@ with sync_playwright() as p:
     def participant(index, width):
         page = session(index, width)
         expect(page.locator('a[href="/admin/disputes"]')).to_have_count(0)
+        page.locator('a[href="/room/' + data["locked"] + '"]').click()
+        expect(page.get_by_role("button", name="Trao đổi", exact=True)).to_be_disabled()
+        expect(page.get_by_role("textbox")).to_have_count(0)
+        expect(page.get_by_text("Mở tranh chấp", exact=True)).to_have_count(0)
+        page.get_by_role("button", name="Hoạt động", exact=True).click()
+        expect(page.get_by_role("region", name="Lịch sử hoạt động")).to_contain_text("Chờ thanh toán")
+        page.goto(root)
         page.locator('a[href="' + room + '"]').click()
         expect(page.get_by_role("log")).to_be_visible()
         return page
@@ -49,7 +56,7 @@ with sync_playwright() as p:
     expect(seller.get_by_text(message, exact=True)).to_be_visible()
     seller.get_by_role("button", name="Hoạt động", exact=True).click()
     history = seller.get_by_role("region", name="Lịch sử hoạt động")
-    expect(history).to_contain_text("Chờ thanh toán")
+    expect(history).to_contain_text("Chờ hai bên thống nhất")
     expect(history).not_to_contain_text(message)
     seller.get_by_role("button", name="Trao đổi", exact=True).click()
     buyer.get_by_text("Mở tranh chấp", exact=True).click()

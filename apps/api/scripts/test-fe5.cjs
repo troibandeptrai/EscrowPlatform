@@ -1,4 +1,5 @@
 "use strict";
+const confirmation = require("./fe6a1-fixture.cjs");
 const { Client } = require("pg");
 const { randomUUID, randomBytes, createHash } = require("node:crypto");
 const { spawnSync } = require("node:child_process");
@@ -103,9 +104,12 @@ async function suite(port, password, browser, mainWeb = false) {
       app.enableCors({ credentials: true, origin: (origin, done) => done(null, !!origin && origin === allowed) });
       await app.listen(0, "127.0.0.1");
       await db.query("UPDATE rooms SET status='WAITING_FOR_PAYMENT',join_code_claimed_at=now() WHERE id=$1", [room]);
+      const paid = await seed("LP-TEST3");
+      await confirmation(db,paid);
+      await db.query("UPDATE rooms SET status='AWAITING_RESOLUTION',join_code_claimed_at=now() WHERE id=$1",[paid]);
       return await require("./fe6a-main.cjs")({
         api: await app.getUrl(),
-        room: "room_" + room,
+        room: "room_" + paid, locked: "room_" + room,
         cookies: [0, 1, 3].map(i => keys[i].token),
         ready(origin) { process.env.FRONTEND_ORIGIN = allowed = origin; },
         demo: process.argv.includes("--demo"),
@@ -155,6 +159,45 @@ async function suite(port, password, browser, mainWeb = false) {
     ]) {
       await assert.rejects(once(connect(i, origin), "open"), /403/);
     }
+    const blocked = await seed("LP-TEST5");
+    const endpoint = base.replace(room,blocked);
+    async function deny() {
+      for (const i of [0,1]) {
+        const headers = { cookie: cookie(i), origin:root, "Content-Type":"application/json", "Idempotency-Key":randomUUID() };
+        assert.equal((await (await fetch(endpoint,{headers})).json()).interactionAllowed,false);
+        for (const [path,body] of [
+          ["messages",{clientId:randomUUID(),text:"Chưa xác nhận"}],
+          ["dispute",{action:"OPEN",text:"Chưa xác nhận"}],
+          ["resolution/proposal",{type:"COMPLETION"}],["resolution/proposal",{type:"REFUND"}]
+        ]) {
+          const response = await fetch(endpoint+"/"+path,{method:"POST",headers,body:JSON.stringify(body)});
+          assert.equal(response.status,409,path+" "+response.status);
+        }
+      }
+    }
+    await deny();
+    await assert.rejects(once(connect(0), "open"), /403/);
+    for (const state of ["TERMS_PENDING","WAITING_FOR_PAYMENT","AWAITING_RESOLUTION","PAYMENT_DETECTED"]) {
+      await db.query("UPDATE rooms SET status=$2 WHERE id=$1",[blocked,state]);
+      await deny();
+    }
+    await confirmation(db,blocked,"DETECTED");
+    await deny();
+    await db.query("UPDATE rooms SET status='AWAITING_RESOLUTION' WHERE id=$1",[blocked]);
+    await deny();
+    await db.query("UPDATE payment_intents SET status='FAILED' WHERE room_id=$1",[blocked]);
+    await deny();
+    await db.query("UPDATE room_participants SET terms_accepted_at=NULL WHERE room_id=$1 AND role='SELLER'",[blocked]);
+    await confirmation(db,blocked);
+    await deny();
+    assert.equal((await db.query("SELECT 1 FROM room_timeline WHERE room_id=$1 AND kind='MESSAGE'",[blocked])).rowCount,0);
+    console.log("PASS FE6A.1 both roles: missing consent, unpaid, detected, failed, incorrect state, blocked actions and socket");
+    await db.query("UPDATE room_participants SET terms_accepted_at=now() WHERE room_id=$1 AND role='SELLER'",[blocked]);
+    assert.equal((await (await fetch(endpoint,{headers:{cookie:cookie(0)}})).json()).interactionAllowed,true);
+    await db.query("UPDATE payment_provider_event_inbox SET amount=2 WHERE provider_reference IN (SELECT provider_reference FROM payment_intents WHERE room_id=$1)",[blocked]);
+    await deny();
+    await confirmation(db,room);
+    await db.query("UPDATE rooms SET status='AWAITING_RESOLUTION' WHERE id=$1",[room]);
     const ws = connect(1);
     await once(ws, "open");
     assert.equal((await call(0, "timeline")).online, true);
@@ -170,16 +213,16 @@ async function suite(port, password, browser, mainWeb = false) {
     const signal = once(ws, "message", { signal: AbortSignal.timeout(4000) });
     const sent = await Promise.all(Array.from({ length: 8 }, () => call(0, "messages", 201, msg)));
     assert.equal(String((await signal)[0]), "refresh");
-    assert.ok(sent.every((m) => m.seq === 6));
+    assert.ok(sent.every((m) => m.seq === 7));
     await call(0, "messages", 409, { ...msg, text: "Khác" });
     assert.equal((await call(1, "timeline?after=5")).unread, 1);
-    assert.deepEqual((await call(1, "timeline")).preview, { enabled: true, lastSeq: 6 });
+    assert.deepEqual((await call(1, "timeline")).preview, { enabled: true, lastSeq: 7 });
     assert.deepEqual((await call(0, "timeline")).preview, { enabled: false, lastSeq: null });
     await call(1, "mail-preview", 201, { enabled: false });
     assert.equal((await call(1, "timeline")).preview.lastSeq, null);
-    await call(1, "receipts", 400, { received: 7, seen: 7 });
-    for (const seen of [0, 6, 3]) await call(1, "receipts", 201, { received: 6, seen });
-    assert.equal((await call(0, "timeline")).peerSeen, 6);
+    await call(1, "receipts", 400, { received: 8, seen: 8 });
+    for (const seen of [0, 7, 3]) await call(1, "receipts", 201, { received: 7, seen });
+    assert.equal((await call(0, "timeline")).peerSeen, 7);
     assert.equal((await call(1, "timeline")).unread, 0);
     await Promise.all(
       Array.from({ length: 9 }, () => call(0, "messages", 201, { ...msg, clientId: randomUUID() })),
@@ -215,6 +258,8 @@ async function suite(port, password, browser, mainWeb = false) {
     );
     const disputeRoom = await seed("LP-TEST4");
     await flow.prepare(disputeRoom);
+    await confirmation(db,disputeRoom);
+    await db.query("UPDATE rooms SET status='AWAITING_RESOLUTION' WHERE id=$1",[disputeRoom]);
     await require("./fe5-disputes.cjs")({
       db,
       root,
@@ -222,7 +267,9 @@ async function suite(port, password, browser, mainWeb = false) {
       room: "room_" + disputeRoom,
       closed: "room_" + room,
     });
-    await require("./fe5h-check.cjs")({ root, cookie, db, room: "room_" + disputeRoom });
+    const scenario = await seed("LP-TEST6");
+    await flow.prepare(scenario);
+    await require("./fe5h-check.cjs")({ root, cookie, db, room: "room_" + scenario });
     if (browser) {
       const cookies = keys.filter((_, i) => i !== 2).map((k) => k.token);
       await flow.prepare(old);

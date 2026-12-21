@@ -162,3 +162,12 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
+
+.gate {
+  padding: 14px 18px;
+  background: #eff7f3;
+  border-left: 3px solid #246b55;
+  border-radius: 10px;
+}
+.gate p { margin: 4px 0 0; font-size: 14px; }
+.switcher button:disabled { color: #697873; background: #f4f6f5; cursor: not-allowed; }

@@ -78,6 +78,7 @@ module.exports = async function install(app, connectionString) {
           note;
         if (action === "SCENARIO" && r.status === "WAITING_FOR_PAYMENT" && role === "BUYER") {
           note = "Thanh toán đã xác nhận (mô phỏng)";
+          await require("./fe6a1-fixture.cjs")(client,room);
           next = "AWAITING_RESOLUTION";
         } else if (r.status === "AWAITING_RESOLUTION") {
           if (action === "REQUEST" && !latest.proposer) {

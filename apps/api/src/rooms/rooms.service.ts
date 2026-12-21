@@ -1,3 +1,4 @@
+import { roomUnlocked } from "./room-access";
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
@@ -266,6 +267,7 @@ export class RoomsService {
       joinCodeClaimedAt: room.joinCodeClaimedAt?.toISOString() ?? null,
       codeReleasedAt: room.codeReleasedAt?.toISOString() ?? null,
       completedAt,
+      interactionAllowed: !isAdmin && await this.database.db.transaction(tx => roomUnlocked(tx, roomId, true)),
       participants: participantSummaries,
     };
   }

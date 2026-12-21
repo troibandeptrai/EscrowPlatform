@@ -157,7 +157,7 @@ export function RoomChat({
       };
     }
     void sync();
-    connect();
+    if (!closed) connect();
     const poll = window.setInterval(sync, 5000);
     document.addEventListener("visibilitychange", sync);
     return () => {
@@ -168,7 +168,7 @@ export function RoomChat({
       document.removeEventListener("visibilitychange", sync);
       socket?.close();
     };
-  }, [base, blocked]);
+  }, [base, blocked, closed]);
 
   useLayoutEffect(() => {
     const el = feed.current;

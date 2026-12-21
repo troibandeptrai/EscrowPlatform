@@ -27,6 +27,7 @@ export interface ApiRoomParticipant {
 }
 
 export interface ApiRoomDetail extends ApiRoomSummary {
+  interactionAllowed: boolean;
   completedAt: string | null;
   participants: ApiRoomParticipant[];
 }

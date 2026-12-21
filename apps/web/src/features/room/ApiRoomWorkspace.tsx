@@ -78,7 +78,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
 
         <div className="stack">
           <RoomActivity key={"activity-" + room.roomId + currentRole} room={room} />
-          {!ROOM_PREVIEW && currentRole && room.participants.length === 2 && !["DISPUTED","COMPLETED","EXPIRED","CANCELLED"].includes(room.status) && (
+          {!ROOM_PREVIEW && room.interactionAllowed && currentRole && room.participants.length === 2 && !["DISPUTED","COMPLETED","EXPIRED","CANCELLED"].includes(room.status) && (
             <ResolutionPanel key={room.roomId + currentRole} roomId={room.roomId} role={currentRole} amount={room.amount} />
           )}
           <Button block variant="outline" onClick={() => void reload()}>

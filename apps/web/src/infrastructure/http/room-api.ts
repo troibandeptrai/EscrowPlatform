@@ -155,8 +155,14 @@ function parseRoomDetail(value: unknown): ApiRoomDetail {
     throw new Error("Máy chủ trả về thành viên trùng vai trò.");
   }
 
+  const interactionAllowed = record.interactionAllowed === true && participants.length === 2
+    && participants.every(p => p.termsAccepted)
+    && ["WAITING_FOR_PAYMENT", "AWAITING_RESOLUTION", "DISPUTED"].includes(summary.status);
   return {
     ...summary,
+    // Legacy rooms can keep the waiting label after the server verifies their confirmation.
+    status: interactionAllowed && summary.status === "WAITING_FOR_PAYMENT" ? "AWAITING_RESOLUTION" : summary.status,
+    interactionAllowed,
     completedAt: summary.status === "COMPLETED" ? nullableIsoDate(record.completedAt, "completedAt") : null,
     participants,
   };

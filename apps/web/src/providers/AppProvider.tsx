@@ -11,7 +11,7 @@ import type {
   JoinRoomInput, NotificationPreferences, Participant, ParticipantRole, RoomEvent,
   TransactionRoom, UpdateRoomTermsInput,
 } from "@/domain/models";
-import { nextSequence } from "@/domain/rules";
+import { mockRoomUnlocked, nextSequence } from "@/domain/rules";
 import { estimatePrototypeFee } from "@/domain/policies/fee-policy";
 import { createRoomAggregate } from "@/application/use-cases/create-room";
 import { createDemoState } from "@/infrastructure/mock/seed";
@@ -545,7 +545,7 @@ export function AppProvider({
     withStateUpdate(setState, (next) => {
       const room = next.rooms.find((item) => item.id === roomId);
       const participant = currentParticipant(next, roomId);
-      if (!room || !participant || room.completionConsents[participant.role] || room.status !== "AWAITING_RESOLUTION" || !room.paymentVerifiedAt) return;
+      if (!room || !participant || room.completionConsents[participant.role] || room.status !== "AWAITING_RESOLUTION" || !mockRoomUnlocked(room, next.participants)) return;
       room.completionConsents[participant.role] = true;
       addEvent(next, roomId, "COMPLETION_CONFIRMED", `${participant.role === "BUYER" ? "Người mua" : "Người bán"} đã xác nhận hoàn tất giao dịch.`);
       if (room.completionConsents.BUYER && room.completionConsents.SELLER) {
@@ -573,7 +573,7 @@ export function AppProvider({
     withStateUpdate(setState, (next) => {
       const room = next.rooms.find((item) => item.id === roomId);
       const participant = currentParticipant(next, roomId);
-      if (!room || !participant || !reason.trim() || ["COMPLETED", "EXPIRED", "CANCELLED", "DISPUTED"].includes(room.status)) return;
+      if (!room || !participant || !reason.trim() || room.status !== "AWAITING_RESOLUTION" || !mockRoomUnlocked(room, next.participants)) return;
       room.status = "DISPUTED";
       room.dispute = { id: createId("dispute"), openedByRole: participant.role, reason: reason.trim(), openedAt: nowIso() };
       addEvent(next, roomId, "DISPUTE_OPENED", "Tranh chấp đã được mở. Các bước xử lý tài chính tự động được tạm dừng.", reason.trim());
@@ -588,7 +588,7 @@ export function AppProvider({
     withStateUpdate(setState, (next) => {
       const room = next.rooms.find((item) => item.id === roomId);
       const participant = currentParticipant(next, roomId);
-      if (!room || !participant || ["EXPIRED", "CANCELLED"].includes(room.status)) return;
+      if (!room || !participant || !mockRoomUnlocked(room, next.participants)) return;
       const message: ChatMessage = {
         id: createId("message"), roomId, senderPrincipalId: next.principal.id,
         senderRole: participant.role, senderName: participant.displayName || "Bạn", text,
@@ -677,7 +677,7 @@ export function AppProvider({
     withStateUpdate(setState, (next) => {
       const room = next.rooms.find((item) => item.id === roomId);
       const participant = currentParticipant(next, roomId);
-      if (!room || !room.isDemo || !participant || room.status !== "AWAITING_RESOLUTION" || !room.paymentVerifiedAt) return;
+      if (!room || !room.isDemo || !participant || room.status !== "AWAITING_RESOLUTION" || !mockRoomUnlocked(room, next.participants)) return;
       const role = otherRole(participant.role);
       if (room.completionConsents[role]) return;
       room.completionConsents[role] = true;

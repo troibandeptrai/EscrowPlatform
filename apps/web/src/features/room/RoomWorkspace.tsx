@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/providers/AppProvider";
 import type { Participant, ParticipantRole, RoomEvent, ChatMessage, TransactionRoom } from "@/domain/models";
-import { EVENT_META, ROOM_STATUS_META, formatRole } from "@/domain/rules";
+import { mockRoomUnlocked, EVENT_META, ROOM_STATUS_META, formatRole } from "@/domain/rules";
 import { formatDateTime, formatDuration, formatMoney, formatShortTime, initials } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -78,8 +78,9 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
   const seller = roleParticipant(room, "SELLER", state.participants);
   const bothPhoneConsented = Boolean(buyer?.phoneShareConsent && seller?.phoneShareConsent);
   const currentHasAccepted = participant.termsAcceptedVersion === room.termsVersion;
-  const completionReady = room.status === "AWAITING_RESOLUTION" && Boolean(room.paymentVerifiedAt);
-  const canDispute = Boolean(buyer && seller) && !["COMPLETED", "EXPIRED", "CANCELLED"].includes(room.status);
+  const canChat = mockRoomUnlocked(room, state.participants);
+  const completionReady = canChat && room.status === "AWAITING_RESOLUTION";
+  const canDispute = completionReady;
   const canEditTerms = room.creatorPrincipalId === state.principal.id
     && ["WAITING_FOR_PARTICIPANT", "TERMS_PENDING", "WAITING_FOR_PAYMENT"].includes(room.status)
     && room.payment.status === "NOT_STARTED"
@@ -251,7 +252,7 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
               {timeline.length === 0 && <div className="empty-state empty-state--compact"><Icon name="message" size={25}/><strong>Chưa có nội dung trao đổi</strong><span>Tin nhắn và thông báo hệ thống sẽ xuất hiện tại đây.</span></div>}
               {timeline.map((item) => item.kind === "event" ? <SystemEventItem key={item.value.id} event={item.value}/> : <ChatMessageItem key={item.value.id} message={item.value} own={item.value.senderPrincipalId === state.principal.id}/>) }
             </div>
-            <form className="timeline-composer" onSubmit={submitMessage}>
+            {canChat ? <form className="timeline-composer" onSubmit={submitMessage}>
               <div className="timeline-composer__field"><textarea
                 value={messageText}
                 onChange={(event) => setMessageText(event.target.value)}
@@ -268,7 +269,9 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
               /><button className="timeline-composer__send" type="submit" disabled={!messageText.trim()} aria-label="Gửi tin nhắn"><Icon name="send" size={17}/></button></div>
               <div className="timeline-composer__foot"><span>Enter để gửi · Shift+Enter để xuống dòng · Chỉ hỗ trợ văn bản.</span><span>{messageText.length}/1.000</span></div>
               {formError && <p className="inline-error">{formError}</p>}
-            </form>
+            </form> : <p className="notice">{["COMPLETED","CANCELLED","EXPIRED"].includes(room.status)
+              ? "Phòng đã đóng · Chỉ xem lịch sử"
+              : "Chat sẽ mở sau khi hai bên đồng ý điều khoản và hệ thống xác nhận thanh toán."}</p>}
           </Card>}
 
           {tab === "TERMS" && <Card className="workspace-tab-panel">

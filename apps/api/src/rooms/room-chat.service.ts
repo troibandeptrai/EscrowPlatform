@@ -1,3 +1,4 @@
+import { roomUnlocked } from "./room-access";
 import {
   BadRequestException,
   ConflictException,
@@ -54,12 +55,13 @@ export class RoomChatService {
     const { before, after } = parsed.data;
     const room = parsePublicRoomId(publicId);
     const me = await this.member(room, user);
+    const readable = closed.has(me.status) || await this.db.db.transaction(tx => roomUnlocked(tx, room, true));
     const forward = after !== undefined;
     const items = (
       await this.db.db.execute(sql`
       SELECT t.seq,t.kind,t.body,t.posted_at AS "at",p.role,coalesce(t.actor=${me.id},false) AS mine
       FROM room_timeline t LEFT JOIN room_participants p ON p.id=t.actor
-      WHERE t.room_id=${room} AND t.seq > ${after ?? 0} AND t.seq < ${before ?? 2147483648}::bigint
+      WHERE t.room_id=${room} AND (${readable} OR t.kind<>'MESSAGE') AND t.seq > ${after ?? 0} AND t.seq < ${before ?? 2147483648}::bigint
       ORDER BY t.seq ${forward ? sql`ASC` : sql`DESC`} LIMIT 51`)
     ).rows;
     const more = items.length > 50;
@@ -86,7 +88,7 @@ export class RoomChatService {
       items: forward ? items : items.reverse(),
       more,
       ...info,
-      ...count.rows[0],
+      unread: readable ? count.rows[0].unread : 0,
       closed: closed.has(me.status),
       online: this.live.online(room, user),
     };
@@ -118,6 +120,7 @@ export class RoomChatService {
         WHERE r.id=${room} AND p.principal_id=${user} AND p.is_active FOR UPDATE OF r,p`)
       ).rows[0];
       if (!who) throw new NotFoundException();
+      if (!(await roomUnlocked(tx, room, true))) throw new ConflictException("Phòng chưa đủ điều kiện nhắn tin.");
       const old = (
         await tx.execute(sql`SELECT seq,body FROM room_timeline
         WHERE room_id=${room} AND actor=${who.id} AND client_id=${clientId}`)

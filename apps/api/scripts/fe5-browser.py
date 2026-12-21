@@ -13,8 +13,7 @@ with sync_playwright() as p:
         page.route(root+"/chat-test.css", lambda r: r.fulfill(content_type="text/css", body=data["css"]))
         page.route(root+"/chat-test.js", lambda r: r.fulfill(content_type="application/javascript",body=data["js"]))
         page.goto(root+"/chat-test#"+str(index))
-        if not data["demo"] and index!=2:
-            expect(page.get_by_text("Xem tin trước")).to_be_visible()
+
         return page
 
     if data["demo"]:
@@ -39,7 +38,7 @@ with sync_playwright() as p:
         sys.exit(0)
     buyer=open_room(0,1280)
     seller=open_room(1,375)
-    expect(buyer.get_by_text("Bên kia đang trực tuyến")).to_be_visible()
+
     def switch(page, label):
         page.get_by_role("button", name=label, exact=True).click()
     expect(buyer.locator("header").first).to_contain_text("Người mua")
@@ -47,6 +46,15 @@ with sync_playwright() as p:
     for page in [buyer,seller]:
         expect(page.get_by_role("list", name="Các bước giao dịch").locator('[aria-current="step"]')).to_contain_text("Thanh toán")
         expect(page.get_by_role("complementary",name="Tổng quan phòng")).to_contain_text("LP-TEST1")
+        expect(page.get_by_role("button", name="Trao đổi",exact=True)).to_be_disabled()
+        expect(page.get_by_role("textbox")).to_have_count(0)
+        expect(page.get_by_text("Mở tranh chấp",exact=True)).to_have_count(0)
+    expect(seller.get_by_role("button",name="Mô phỏng đã thanh toán")).to_have_count(0)
+    switch(buyer,"Mô phỏng đã thanh toán")
+    for page in [buyer,seller]:
+        expect(page.get_by_text("Xem tin trước")).to_be_visible(timeout=12000)
+    expect(buyer.get_by_text("Bên kia đang trực tuyến")).to_be_visible(timeout=9500)
+    print("PASS FE6A.1 browser: both participants locked, then unlocked without reload")
     switch(buyer,"Hoạt động")
     initial=buyer.get_by_role("region",name="Lịch sử hoạt động")
     initial.get_by_role("button",name="Tải hoạt động trước").click()
@@ -92,6 +100,7 @@ with sync_playwright() as p:
     expect(record).to_contain_text("Đã nhận")
     assert seller.evaluate("document.body.scrollWidth <= innerWidth")
     switch(seller,"Trao đổi")
+    seller.get_by_text(hidden_message,exact=True).scroll_into_view_if_needed()
     expect(record).to_contain_text("Đã đọc")
     seller.context.set_offline(True)
     box.fill("Tin khi mất mạng")
@@ -160,10 +169,7 @@ with sync_playwright() as p:
     expect(buyer.get_by_text("Ghi chú mẫu riêng")).to_have_count(0)
     switch(seller,"Thanh toán")
     expect(seller.get_by_text("Tạm dừng do tranh chấp",exact=True)).to_have_count(0,timeout=9000)
-    expect(seller.get_by_role("heading",name="Chờ thanh toán",exact=True)).to_be_visible(timeout=9500)
-    expect(seller.get_by_role("button",name="Mô phỏng đã thanh toán")).to_have_count(0)
     switch(buyer,"Thanh toán")
-    switch(buyer,"Mô phỏng đã thanh toán")
     expect(seller.get_by_role("button",name="Đề nghị hoàn tất")).to_be_visible(timeout=9500)
     switch(seller,"Đề nghị hoàn tất")
     switch(buyer,"Từ chối")
@@ -201,7 +207,7 @@ with sync_playwright() as p:
     print("PASS FE5J: one result, stable completion time across roles and reload, elapsed duration, no internal ID or setup deadline")
     expect(buyer.get_by_role("region",name="Kết quả phòng")).to_be_visible()
     print("PASS FE5I: shared overview, stepper, unread notice, event-only history, closed room and responsive layout")
-    print("PASS FE5H browser: restored waiting state, sample step, decline, reverse request, consent, read-only history and reload")
+    print("PASS FE5H browser: restored confirmed state, sample step, decline, reverse request, consent, read-only history and reload")
     switch(seller,"Điều khoản")
     expect(seller.get_by_text("Đối chiếu hai phiên bản",exact=True)).to_be_visible()
     seller.context.clear_cookies()

@@ -1,4 +1,4 @@
-import type { ParticipantRole, RoomEventType, RoomStatus, TransactionRoom } from "./models";
+import type { Participant, ParticipantRole, RoomEventType, RoomStatus, TransactionRoom } from "./models";
 
 export const ROOM_STATUS_META: Record<RoomStatus, { label: string; tone: "neutral" | "info" | "warning" | "success" | "danger" }> = {
   DRAFT: { label: "Bản nháp", tone: "neutral" },
@@ -78,4 +78,15 @@ export function isTerminalRoomStatus(status: RoomStatus): boolean {
 export function nextSequence(roomId: string, messages: { roomId: string; sequence: number }[], events: { roomId: string; sequence: number }[]): number {
   const all = [...messages, ...events].filter((item) => item.roomId === roomId);
   return all.reduce((max, item) => Math.max(max, item.sequence), 0) + 1;
+}
+
+
+export function mockRoomUnlocked(room: TransactionRoom, participants: Participant[]) {
+  const members = participants.filter(p => p.roomId === room.id);
+  const buyer = members.find(p => p.id === room.buyerParticipantId && p.role === "BUYER");
+  const seller = members.find(p => p.id === room.sellerParticipantId && p.role === "SELLER");
+  return members.length === 2 && !!buyer && !!seller && buyer.principalId !== seller.principalId
+    && members.every(p => p.termsAcceptedVersion === room.termsVersion && room.termsAcceptedBy[p.role] === room.termsVersion)
+    && room.payment.status === "CONFIRMED" && !!room.paymentVerifiedAt
+    && ["AWAITING_RESOLUTION", "DISPUTED"].includes(room.status);
 }
