@@ -27,6 +27,7 @@ export interface ApiRoomParticipant {
 }
 
 export interface ApiRoomDetail extends ApiRoomSummary {
+  paymentHint?: "FAILED" | "EXPIRED" | "VERIFYING" | "PENDING" | null;
   interactionAllowed: boolean;
   completedAt: string | null;
   participants: ApiRoomParticipant[];

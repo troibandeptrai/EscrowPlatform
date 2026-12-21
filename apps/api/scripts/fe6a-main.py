@@ -15,6 +15,8 @@ with sync_playwright() as p:
         ctx = browser.new_context(viewport={"width": width, "height": 850})
         ctx.add_cookies([dict(name="escrow_session", value=data["cookies"][index], url=root, httpOnly=True)])
         page = ctx.new_page()
+        page.on("console", lambda msg: errors.append(msg.text[:120])
+                if "two children with the same key" in msg.text else None)
         page.on("pageerror", lambda error: errors.append(str(error)[:120]))
         page.goto(root, timeout=110000)
         expect(page.get_by_text("Không gian giao dịch của bạn", exact=True)).to_be_visible()
@@ -40,6 +42,8 @@ with sync_playwright() as p:
     creator, guest = entry(browser, root, data["api"], errors)
     buyer = participant(0, 1280)
     seller = participant(1, 375)
+    from fe6c_preview import verify
+    verify(buyer, seller, root, data["locked"], room)
     admin = session(2, 1100)
     admin.locator('a[href="/admin/disputes"]').click()
     expect(admin.get_by_text("Phòng mời quan sát", exact=True)).to_be_visible()
@@ -73,15 +77,15 @@ with sync_playwright() as p:
     buyer.get_by_text("Rút yêu cầu tranh chấp", exact=True).click()
     expect(admin.get_by_text("Phiên quan sát đã kết thúc.")).to_be_visible()
     expect(seller.get_by_text("Mở tranh chấp", exact=True)).to_be_visible()
+    buyer.get_by_role("button", name="Đề nghị hoàn tất", exact=True).click()
+    seller.get_by_role("button", name="Từ chối", exact=True).click()
+    expect(buyer.get_by_role("button", name="Đề nghị hoàn tất", exact=True)).to_be_visible()
     if errors:
         raise AssertionError(errors)
     print("PASS FE6A Next.js home, participant rooms, chat, admin guard, observation and withdrawal", flush=True)
     if data["demo"]:
-        buyer.context.close()
-        seller.context.close()
-        buyer, seller = guest, creator
-        for page in (buyer, seller):
-            page.goto(root)
+        guest.context.close()
+        creator.context.close()
         print("Web chính · 3 phiên mẫu · Đóng cả ba cửa sổ để dừng · Tối đa 30 phút", flush=True)
         deadline = time.monotonic() + 1800
         while browser.is_connected() and time.monotonic() < deadline:

@@ -5,6 +5,7 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { DatabaseService } from "../database/database.service";
 import {
   availableRoomCodes,
+  paymentIntents,
   participantBankDestinations,
   roomParticipants,
   rooms,
@@ -256,7 +257,22 @@ export class RoomsService {
       };
     });
 
+    // A display hint never grants access. Only roomUnlocked verifies confirmation.
+    const [latest] = !isAdmin && ["WAITING_FOR_PAYMENT", "PAYMENT_DETECTED"].includes(room.status)
+      ? await this.database.db.select({
+          status: paymentIntents.status,
+          expiresAt: paymentIntents.expiresAt,
+        }).from(paymentIntents)
+          .where(eq(paymentIntents.roomId, roomId))
+          .orderBy(desc(paymentIntents.createdAt), desc(paymentIntents.id)).limit(1)
+      : [];
+    const paymentHint = !latest ? null
+      : latest.status === "FAILED" || latest.status === "CANCELLED" ? "FAILED"
+      : latest.status === "EXPIRED" ? "EXPIRED"
+      : latest.status === "DETECTED" || latest.status === "CONFIRMED" ? "VERIFYING"
+      : latest.expiresAt.getTime() <= Date.now() ? "EXPIRED" : "PENDING";
     return {
+      paymentHint,
       roomId: toPublicRoomId(room.id),
       roomCode: room.codeReleasedAt ? null : room.code,
       status: room.status,

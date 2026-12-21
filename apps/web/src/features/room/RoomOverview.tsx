@@ -1,5 +1,5 @@
 import type { ApiRoomDetail } from "@/domain/api-room";
-import { ROOM_STATUS_META } from "@/domain/rules";
+import { roomDisplayStatus } from "./PaymentPreview";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import s from "./RoomOverview.module.css";
 
@@ -40,7 +40,7 @@ export function RoomOverview({ room }: { room: ApiRoomDetail }) {
       </section>
       <section className={s.card}>
         <h2>Tiến trình phòng</h2>
-        {!complete && <p className={stopped ? s.pause : s.state}>{ROOM_STATUS_META[room.status].label}</p>}
+        {!complete && <p className={stopped ? s.pause : s.state}>{roomDisplayStatus(room).label}</p>}
         <ol aria-label="Các bước giao dịch">
           {steps.map((name, i) => {
             const done =

@@ -53,6 +53,8 @@ def entry(browser, root, api, errors, creator_role="SELLER"):
     assert code == created.value.json()["roomCode"]
     target = "/room/" + created.value.json()["roomId"]
     expect(owner.get_by_role("button", name="Trao đổi", exact=True)).to_be_disabled()
+    expect(owner.get_by_role("button", name="Thanh toán", exact=True)).to_be_disabled()
+    expect(owner.locator('[aria-label="Khung QR minh họa"]')).to_have_count(0)
     owner.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=root)
     owner.get_by_role("button", name="Sao chép mã phòng").click()
     expect(owner.get_by_text("Đã sao chép mã phòng.", exact=True)).to_be_visible()
@@ -87,4 +89,11 @@ def entry(browser, root, api, errors, creator_role="SELLER"):
         page.locator('a[href="' + target + '"]').click()
         expect(page.get_by_role("button", name="Trao đổi", exact=True)).to_be_disabled()
     print("PASS FE6B preview, roles, one-time claim, stale preview, member refresh, locked chat and reopen", flush=True)
+    payer, seller = (owner, buyer) if creator_role == "BUYER" else (buyer, owner)
+    details = payer.locator('article[aria-label="Chi tiết thanh toán"]')
+    expect(details.get_by_role("img", name="Khung QR minh họa")).to_be_visible()
+    expect(details).to_contain_text("11.000 ₫")
+    expect(details).to_contain_text("1.000 ₫")
+    expect(seller.locator('[aria-label="Khung QR minh họa"]')).to_have_count(0)
+    expect(seller.get_by_text("Người bán không cần thanh toán.")).to_be_visible()
     return owner, buyer

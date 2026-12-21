@@ -108,12 +108,29 @@ async function suite(port, password, browser, mainWeb = false) {
         new Map([["DEMO", {code:"DEMO", shortName:"Demo", name:"Demo"}]]);
       let allowed = "";
       app.enableCors({ credentials: true, origin: (origin, done) => done(null, !!origin && origin === allowed) });
+      flow = await require("./fe5h-flow.cjs")(app, url + dbName, true);
       await app.listen(0, "127.0.0.1");
       await db.query("UPDATE rooms SET status='WAITING_FOR_PAYMENT',join_code_claimed_at=now() WHERE id=$1", [room]);
       const paid = await seed("LP-TEST3");
       await confirmation(db,paid);
       await db.query("UPDATE rooms SET status='AWAITING_RESOLUTION',join_code_claimed_at=now() WHERE id=$1",[paid]);
+      await flow.includeConfirmed(paid);
+      // Only the child test process can advance this fixed disposable room.
+      const sequence = ["DETECTED", "FAILED", "EXPIRED", "CONFIRMED"];
       return await require("./fe6a-main.cjs")({
+        async advanceFixture(step) {
+          assert.equal(step, sequence.shift());
+          if (step === "FAILED") {
+            const result = await db.query("UPDATE payment_intents SET status='FAILED' WHERE room_id=$1 AND status='DETECTED'", [room]);
+            assert.equal(result.rowCount, 1);
+          } else {
+            await confirmation(db, room, step);
+            if (step === "CONFIRMED") {
+              await db.query("UPDATE rooms SET status='AWAITING_RESOLUTION' WHERE id=$1", [room]);
+              await flow.includeConfirmed(room);
+            }
+          }
+        },
         api: await app.getUrl(),
         room: "room_" + paid, locked: "room_" + room,
         cookies: [0, 1, 3].map(i => keys[i].token),

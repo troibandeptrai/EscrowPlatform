@@ -163,6 +163,9 @@ function parseRoomDetail(value: unknown): ApiRoomDetail {
     // Legacy rooms can keep the waiting label after the server verifies their confirmation.
     status: interactionAllowed && summary.status === "WAITING_FOR_PAYMENT" ? "AWAITING_RESOLUTION" : summary.status,
     interactionAllowed,
+    paymentHint: record.paymentHint === "FAILED" || record.paymentHint === "EXPIRED"
+      || record.paymentHint === "PENDING" || record.paymentHint === "VERIFYING"
+      ? record.paymentHint : record.paymentHint == null ? null : "VERIFYING",
     completedAt: summary.status === "COMPLETED" ? nullableIsoDate(record.completedAt, "completedAt") : null,
     participants,
   };

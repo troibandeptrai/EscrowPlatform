@@ -1,0 +1,80 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { ParticipantRole } from "@/domain/models";
+import { apiClient } from "@/infrastructure/http/api-client";
+import { Button } from "@/components/ui/Button";
+
+type Snapshot = { status: string; version: number; proposer: ParticipantRole | null };
+type Choice = "REQUEST" | "ACCEPT" | "DECLINE" | "CANCEL";
+
+// Only mounted in the isolated web preview. The route exists only in the test runner.
+export function PreviewFinish({ roomId, role }: { roomId: string; role: ParticipantRole }) {
+  const path = "/preview/finish/" + encodeURIComponent(roomId);
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const writing = useRef(false);
+  const generation = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    let reading = false;
+    async function read() {
+      if (writing.current || reading || document.hidden) return;
+      reading = true;
+      const version = generation.current;
+      try {
+        const result = await apiClient.request<Snapshot>(path, { signal: AbortSignal.timeout(5000) });
+        if (active && generation.current === version) {
+          setSnapshot(result.status === "AWAITING_RESOLUTION" && Number.isSafeInteger(result.version)
+            && [null, "BUYER", "SELLER"].includes(result.proposer) ? result : null);
+        }
+      } catch {
+        if (active && generation.current === version) setSnapshot(null);
+      } finally {
+        reading = false;
+      }
+    }
+    void read();
+    const timer = window.setInterval(read, 2000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [path, refresh]);
+
+  async function act(action: Choice) {
+    if (!snapshot || writing.current) return;
+    writing.current = true;
+    generation.current++;
+    setSnapshot(null);
+    setError("");
+    try {
+      await apiClient.request(path, {
+        method: "POST", signal: AbortSignal.timeout(5000),
+        headers: { "X-Demo-Action": action, "X-Demo-Version": String(snapshot.version) },
+      });
+    } catch {
+      setError("Chưa xác nhận được kết quả. Kiểm tra trạng thái mới trước khi thử lại.");
+    } finally {
+      writing.current = false;
+      setRefresh(value => value + 1);
+    }
+  }
+
+  return <section className="notice notice--info" aria-label="Hoàn tất phòng mẫu">
+    <div className="stack">
+      {error && <p role="alert">{error}</p>}
+      {!snapshot ? <span>Đang đồng bộ kết quả phòng mẫu…</span>
+        : !snapshot.proposer ? <>
+          <span>Gửi đề nghị nghĩa là bạn đã đồng ý hoàn tất phòng mẫu.</span>
+          <Button onClick={() => act("REQUEST")}>Đề nghị hoàn tất</Button>
+        </> : snapshot.proposer === role ? <>
+          <span>Đang chờ bên kia phản hồi.</span>
+          <Button onClick={() => act("CANCEL")}>Rút đề nghị</Button>
+        </> : <>
+          <span>Bên kia đề nghị hoàn tất phòng mẫu.</span>
+          <Button onClick={() => act("ACCEPT")}>Đồng ý hoàn tất</Button>
+          <Button variant="outline" onClick={() => act("DECLINE")}>Từ chối</Button>
+        </>}
+    </div>
+  </section>;
+}

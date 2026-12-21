@@ -20,7 +20,7 @@ if (require.main === module) {
   serve().catch(error => { console.error(error); process.exit(1); });
 }
 
-module.exports = async ({ api, cookies, room, locked, ready, demo }) => {
+module.exports = async ({ api, cookies, room, locked, ready, demo, advanceFixture }) => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     /^(PATH|SystemRoot|COMSPEC|PATHEXT|TEMP|TMP|HOME|USERPROFILE|LOCALAPPDATA|APPDATA|CHROMIUM_PATH|LANG|LD_LIBRARY_PATH)$/i.test(key)));
   const fs = require("node:fs");
@@ -42,11 +42,20 @@ module.exports = async ({ api, cookies, room, locked, ready, demo }) => {
     const root = "http://" + hostname + ":" + port;
     ready(root);
     const browser = spawn("python", ["-B", "-X", "utf8", path.join(__dirname, "fe6a-main.py")], {
-      env, stdio: ["pipe", "inherit", "inherit"], timeout: demo ? 2100000 : 300000,
+      env, stdio: ["pipe", "pipe", "inherit"], timeout: demo ? 2100000 : 300000,
+    });
+    const lines = require("node:readline").createInterface({ input: browser.stdout });
+    let pending = Promise.resolve();
+    lines.on("line", line => {
+      const step = /^FE6C_FIXTURE (DETECTED|FAILED|EXPIRED|CONFIRMED)$/.exec(line);
+      if (!step) return console.log(line);
+      pending = pending.then(() => advanceFixture(step[1]));
+      pending.catch(() => browser.kill());
     });
     browser.stdin.on("error", () => browser.kill());
     browser.stdin.end(JSON.stringify({ root, room, locked, cookies, demo, api }));
     const [code] = await once(browser, "close");
+    await pending;
     if (code !== 0) throw Error("FE6A Next.js browser check failed");
   } finally {
     child.kill();

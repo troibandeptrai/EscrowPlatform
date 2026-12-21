@@ -117,8 +117,13 @@ export function RoomChat({
           }
           if (initialized && p.more) queued = true;
           high = p.items.at(-1)?.seq ?? high;
+          // A new subscription (including the transition to read-only) starts
+          // with a full page, not a delta from the previous subscription.
+          const incremental = initialized;
           initialized = true;
-          setPage((prev) => (prev ? { ...p, more: prev.more, items: prev.items.concat(p.items) } : p));
+          setPage((prev) => incremental && prev
+            ? { ...p, more: prev.more, items: prev.items.concat(p.items) }
+            : p);
           setFailed(false);
         } while (queued && active);
       } catch (e) {

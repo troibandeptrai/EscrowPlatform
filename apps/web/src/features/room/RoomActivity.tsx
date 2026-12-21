@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { ApiRoomDetail } from "@/domain/api-room";
-import { ROOM_STATUS_META } from "@/domain/rules";
+import { PaymentPreview, paymentLabel, roomDisplayStatus } from "./PaymentPreview";
 import { DisputePanel } from "../disputes/DisputePanel";
 import { RoomChat } from "./RoomChat";
 import { completionSummary } from "./completionSummary";
@@ -17,33 +17,16 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
   if (!role) return <p role="alert">Không xác định được thành viên trong phòng.</p>;
   const accepted = room.participants.filter((p) => p.termsAccepted).length;
   const terms = room.terms;
-  const status = ROOM_STATUS_META[room.status].label;
+  const status = roomDisplayStatus(room).label;
   const closed = ["COMPLETED", "EXPIRED", "CANCELLED"].includes(room.status);
   const unlocked = room.interactionAllowed && room.participants.length === 2 && accepted === 2;
   const locked = !closed && !unlocked;
-  const view = locked && selected === "Trao đổi"
+  const view = (locked && selected === "Trao đổi") || (selected === "Thanh toán" && accepted < 2)
     ? (accepted < 2 ? "Điều khoản" : "Thanh toán")
     : selected;
-  const hint = room.participants.length < 2 ? "Chờ người còn lại vào phòng."
-    : accepted < 2 ? "Hai bên cần đồng ý điều khoản."
-    : room.status === "PAYMENT_DETECTED" ? "Đã phát hiện thanh toán. Chờ hệ thống xác minh."
-    : role === "BUYER" ? "Chờ hệ thống xác nhận thanh toán của bạn."
-    : "Chờ hệ thống xác nhận thanh toán của người mua.";
+  const ready = accepted === 2 && room.participants.length === 2;
+  const hint = paymentLabel(room, role, ready);
   const timing = completionSummary(room.createdAt, room.completedAt);
-  const paymentText =
-    room.status === "DISPUTED"
-      ? "Hai bên có thể tiếp tục trao đổi trong phòng."
-      : room.status === "WAITING_FOR_PAYMENT"
-        ? role === "BUYER"
-          ? "Đến bước thanh toán mẫu."
-          : "Đang chờ người mua."
-        : room.status === "PAYMENT_DETECTED"
-          ? "Đang xác minh. Chưa có kết quả cuối cùng."
-          : room.status === "AWAITING_RESOLUTION" && demoStep
-            ? "Thanh toán đã xác nhận (mô phỏng)"
-            : closed
-              ? "Phòng đã đóng. Chỉ có thể xem lại thông tin."
-              : status;
   return (
     <div className={styles.activity}>
       {closed && (
@@ -90,7 +73,7 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
         {views.map((label) => (
           <button
             key={label}
-            disabled={locked && label === "Trao đổi"}
+            disabled={(locked && label === "Trao đổi") || (!ready && label === "Thanh toán")}
             type="button"
             aria-label={label}
             aria-pressed={label === view}
@@ -140,16 +123,8 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
         <p>{terms.additionalTerms || "Không có"}</p>
       </section>
       <section className={styles.panel} hidden={view !== "Thanh toán"}>
-        <small>Trạng thái phòng · Mô phỏng</small>
-        <h2>{room.status === "DISPUTED" ? "Tạm dừng do tranh chấp" : status}</h2>
-        <div className={styles.value}>
-          <small>Giá trị giao dịch</small>
-          <strong>{room.amount.toLocaleString("vi-VN")} ₫</strong>
-        </div>
-        {paymentText !== status && <p>{paymentText}</p>}
-        {accepted === 2 && room.status === "WAITING_FOR_PAYMENT" && demoStep}
-
-        <p>Không tạo mã QR hoặc chuyển tiền thật.</p>
+        {ready && <PaymentPreview room={room} role={role} label={hint} />}
+        {ready && !unlocked && room.status === "WAITING_FOR_PAYMENT" && !room.paymentHint && demoStep}
       </section>
     </div>
   );

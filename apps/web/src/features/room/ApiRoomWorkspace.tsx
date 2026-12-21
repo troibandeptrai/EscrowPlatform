@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { RoomActivity } from "./RoomActivity";
+import { PreviewFinish } from "./PreviewFinish";
 import { ResolutionPanel } from "./ResolutionPanel";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
@@ -11,7 +12,7 @@ import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useApiRoom } from "@/features/rooms/useApiRooms";
-import { ROOM_STATUS_META } from "@/domain/rules";
+import { roomDisplayStatus } from "./PaymentPreview";
 import { RoomOverview } from "./RoomOverview";
 import { BankDestinationPanel } from "@/features/room/BankDestinationPanel";
 
@@ -78,7 +79,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
   }
 
   const currentRole = room.participants.find((participant) => participant.isCurrentUser)?.role;
-  const status = ROOM_STATUS_META[room.status];
+  const status = roomDisplayStatus(room);
   return (
     <div className="page-stack">
       <div className="page-breadcrumb">
@@ -109,6 +110,9 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
 
         <div className="stack">
           <RoomActivity key={"activity-" + room.roomId + currentRole} room={room} />
+          {ROOM_PREVIEW && currentRole && room.interactionAllowed && room.status === "AWAITING_RESOLUTION" && (
+            <PreviewFinish key={room.roomId + currentRole} roomId={room.roomId} role={currentRole} />
+          )}
           {!ROOM_PREVIEW && room.interactionAllowed && currentRole && room.participants.length === 2 && !["DISPUTED","COMPLETED","EXPIRED","CANCELLED"].includes(room.status) && (
             <ResolutionPanel key={room.roomId + currentRole} roomId={room.roomId} role={currentRole} amount={room.amount} />
           )}

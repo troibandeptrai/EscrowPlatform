@@ -183,11 +183,13 @@ export function useApiRoom(roomId: string) {
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("online", handleVisibilityChange);
 
     return () => {
       active = false;
       window.clearInterval(pollTimer);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("online", handleVisibilityChange);
       requestSequence.current += 1;
     };
   }, [roomId]);
