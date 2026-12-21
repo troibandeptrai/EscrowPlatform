@@ -157,3 +157,30 @@
 .history strong {
   font-weight: 550;
 }
+
+.panel .hint,
+.panel .retry {
+  margin: 10px 16px;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: #edf7f3;
+  color: #174f43;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.panel .retry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: #fff5e5;
+  color: #744516;
+}
+.retry span { flex: 1 1 210px; }
+.panel button:focus-visible { outline: 3px solid #398777; outline-offset: 1px; }
+@media (max-width: 480px) {
+  .panel header { padding: 14px; }
+  .panel textarea { font-size: 16px; }
+  .panel footer small { flex: 1 1 130px; }
+  .panel button { min-height: 44px; }
+}

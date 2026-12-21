@@ -42,7 +42,7 @@ module.exports = async ({ api, cookies, room, locked, ready, demo, advanceFixtur
     const root = "http://" + hostname + ":" + port;
     ready(root);
     const browser = spawn("python", ["-B", "-X", "utf8", path.join(__dirname, "fe6a-main.py")], {
-      env, stdio: ["pipe", "pipe", "inherit"], timeout: demo ? 2100000 : 300000,
+      env, stdio: ["pipe", "pipe", "inherit"], timeout: demo ? 2100000 : 480000,
     });
     const lines = require("node:readline").createInterface({ input: browser.stdout });
     let pending = Promise.resolve();

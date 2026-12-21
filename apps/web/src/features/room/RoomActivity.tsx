@@ -89,7 +89,7 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
         ))}
       </div>
       {!locked && unread > 0 && view !== "Trao đổi" && (
-        <button className={styles.notice} type="button" onClick={() => setView("Trao đổi")}>
+        <button className={styles.notice} type="button" aria-label={unread + " tin chưa đọc · Xem trao đổi"} onClick={() => setView("Trao đổi")}>
           <span role="status">{unread} tin chưa đọc · Xem trao đổi</span>
         </button>
       )}

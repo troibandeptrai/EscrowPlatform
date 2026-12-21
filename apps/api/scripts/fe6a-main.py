@@ -44,6 +44,8 @@ with sync_playwright() as p:
     seller = participant(1, 375)
     from fe6c_preview import verify
     verify(buyer, seller, root, data["locked"], room)
+    from fe6d_chat import check_chat
+    check_chat(buyer, seller)
     admin = session(2, 1100)
     admin.locator('a[href="/admin/disputes"]').click()
     expect(admin.get_by_text("Phòng mời quan sát", exact=True)).to_be_visible()
