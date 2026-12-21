@@ -54,8 +54,8 @@ export function ApiHomePage() {
   return (
     <div className="page-stack">
       {accessLevel === "ADMIN" && (
-        <Link className="button button--outline button--md" href="/admin/disputes">
-          Quan sát phòng giao dịch
+        <Link className="button button--outline button--md" href="/admin">
+          Trung tâm quản trị
         </Link>
       )}
       <SectionHeading
