@@ -52,7 +52,9 @@ with sync_playwright() as p:
     check_chat(buyer, seller)
     admin = session(2, 1100)
     admin.locator('a[href="/admin/disputes"]').click()
-    expect(admin.get_by_text("Phòng mời quan sát", exact=True)).to_be_visible()
+    expect(admin.get_by_text("Danh sách phòng", exact=True)).to_be_visible()
+    from fe6h_global import verify_directory
+    verify_directory(admin)
     other = buyer.context.new_page()
     other.goto(root + "/admin/disputes")
     expect(other.get_by_text("Phiên hiện tại không có quyền quan sát.")).to_be_visible()

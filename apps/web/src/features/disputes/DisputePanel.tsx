@@ -42,6 +42,7 @@ const labels: Record<string, string> = {
   OPEN: "Mở tranh chấp",
   INVITE: "Mời quản trị viên",
   WITHDRAW: "Rút yêu cầu",
+  READ: "Xem lại lịch sử",
   JOIN: "Tham gia quan sát",
   LEAVE: "Rời phòng",
   TIMEOUT: "Hết phiên quan sát",

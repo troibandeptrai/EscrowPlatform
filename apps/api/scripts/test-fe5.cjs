@@ -86,6 +86,7 @@ async function suite(port, password, browser, mainWeb = false) {
     await db.query(fs.readFileSync(path.join(dir, "0020_room_chat.sql"), "utf8"));
     await db.query(fs.readFileSync(path.join(dir, "0021_room_disputes.sql"), "utf8"));
     await db.query(fs.readFileSync(path.join(dir, "0022_dispute_withdrawal.sql"), "utf8"));
+    await db.query(fs.readFileSync(path.join(dir, "0023_room_observation.sql"), "utf8"));
     const room = await seed("LP-TEST2");
     Object.assign(process.env, {
       NODE_ENV: "test",

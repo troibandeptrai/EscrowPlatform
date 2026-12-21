@@ -12,7 +12,7 @@ export default function AdminDisputesPage() {
       <Link className="text-link" href="/">← Quay lại trang chủ</Link>
       {allowed ? (
         <>
-          <h1>Quan sát tranh chấp</h1>
+          <h1>Quan sát phòng giao dịch</h1>
           <ObserverDesk />
         </>
       ) : (

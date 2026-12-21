@@ -129,7 +129,7 @@ with sync_playwright() as p:
     for t in [tab,buyer]:
         expect(t.get_by_text("Đồng bộ nhiều tab",exact=True)).to_have_count(1)
     admin=open_room(2,1100)
-    expect(admin.get_by_text("Chưa có lời mời phù hợp.")).to_be_visible()
+    expect(admin.get_by_text("Chưa có tranh chấp phù hợp.")).to_be_visible()
     buyer.get_by_text("Mở tranh chấp",exact=True).click()
     buyer.get_by_label("Lý do tranh chấp").fill("Cần đối chiếu mẫu")
     buyer.get_by_text("Xác nhận mở tranh chấp").click()

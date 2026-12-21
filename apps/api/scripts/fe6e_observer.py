@@ -9,7 +9,7 @@ def verify_observer(buyer, seller, admin, message):
     for member in [buyer, seller]:
         expect(button(member, "Đề nghị hoàn tất")).to_have_count(0)
         expect(member.get_by_role("textbox")).to_have_count(1)
-    search = admin.get_by_label("Tìm phòng tranh chấp")
+    search = admin.get_by_label("Tìm phòng quan sát")
     search.fill("không khớp")
     expect(button(admin, "Vào quan sát")).to_have_count(0)
     button(admin, "Xóa tìm kiếm").click()

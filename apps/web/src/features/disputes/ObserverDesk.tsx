@@ -5,13 +5,13 @@ import { ROOM_STATUS_META } from "@/domain/rules";
 import type { RoomStatus } from "@/domain/models";
 import { Facts, type RoomInfo, Events, stamp, who, type Dispute, type Step } from "./DisputePanel";
 import s from "./disputes.module.css";
-type Invitation = { roomId: string; id: string; code: string; invitedAt: string };
+type Invitation = { roomId: string; id: string; code: string | null; invitedAt: string | null; status: RoomStatus; title: string; createdAt: string };
 type Entry = { seq: number; kind: string; role: string | null; body: string; at: string };
 type Detail = {
   info: RoomInfo;
   items: Entry[];
   events: Step[];
-  dispute: Dispute;
+  dispute: Dispute | null;
   more: boolean;
 };
 const base = "/observer/disputes";
@@ -39,6 +39,7 @@ function invoke<T>(room: Invitation, action: string, props: object = {}) {
 export function ObserverDesk({ roomId }: { roomId?: string }) {
   const [rooms, setRooms] = useState<Invitation[]>([]);
   const [selected, setSelected] = useState<Invitation>();
+  const [all, setAll] = useState(Boolean(roomId));
   const [filter, setFilter] = useState(roomId ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,7 +48,7 @@ export function ObserverDesk({ roomId }: { roomId?: string }) {
   const load = useCallback(async () => {
     const id = ++revision.current;
     try {
-      const list = await apiClient.request<Invitation[]>(base, { signal: AbortSignal.timeout(9000) });
+      const list = await apiClient.request<Invitation[]>(base + "/all", { signal: AbortSignal.timeout(9000) });
       if (id !== revision.current) return;
       setUnavailable(false);
       setRooms(list);
@@ -74,7 +75,7 @@ export function ObserverDesk({ roomId }: { roomId?: string }) {
       revision.current++;
       setSelected(room);
     } catch {
-      setError("Không thể tham gia. Kiểm tra lại lời mời.");
+      setError("Không thể tham gia. Hãy tải lại danh sách phòng.");
       await load();
     } finally {
       setBusy(false);
@@ -86,33 +87,42 @@ export function ObserverDesk({ roomId }: { roomId?: string }) {
     setError(message);
   }, []);
   if (selected) return <Room key={selected.id} room={selected} exit={exit} />;
-  const found = rooms.filter((r) =>
-    (r.code + " " + r.roomId).toLowerCase().includes(filter.trim().toLowerCase()),
+  const priority = rooms.filter(r => r.status === "DISPUTED");
+  const found = (all ? rooms : priority).filter(r =>
+    [r.code, r.roomId, r.title].join(" ").toLowerCase().includes(filter.trim().toLowerCase()),
   );
   return (
     <section className={s.box}>
       <div className={s.row}>
-        <h2>Phòng mời quan sát</h2>
+        <h2>Danh sách phòng</h2>
         <span className={s.tag}>{found.length} phòng</span>
       </div>
+      <div className={s.row}>
+        <button className={!all ? s.primary : ""} aria-pressed={!all}
+          onClick={() => { setAll(false); setFilter(""); }}>Tranh chấp ưu tiên ({priority.length})</button>
+        <button className={all ? s.primary : ""} aria-pressed={all}
+          onClick={() => { setAll(true); setFilter(""); }}>Tất cả phòng ({rooms.length})</button>
+      </div>
+      <small>Admin có thể quan sát mà không cần lời mời. Mỗi lượt vào phòng đều được ghi nhật ký.</small>
       <input
-        aria-label="Tìm phòng tranh chấp"
+        aria-label="Tìm phòng quan sát"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
-        placeholder="Tìm theo mã hoặc định danh phòng"
+        placeholder="Mã phòng, tên hoặc định danh"
       />
       {error && <p role="alert">{error}</p>}
       {unavailable && <p role="alert">Không thể đọc danh sách. Kiểm tra kết nối và quyền quản trị.</p>}
       <div className={s.row}>
         {filter && <button onClick={() => setFilter("")}>Xóa tìm kiếm</button>}
-        <button disabled={busy} onClick={() => void load()}>Tải lại lời mời</button>
+        <button disabled={busy} onClick={() => void load()}>Tải lại danh sách</button>
       </div>
-      {!unavailable && !found.length && <p>Chưa có lời mời phù hợp.</p>}
+      {!unavailable && !found.length && <p>{all ? "Không có phòng phù hợp." : "Chưa có tranh chấp phù hợp."}</p>}
       {found.map((r) => (
-        <div className={s.row} key={r.id}>
+        <div className={s.entry} key={r.id}>
           <div>
-            <strong>{r.code}</strong>
-            <small>Mời lúc {stamp(r.invitedAt)}</small>
+            <strong>{r.code ?? "Mã đã thu hồi"} · {r.title}</strong>
+            <small>{ROOM_STATUS_META[r.status]?.label ?? r.status} · {r.invitedAt ? "Mời lúc " + stamp(r.invitedAt) : "Tạo lúc " + stamp(r.createdAt)}</small>
+            <small>{r.roomId}</small>
           </div>
           <button className={s.primary} disabled={busy} onClick={() => join(r)}>
             Vào quan sát
@@ -141,7 +151,9 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
       try {
         const data = await invoke<Detail>(room, "READ", { before });
         if (!active.current || generation !== privacyEpoch.current || document.hidden) return;
-        if (data.dispute.id !== room.id || data.dispute.closed || data.info.status !== "DISPUTED") {
+        if (data.dispute
+          ? data.dispute.id !== room.id || data.dispute.closed || data.info.status !== "DISPUTED"
+          : room.roomId !== "room_" + room.id) {
           active.current = false;
           exit("Phiên quan sát đã kết thúc.");
           return;
@@ -250,7 +262,7 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
     <section className={s.desk}>
       <div className={s.box}>
         <div className={s.row}>
-          <h2>Quan sát · {room.code}</h2>
+          <h2>Quan sát · {room.code ?? room.title}</h2>
           <button disabled={busy} onClick={() => act("LEAVE")}>
             Rời phòng
           </button>
@@ -289,11 +301,13 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
           </div>
           <div className={s.desk}>
             <div className={s.box}>
+              {detail.dispute && <>
               <h3>Lý do tranh chấp</h3>
               <p className={s.quote}>{detail.dispute.reason}</p>
               <small>
                 {who(detail.dispute.openedBy)} · {stamp(detail.dispute.openedAt)}
               </small>
+              </>}
               <Facts info={detail.info} />
               <small>Lượt xem số được ghi nhật ký. Tự ẩn sau 15 giây.</small>
               <div className={s.row}>
@@ -316,7 +330,7 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
                   readOnly={busy}
                   maxLength={600}
                   aria-label="Ghi chú nội bộ"
-                  placeholder="Chỉ quản trị viên được mời có thể xem…"
+                  placeholder="Chỉ quản trị viên có thể xem…"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                 />

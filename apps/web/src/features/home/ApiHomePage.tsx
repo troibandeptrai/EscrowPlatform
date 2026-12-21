@@ -55,7 +55,7 @@ export function ApiHomePage() {
     <div className="page-stack">
       {accessLevel === "ADMIN" && (
         <Link className="button button--outline button--md" href="/admin/disputes">
-          Quan sát tranh chấp
+          Quan sát phòng giao dịch
         </Link>
       )}
       <SectionHeading
@@ -198,7 +198,7 @@ export function ApiHomePage() {
                   : "Quản trị · chỉ đọc";
 
               return (
-                <Link href={`/room/${room.roomId}`} className="transaction-card" key={room.roomId}>
+                <Link href={accessLevel === "ADMIN" ? `/observer/disputes/${room.roomId}` : `/room/${room.roomId}`} className="transaction-card" key={room.roomId}>
                   <div className="transaction-card__top">
                     <div className="transaction-card__title">
                       <span className="transaction-card__icon"><Icon name="file" size={17}/></span>

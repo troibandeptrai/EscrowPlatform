@@ -70,6 +70,11 @@ export class DisputeObserverController {
   list(@Req() req: AuthenticatedRequest) {
     return this.service.list(req.auth!);
   }
+  @Get("all")
+  @Header("Cache-Control", "private, no-store")
+  directory(@Req() req: AuthenticatedRequest) {
+    return this.service.directory(req.auth!);
+  }
   @Post(":roomId")
   @UseGuards(RoomOriginGuard)
   @Header("Cache-Control", "private, no-store")
