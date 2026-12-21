@@ -37,13 +37,17 @@ with sync_playwright() as p:
         return page
 
     from fe6b_entry import entry
-    for tested in entry(browser, root, data["api"], errors, creator_role="BUYER"):
+    from fe6fg_history import journey, terminal_cases
+    pair = entry(browser, root, data["api"], errors, creator_role="BUYER")
+    journey(*pair, root)
+    for tested in pair:
         tested.context.close()
     creator, guest = entry(browser, root, data["api"], errors)
     buyer = participant(0, 1280)
     seller = participant(1, 375)
     from fe6c_preview import verify
     verify(buyer, seller, root, data["locked"], room)
+    terminal_cases(seller, root, room)
     from fe6d_chat import check_chat
     check_chat(buyer, seller)
     admin = session(2, 1100)

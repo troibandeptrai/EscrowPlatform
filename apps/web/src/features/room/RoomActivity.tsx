@@ -26,7 +26,7 @@ export function RoomActivity({ room, demoStep, children }: { room: ApiRoomDetail
     : selected;
   const ready = accepted === 2 && room.participants.length === 2;
   const hint = paymentLabel(room, role, ready);
-  const timing = completionSummary(room.createdAt, room.completedAt);
+  const timing = completionSummary(room.createdAt, room.completedAt ?? room.endedAt ?? null);
   return (
     <div className={styles.activity}>
       {closed && (
@@ -36,24 +36,26 @@ export function RoomActivity({ room, demoStep, children }: { room: ApiRoomDetail
           <p>
             {terms.title} · {room.amount.toLocaleString("vi-VN")} ₫
           </p>
-          {room.status === "COMPLETED" &&
-            (timing ? (
+          <p>Vai trò của bạn · {role === "BUYER" ? "Người mua" : "Người bán"}</p>
+          {timing ? (
               <dl className={styles.timing}>
                 <div>
-                  <dt>Hoàn tất lúc</dt>
+                  <dt>{room.status === "COMPLETED" ? "Hoàn tất lúc" : "Kết thúc lúc"}</dt>
                   <dd>
                     <time dateTime={timing.iso}>{timing.label}</time>
                   </dd>
                 </div>
                 <div>
-                  <dt>Tổng thời gian giao dịch</dt>
+                  <dt>{room.status === "COMPLETED" ? "Tổng thời gian giao dịch" : "Thời gian tồn tại của phòng"}</dt>
                   <dd>{timing.duration}</dd>
                 </div>
               </dl>
             ) : (
-              <p>Chưa có dữ liệu về thời điểm hoàn tất.</p>
-            ))}
-          <p>Bạn có thể xem lại tin nhắn và điều khoản đã đồng ý.</p>
+              <p>Chưa có dữ liệu về thời điểm kết thúc.</p>
+            )}
+          <p>{room.status === "COMPLETED" ? "Hai bên đã xác nhận hoàn tất."
+            : room.status === "EXPIRED" ? "Đã hết thời gian thiết lập phòng." : "Phòng đã được hủy."}
+            {" "}Bạn có thể xem lại lịch sử và điều khoản. Phòng đã đóng nên không thể gửi thêm tin nhắn.</p>
           <button type="button" onClick={() => setView("Hoạt động")}>
             Xem lịch sử hoạt động →
           </button>

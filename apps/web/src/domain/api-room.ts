@@ -12,6 +12,7 @@ export interface ApiRoomSummary {
   role: ParticipantRole | null;
   terms: RoomTerms;
   createdAt: string;
+  endedAt?: string | null;
   setupExpiresAt: string;
   joinCodeClaimedAt: string | null;
   codeReleasedAt: string | null;

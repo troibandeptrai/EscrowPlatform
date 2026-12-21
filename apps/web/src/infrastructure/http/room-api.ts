@@ -102,6 +102,7 @@ function parseRoomSummary(value: unknown): ApiRoomSummary {
     role: roleValue,
     terms: roomTerms(record.terms, amount),
     createdAt: isoDate(record.createdAt, "createdAt"),
+    endedAt: nullableIsoDate(record.endedAt, "endedAt"),
     setupExpiresAt: isoDate(record.setupExpiresAt, "setupExpiresAt"),
     joinCodeClaimedAt: nullableIsoDate(
       record.joinCodeClaimedAt,

@@ -115,12 +115,27 @@ async function suite(port, password, browser, mainWeb = false) {
       await confirmation(db,paid);
       await db.query("UPDATE rooms SET status='AWAITING_RESOLUTION',join_code_claimed_at=now() WHERE id=$1",[paid]);
       await flow.includeConfirmed(paid);
-      // Only the child test process can advance this fixed disposable room.
-      const sequence = ["DETECTED", "FAILED", "EXPIRED", "CONFIRMED"];
+      for (const [code, status] of [["LP-END01", "CANCELLED"], ["LP-END02", "EXPIRED"]]) {
+        const archived = await seed(code);
+        await db.query("UPDATE rooms SET status=$2 WHERE id=$1", [archived, status]);
+      }
+      // The fixed synthetic journey is seeded only by the child test runner.
+      const sequence = ["JOURNEY", "DETECTED", "FAILED", "EXPIRED", "CONFIRMED"];
       return await require("./fe6a-main.cjs")({
         async advanceFixture(step) {
           assert.equal(step, sequence.shift());
-          if (step === "FAILED") {
+          if (step === "JOURNEY") {
+            const { rows } = await db.query(`SELECT id FROM rooms r
+              WHERE r.terms->>'title'='Tài liệu FE6B' AND r.amount=10000
+              AND r.status='WAITING_FOR_PAYMENT'
+              AND (SELECT count(*) FROM room_participants p WHERE p.room_id=r.id
+                AND p.is_active AND p.terms_accepted_at IS NOT NULL)=2`);
+            assert.equal(rows.length, 1);
+            const freshId = rows[0].id;
+            await confirmation(db, freshId, "CONFIRMED", true);
+            await db.query("UPDATE rooms SET status='AWAITING_RESOLUTION' WHERE id=$1", [freshId]);
+            await flow.includeConfirmed(freshId);
+          } else if (step === "FAILED") {
             const result = await db.query("UPDATE payment_intents SET status='FAILED' WHERE room_id=$1 AND status='DETECTED'", [room]);
             assert.equal(result.rowCount, 1);
           } else {

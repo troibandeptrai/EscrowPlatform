@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isTerminalRoomStatus } from "@/domain/rules";
 import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { RoomActivity } from "./RoomActivity";
 import { PreviewFinish } from "./PreviewFinish";
@@ -105,7 +106,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
           {room.joinCodeClaimedAt && !room.codeReleasedAt && (
             <p className="notice" role="status">Mã mời đã dùng. Phòng đã đủ hai thành viên.</p>
           )}
-          {!ROOM_PREVIEW && <BankDestinationPanel roomId={room.roomId} roomStatus={room.status} />}
+          {!ROOM_PREVIEW && !isTerminalRoomStatus(room.status) && <BankDestinationPanel roomId={room.roomId} roomStatus={room.status} />}
         </div>
 
         <div className="stack">

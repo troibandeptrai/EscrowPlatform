@@ -140,6 +140,11 @@ export class RoomsService {
   ) {
     const sharedFields = {
       roomId: rooms.id,
+      endedAt: sql<Date | string | null>`CASE WHEN ${rooms.status} IN ('COMPLETED','EXPIRED','CANCELLED')
+        THEN (SELECT t.posted_at FROM room_timeline t
+          WHERE t.room_id=${rooms.id} AND t.kind='STATUS' AND t.body=${rooms.status}
+            AND t.posted_at>=${rooms.createdAt} ORDER BY t.seq DESC LIMIT 1)
+        ELSE NULL END`,
       roomCode: rooms.code,
       codeReleasedAt: rooms.codeReleasedAt,
       status: rooms.status,
@@ -162,6 +167,7 @@ export class RoomsService {
         status: row.status,
         amount: row.amount,
         role: null,
+        endedAt: row.endedAt ? new Date(row.endedAt).toISOString() : null,
         terms: row.terms,
         createdAt: row.createdAt.toISOString(),
         setupExpiresAt: row.setupExpiresAt.toISOString(),
@@ -187,6 +193,7 @@ export class RoomsService {
       status: row.status,
       amount: row.amount,
       role: row.role as "BUYER" | "SELLER",
+      endedAt: row.endedAt ? new Date(row.endedAt).toISOString() : null,
       terms: row.terms,
       createdAt: row.createdAt.toISOString(),
       setupExpiresAt: row.setupExpiresAt.toISOString(),
@@ -209,17 +216,17 @@ export class RoomsService {
       throw new NotFoundException("Không tìm thấy phòng hoặc bạn không có quyền truy cập.");
     }
 
-    // Code release also happens for expiry and cancellation. Use only the completion event.
-    let completedAt: string | null = null;
-    if (room.status === "COMPLETED") {
+    // Only a matching terminal event establishes the end time.
+    let endedAt: string | null = null;
+    if (["COMPLETED", "EXPIRED", "CANCELLED"].includes(room.status)) {
       const result = await this.database.db.execute<{ posted_at: Date | string }>(sql`
         SELECT posted_at FROM room_timeline
-        WHERE room_id = ${roomId} AND kind = 'STATUS' AND body = 'COMPLETED'
+        WHERE room_id = ${roomId} AND kind = 'STATUS' AND body = ${room.status}
         ORDER BY seq DESC LIMIT 1
       `);
       const posted = result.rows[0]?.posted_at;
       if (posted && new Date(posted).getTime() >= room.createdAt.getTime()) {
-        completedAt = new Date(posted).toISOString();
+        endedAt = new Date(posted).toISOString();
       }
     }
 
@@ -282,7 +289,8 @@ export class RoomsService {
       setupExpiresAt: room.setupExpiresAt.toISOString(),
       joinCodeClaimedAt: room.joinCodeClaimedAt?.toISOString() ?? null,
       codeReleasedAt: room.codeReleasedAt?.toISOString() ?? null,
-      completedAt,
+      endedAt,
+      completedAt: room.status === "COMPLETED" ? endedAt : null,
       interactionAllowed: !isAdmin && await this.database.db.transaction(tx => roomUnlocked(tx, roomId, true)),
       participants: participantSummaries,
     };
