@@ -18,3 +18,9 @@ Không có migration mới trong đợt 1. Báo cáo dòng tiền, hồ sơ, lư
 ## Kết quả trên Linux
 
 Build web ở chế độ API, kiểm tra kiểu, cấu trúc, bảo mật, FE-5 và giao diện 23 phòng ở 375 và 1280 px đều đạt. Lint còn hai cảnh báo cũ trong admin-demo. Lượt tích hợp với PostgreSQL và Nest đã qua tổng quan và danh sách phòng rồi dừng ở bước tìm tranh chấp sau khi tải lại trang. Đã sửa bài kiểm thử để mở mục ưu tiên và chạy lại thành công đoạn ba phiên gồm quan sát, rời phòng và rút yêu cầu. Chưa chạy lại toàn bộ chuỗi sau sửa đổi hoặc kiểm thử trên Windows.
+
+## Bàn giao đợt 1 ngày 21/12/2026
+
+Người dùng xác nhận đợt 1 đã xong và yêu cầu cập nhật tài liệu trước đợt 2. Code đợt 1: `09c9f1bdb4449a839ffc67c759c12e7af420cb51`. Không có log Windows mới được gửi kèm, vì vậy không ghi thêm kết quả PASS Windows hoặc CI chưa xác minh. Phạm vi đã bàn giao là FE-7A–D. Giữ các giới hạn nêu trên.
+
+Đợt 2 tiếp tục theo [roadmap FE-7 đến FE-14 đã điều chỉnh](ROADMAP_FE7_FE14_2026-12-21.md). Chuyển các mốc FE-8–12 cũ thành FE-9–13, bổ sung FE-8 hoàn thiện web chính và FE-14 đánh giá điều kiện vận hành.

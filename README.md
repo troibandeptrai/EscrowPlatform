@@ -4,6 +4,9 @@ A web-first transaction coordination platform. The current project baseline is d
 
 ## Current status · 2026-12-21
 
+- [FE-7 phase 1 handoff (Vietnamese)](docs/engineering/FE7_ADMIN_CORE_2026-12-21.md) — integrated admin overview, room filters and read-only observation.
+- [Updated roadmap FE-7 through FE-14 (Vietnamese)](docs/engineering/ROADMAP_FE7_FE14_2026-12-21.md) — adds the main-web completion milestone and renumbers the remaining work.
+
 - [FE-6 handoff, test evidence and remaining work (Vietnamese)](docs/engineering/FE6_HANDOFF_2026-12-21.md)
 - The main web app supports two-party room entry, consent checks, chat, dispute observation and closed-room history. FE-6H adds audited, read-only observation outside disputes.
 - Room payment confirmation in the browser tests uses synthetic fixtures. The QR preview is illustrative. Live-money operations remain out of scope.
@@ -30,4 +33,4 @@ See [`docs/g0/`](docs/g0/) for the approved G0 baseline:
 
 ## Next step
 
-FE-4C webhook inbox and reconciliation foundation implemented locally. The HMAC protocol is test-only; production provider integration remains disabled until a provider is selected and its official verification specification is implemented. Next: select a provider and complete provider-specific signature verification and authoritative lookup. Keep live-money operations disabled.
+Complete FE-7 phase 2 in the development environment. Follow the updated roadmap, keeping simulated financial features explicitly labeled. The repository contains no verified live-money integration.
