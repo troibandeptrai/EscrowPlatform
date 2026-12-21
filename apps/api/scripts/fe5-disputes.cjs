@@ -80,6 +80,10 @@ module.exports = async ({ db, root, cookie, room, closed }) => {
   assert.ok(!JSON.stringify(detail).includes("0000000001"));
   assert.equal((await admin("PHONE", 201, { role: "BUYER" })).phone, "0000000001");
   assert.equal((await admin("PHONE", 201, { role: "SELLER" })).phone, "0000000002");
+  const audit = await admin("READ");
+  assert.deepEqual(audit.events.filter(e => e.kind.startsWith("PHONE_")).map(e => e.kind),
+    ["PHONE_BUYER", "PHONE_SELLER"]);
+  assert.doesNotMatch(JSON.stringify(audit), /000000000[12]/);
   assert.equal(
     (await db.query("SELECT count(*) FROM room_dispute_events WHERE kind LIKE 'PHONE_%'")).rows[0].count,
     "2",

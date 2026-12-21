@@ -143,3 +143,20 @@
   font-weight: 400;
   margin-top: 6px;
 }
+.context {
+  background: #f5f9f7;
+  border: 1px solid #dce9e2;
+  padding: 12px;
+  border-radius: 12px;
+}
+.context summary { color: #115c49; }
+.box .pause { border-left: 3px solid #bc8526; padding-left: 12px; }
+.box :is(button, summary, input, textarea):focus-visible {
+  outline: 3px solid #27846e;
+  outline-offset: 2px;
+}
+@media (max-width: 480px) {
+  .box button { min-height: 44px; }
+  .box input, .box textarea { font-size: 16px; }
+  .box details { min-width: 0; }
+}

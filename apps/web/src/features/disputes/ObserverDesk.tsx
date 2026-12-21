@@ -42,12 +42,19 @@ export function ObserverDesk({ roomId }: { roomId?: string }) {
   const [filter, setFilter] = useState(roomId ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const revision = useRef(0);
   const load = useCallback(async () => {
+    const id = ++revision.current;
     try {
-      setRooms(await apiClient.get<Invitation[]>(base));
+      const list = await apiClient.request<Invitation[]>(base, { signal: AbortSignal.timeout(9000) });
+      if (id !== revision.current) return;
+      setUnavailable(false);
+      setRooms(list);
     } catch {
+      if (id !== revision.current) return;
       setRooms([]);
-      setError("Không thể đọc danh sách. Cần phiên quản trị hợp lệ.");
+      setUnavailable(true);
     }
   }, []);
   useEffect(() => {
@@ -64,6 +71,7 @@ export function ObserverDesk({ roomId }: { roomId?: string }) {
     setError("");
     try {
       await invoke(room, "JOIN");
+      revision.current++;
       setSelected(room);
     } catch {
       setError("Không thể tham gia. Kiểm tra lại lời mời.");
@@ -73,6 +81,7 @@ export function ObserverDesk({ roomId }: { roomId?: string }) {
     }
   }
   const exit = useCallback((message: string) => {
+    setRooms([]);
     setSelected(undefined);
     setError(message);
   }, []);
@@ -93,7 +102,12 @@ export function ObserverDesk({ roomId }: { roomId?: string }) {
         placeholder="Tìm theo mã hoặc định danh phòng"
       />
       {error && <p role="alert">{error}</p>}
-      {!found.length && <p>Chưa có lời mời phù hợp.</p>}
+      {unavailable && <p role="alert">Không thể đọc danh sách. Kiểm tra kết nối và quyền quản trị.</p>}
+      <div className={s.row}>
+        {filter && <button onClick={() => setFilter("")}>Xóa tìm kiếm</button>}
+        <button disabled={busy} onClick={() => void load()}>Tải lại lời mời</button>
+      </div>
+      {!unavailable && !found.length && <p>Chưa có lời mời phù hợp.</p>}
       {found.map((r) => (
         <div className={s.row} key={r.id}>
           <div>
@@ -114,29 +128,45 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [disconnected, setDisconnected] = useState(false);
+  const privacyEpoch = useRef(0);
+  const sending = useRef(false);
   const active = useRef(true),
     reading = useRef(false);
   const load = useCallback(
     async (before?: number) => {
-      if (reading.current) return;
+      if (reading.current || !active.current || document.hidden) return;
+      const generation = privacyEpoch.current;
       reading.current = true;
       try {
         const data = await invoke<Detail>(room, "READ", { before });
-        if (!active.current) return;
+        if (!active.current || generation !== privacyEpoch.current || document.hidden) return;
+        if (data.dispute.id !== room.id || data.dispute.closed || data.info.status !== "DISPUTED") {
+          active.current = false;
+          exit("Phiên quan sát đã kết thúc.");
+          return;
+        }
+        setDisconnected(false);
         setDetail((old) => {
           if (!old) return data;
           const entries = new Map(old.items.map((e) => [e.seq, e]));
+          // If more than one page arrived between polls, start with the newest
+          // continuous page so paging backwards can recover every missing entry.
+          if (!before && old.items.length && data.items.length &&
+              data.items[0].seq > old.items[old.items.length - 1].seq + 1) return data;
           for (const m of data.items) entries.set(m.seq, m);
           const sorted = [...entries.values()].sort((a, b) => a.seq - b.seq);
           return { ...data, items: sorted, more: sorted[0]?.seq > 1 };
         });
       } catch (e) {
         if (active.current) {
+          privacyEpoch.current++;
           setPhone(undefined);
           setDetail(undefined);
-          if (e instanceof ApiError && [401, 403, 404].includes(e.status))
+          if (e instanceof ApiError && [401, 403, 404].includes(e.status)) {
+            active.current = false;
             exit("Phiên quan sát đã kết thúc.");
-          else setError("Mất kết nối. Đang tải lại…");
+          } else setDisconnected(true);
         }
       } finally {
         reading.current = false;
@@ -151,15 +181,23 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
       if (!document.hidden) void load();
     }, 3000);
     const hide = () => {
+      privacyEpoch.current++;
       setPhone(undefined);
-      if (!document.hidden) void load();
+      if (document.hidden || !navigator.onLine) {
+        setDetail(undefined);
+        if (!navigator.onLine) setDisconnected(true);
+      } else void load();
     };
+    window.addEventListener("offline", hide);
+    window.addEventListener("online", hide);
     window.addEventListener("blur", hide);
     document.addEventListener("visibilitychange", hide);
     return () => {
       active.current = false;
       clearTimeout(initial);
       clearInterval(timer);
+      window.removeEventListener("offline", hide);
+      window.removeEventListener("online", hide);
       window.removeEventListener("blur", hide);
       document.removeEventListener("visibilitychange", hide);
     };
@@ -170,6 +208,9 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
     return () => clearTimeout(timer);
   }, [phone]);
   async function act(action: string, role?: string) {
+    if (!active.current || sending.current) return;
+    sending.current = true;
+    const generation = ++privacyEpoch.current;
     setPhone(undefined);
     setBusy(true);
     setError("");
@@ -179,21 +220,29 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
         action,
         action === "PHONE" ? { role } : action === "NOTE" ? { text: note } : {},
       );
+      if (!active.current) return;
       if (action === "LEAVE") {
         active.current = false;
         exit("");
         return;
       }
-      if (role && res.phone && !document.hidden && document.hasFocus())
+      if (generation === privacyEpoch.current && role && res.phone && !document.hidden && document.hasFocus())
         setPhone({ role, value: res.phone });
       if (action === "NOTE") {
         setNote("");
         await load();
       }
-    } catch {
+    } catch (e) {
+      if (e instanceof ApiError && [401, 403, 404].includes(e.status)) {
+        active.current = false;
+        setDetail(undefined);
+        exit("Phiên quan sát đã kết thúc.");
+        return;
+      }
       setError("Chưa xác nhận được thao tác. Hãy kiểm tra lịch sử.");
       void load();
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -210,14 +259,24 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
         <p>Không thể nhắn tin, sửa điều khoản hoặc quyết định thay hai bên.</p>
         {error && <p role="alert">{error}</p>}
       </div>
+      {!detail && <div className={s.box} role="status">
+        {disconnected ? "Mất kết nối. Đã ẩn thông tin phòng." : "Đang xác minh quyền quan sát…"}
+        <button onClick={() => void load()}>Kiểm tra lại</button>
+      </div>}
       {detail && (
         <div className={s.columns}>
           <div className={s.box}>
-            <h3>Lịch sử trao đổi</h3>
+            <div className={s.row}>
+              <h3>Lịch sử trao đổi</h3>
+              <button onClick={() => {
+                const list = document.getElementById("observer-chat");
+                if (list) list.scrollTop = list.scrollHeight;
+              }}>Về cuối lịch sử ↓</button>
+            </div>
             {detail.more && (
               <button onClick={() => load(detail.items[0]?.seq)}>Xem trao đổi trước</button>
             )}
-            <ol className={s.chat}>
+            <ol id="observer-chat" aria-label="Trao đổi trong phòng" className={s.chat}>
               {detail.items.map((m) => (
                 <li key={m.seq}>
                   <small>
@@ -254,12 +313,14 @@ function Room({ room, exit }: { room: Invitation; exit: (message: string) => voi
                 <summary>Nhật ký và ghi chú nội bộ</summary>
                 <Events events={detail.events} />
                 <textarea
+                  readOnly={busy}
                   maxLength={600}
                   aria-label="Ghi chú nội bộ"
                   placeholder="Chỉ quản trị viên được mời có thể xem…"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                 />
+                <small>{note.length}/600 ký tự · Ghi chú chỉ dành cho quản trị viên. Không nhập thông tin cá nhân.</small>
                 <button disabled={!note.trim() || busy} onClick={() => act("NOTE")}>
                   Lưu ghi chú nội bộ
                 </button>

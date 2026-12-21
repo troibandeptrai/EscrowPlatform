@@ -10,7 +10,7 @@ import styles from "./RoomActivity.module.css";
 
 const views = ["Trao đổi", "Điều khoản", "Thanh toán", "Hoạt động"] as const;
 
-export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep?: ReactNode }) {
+export function RoomActivity({ room, demoStep, children }: { room: ApiRoomDetail; demoStep?: ReactNode; children?: ReactNode }) {
   const [selected, setView] = useState<(typeof views)[number]>("Trao đổi");
   const [unread, setUnread] = useState(0);
   const role = room.participants.find((p) => p.isCurrentUser)?.role;
@@ -94,7 +94,7 @@ export function RoomActivity({ room, demoStep }: { room: ApiRoomDetail; demoStep
         </button>
       )}
       {unlocked && room.status !== "WAITING_FOR_PAYMENT" && demoStep}
-      {!closed && (unlocked || room.status === "DISPUTED") && <DisputePanel role={role} roomId={room.roomId} />}
+      {!closed && (unlocked || room.status === "DISPUTED") && <DisputePanel role={role} roomId={room.roomId}>{children}</DisputePanel>}
       <div hidden={view !== "Trao đổi" && view !== "Hoạt động"}>
         {(!locked || view === "Hoạt động") && <RoomChat
           roomId={room.roomId}

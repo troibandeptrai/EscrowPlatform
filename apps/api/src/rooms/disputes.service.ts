@@ -62,7 +62,7 @@ export class DisputesService {
     JOIN room_disputes d ON d.id=e.dispute_id
     LEFT JOIN room_participants p ON p.room_id=d.room_id AND p.principal_id=e.actor
     WHERE e.dispute_id=${id} AND (e.kind IN ('OPEN','INVITE','WITHDRAW','JOIN','LEAVE','TIMEOUT')
-     OR (${admin} AND e.kind='NOTE')) ORDER BY e.ordinal`)
+     OR (${admin} AND e.kind IN ('NOTE','PHONE_BUYER','PHONE_SELLER'))) ORDER BY e.ordinal`)
     ).rows;
   }
   // All transitions take the room lock before inspecting the latest case or allocating timeline positions.
