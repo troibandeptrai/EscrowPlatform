@@ -23,6 +23,7 @@ def entry(browser, root, api, errors, creator_role="SELLER"):
         assert result["joiningRole"] == ("BUYER" if creator_role == "SELLER" else "SELLER")
         expect(page.get_by_text("Tài liệu FE6B", exact=True)).to_be_visible()
         page.locator('[name="display-name"]').fill("Bên nhận mẫu")
+        page.get_by_label("Tài khoản mẫu").select_option("DEMO2")
         submit = page.get_by_role("button", name="Đồng ý điều kiện và tham gia")
         expect(submit).to_be_disabled()
         page.get_by_label("Tôi xác nhận đã đọc").check()
@@ -37,6 +38,7 @@ def entry(browser, root, api, errors, creator_role="SELLER"):
     for field, value in [("displayName", "Bên tạo mẫu"), ("title", "Tài liệu FE6B"),
                          ("description", "Đọc mô tả mẫu trước khi tham gia")]:
         owner.locator('form [name="' + field + '"]').fill(value)
+    owner.get_by_label("Tài khoản mẫu").select_option("DEMO")
     publish = owner.get_by_role("button", name="Tạo phòng và công bố điều kiện")
     expect(publish).to_be_disabled()
     consent = owner.get_by_label("Tôi đồng ý với vai trò")

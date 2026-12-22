@@ -5,8 +5,8 @@ import type { ParticipantRole } from "@/domain/models";
 import { apiClient } from "@/infrastructure/http/api-client";
 import { Button } from "@/components/ui/Button";
 
-type Snapshot = { status: string; version: number; proposer: ParticipantRole | null };
-type Choice = "REQUEST" | "ACCEPT" | "DECLINE" | "CANCEL";
+type Snapshot = { choice: "FINISH" | "REFUND" | null; status: string; version: number; proposer: ParticipantRole | null };
+type Choice = "REFUND" | "REQUEST" | "ACCEPT" | "DECLINE" | "CANCEL";
 
 // Only mounted in the isolated web preview. The route exists only in the test runner.
 export function PreviewFinish({ roomId, role }: { roomId: string; role: ParticipantRole }) {
@@ -60,19 +60,21 @@ export function PreviewFinish({ roomId, role }: { roomId: string; role: Particip
     }
   }
 
+  const refund = snapshot?.choice === "REFUND";
   return <section className="notice notice--info" aria-label="Hoàn tất phòng mẫu">
     <div className="stack">
       {error && <p role="alert">{error}</p>}
       {!snapshot ? <span>Đang đồng bộ kết quả phòng mẫu…</span>
         : !snapshot.proposer ? <>
-          <span>Gửi đề nghị nghĩa là bạn đã đồng ý hoàn tất phòng mẫu.</span>
+          <span>Người gửi tự đồng ý. Bên kia có thể đồng ý hoặc từ chối.</span>
           <Button onClick={() => act("REQUEST")}>Đề nghị hoàn tất</Button>
+          <Button variant="outline" onClick={() => act("REFUND")}>Yêu cầu hủy giao dịch</Button>
         </> : snapshot.proposer === role ? <>
-          <span>Đang chờ bên kia phản hồi.</span>
+          <span>{refund ? "Đã yêu cầu hủy giao dịch. " : ""}Đang chờ bên kia phản hồi.</span>
           <Button onClick={() => act("CANCEL")}>Rút đề nghị</Button>
         </> : <>
-          <span>Bên kia đề nghị hoàn tất phòng mẫu.</span>
-          <Button onClick={() => act("ACCEPT")}>Đồng ý hoàn tất</Button>
+          <span>{refund ? "Bên kia đề nghị hủy và hoàn cho người mua (mô phỏng)." : "Bên kia đề nghị hoàn tất phòng mẫu."}</span>
+          <Button onClick={() => act("ACCEPT")}>{refund ? "Đồng ý hủy giao dịch" : "Đồng ý hoàn tất"}</Button>
           <Button variant="outline" onClick={() => act("DECLINE")}>Từ chối</Button>
         </>}
     </div>

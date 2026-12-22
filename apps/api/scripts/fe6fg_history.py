@@ -73,6 +73,9 @@ def terminal_cases(page, root, paid_path):
         filters = archive(page, root)
         filters.get_by_label("Kết quả").select_option(value)
         card = page.locator("a.transaction-card")
+        if value == "CANCELLED":
+            expect(card).to_have_count(2)
+            card = card.first
         expect(card).to_have_count(1)
         expect(card).to_contain_text(label)
         stamp = card.locator("time").get_attribute("datetime")

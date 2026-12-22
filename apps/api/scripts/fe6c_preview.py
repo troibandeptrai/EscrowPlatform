@@ -35,10 +35,16 @@ def verify(buyer, seller, root, locked, paid_path):
         if step == "EXPIRED":
             buyer.reload()
             expect(buyer.get_by_role("heading", name=title, exact=True)).to_be_visible()
-    buyer.get_by_role("button", name="Đề nghị hoàn tất", exact=True).click()
-    seller.get_by_role("button", name="Đồng ý hoàn tất", exact=True).click()
+    def click(page, label):
+        page.get_by_role("button", name=label, exact=True).click()
+    click(buyer,"Yêu cầu hủy giao dịch")
+    click(seller,"Từ chối")
+    click(seller,"Yêu cầu hủy giao dịch")
+    click(seller,"Rút đề nghị")
+    click(buyer,"Yêu cầu hủy giao dịch")
+    click(seller,"Đồng ý hủy giao dịch")
     for page in pages:
-        expect(page.get_by_role("heading", name="Giao dịch đã hoàn tất")).to_be_visible()
+        expect(page.get_by_role("heading", name="Đã hủy", exact=True)).to_be_visible()
         page.goto(root + paid_path)
         expect(page.get_by_role("log")).to_be_visible()
     print("PASS FE6C waiting, verification, failed, expiry, reload, reconnect and confirmed access", flush=True)

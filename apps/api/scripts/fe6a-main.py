@@ -53,6 +53,12 @@ with sync_playwright() as p:
     admin = session(2, 1100)
     admin.locator('a[href="/admin"]').click()
     expect(admin.get_by_text("Phòng mới tạo", exact=True)).to_be_visible()
+    assert buyer.context.request.get(data["api"]+"/api/v1/preview/results").status==403
+    admin.get_by_role("button", name="Hồ sơ", exact=True).click()
+    expect(admin.get_by_text("Demo B · 0000000002 · DU LIEU MAU B",exact=True)).to_be_visible()
+    expect(admin.get_by_text("Demo · 0000000000 · DU LIEU MAU",exact=True)).to_be_visible()
+    print("PASS FE7K buyer cancellation, seller completion, sample profiles and admin gate",flush=True)
+    admin.get_by_role("button", name="Tổng quan").click()
     admin.get_by_role("button", name="Đã hoàn tất").click()
     expect(admin.get_by_label("Trạng thái phòng")).to_have_value("COMPLETED")
     expect(admin.get_by_role("button", name="Vào quan sát").first).to_be_visible()

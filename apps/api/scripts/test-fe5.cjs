@@ -106,7 +106,7 @@ async function suite(port, password, browser, mainWeb = false) {
       // Keep the normal DTO and catalogue checks, with a local-only fictional listing.
       const { BankCatalogueService } = require("../dist/rooms/bank-catalogue.service");
       app.get(BankCatalogueService).getBanks = async () =>
-        new Map([["DEMO", {code:"DEMO", shortName:"Demo", name:"Demo"}]]);
+        new Map([["DEMO", {code:"DEMO", shortName:"Demo", name:"Demo"}],["DEMO2",{code:"DEMO2",shortName:"Demo B",name:"Demo B"}]]);
       let allowed = "";
       app.enableCors({ credentials: true, origin: (origin, done) => done(null, !!origin && origin === allowed) });
       flow = await require("./fe5h-flow.cjs")(app, url + dbName, true);
@@ -115,14 +115,15 @@ async function suite(port, password, browser, mainWeb = false) {
       const paid = await seed("LP-TEST3");
       await confirmation(db,paid);
       await db.query("UPDATE rooms SET status='AWAITING_RESOLUTION',join_code_claimed_at=now() WHERE id=$1",[paid]);
-      await flow.includeConfirmed(paid);
+      await flow.includeConfirmed(paid,true);
       for (const [code, status] of [["LP-END01", "CANCELLED"], ["LP-END02", "EXPIRED"]]) {
         const archived = await seed(code);
         await db.query("UPDATE rooms SET status=$2 WHERE id=$1", [archived, status]);
       }
       // The fixed synthetic journey is seeded only by the child test runner.
       const sequence = ["JOURNEY", "DETECTED", "FAILED", "EXPIRED", "CONFIRMED"];
-      return await require("./fe6a-main.cjs")({
+      const runPreview = process.argv.includes("--fe7k") ? require("./fe7k-check.cjs") : require("./fe6a-main.cjs");
+      return await runPreview({
         async advanceFixture(step) {
           assert.equal(step, sequence.shift());
           if (step === "JOURNEY") {
@@ -143,7 +144,7 @@ async function suite(port, password, browser, mainWeb = false) {
             await confirmation(db, room, step);
             if (step === "CONFIRMED") {
               await db.query("UPDATE rooms SET status='AWAITING_RESOLUTION' WHERE id=$1", [room]);
-              await flow.includeConfirmed(room);
+              await flow.includeConfirmed(room,true);
             }
           }
         },

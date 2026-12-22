@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { ROOM_PREVIEW } from "@/lib/app-runtime";
+import { apiClient } from "@/infrastructure/http/api-client";
+import { useEffect, useState } from "react";
 import finance from "../../../public/admin-demo/finance.js";
 import { days, rooms, events, services } from "./reportSamples";
 import s from "./AdminConsole.module.css";
@@ -87,6 +89,37 @@ function CashFlow() {
   </>;
 }
 
+type SampleResult = {id:string; title:string; choice:"REFUND"|"FINISH"; sample:"DEMO"|"DEMO2"};
+function RoomResults() {
+  const [rows,update] = useState<SampleResult[]>();
+  const [failed,setFailed] = useState(false);
+  useEffect(()=>{
+    let active=true, busy=false;
+    async function load(){
+      if(document.hidden || busy) return;
+      busy=true;
+      try {
+        const result = await apiClient.request<SampleResult[]>("/preview/results",{signal:AbortSignal.timeout(6000)});
+        if(active){update(result);setFailed(false);}
+      } catch { if(active){update(undefined);setFailed(true);} }
+      finally {busy=false;}
+    }
+    void load();
+    const timer=setInterval(load,3000);
+    return ()=>{active=false;clearInterval(timer);};
+  },[]);
+  return <section className={s.panel}>
+    <h2>Kết quả từ phòng thử nghiệm</h2>
+    {!rows ? <p role="status">{failed?"Không tải được kết quả phòng.":"Đang tải…"}</p> :
+      !rows.length ? <p>Chưa có kết quả được hai bên xác nhận.</p> :
+      rows.map(r=><div className={s.entry} key={r.id}><div>
+        <strong>{r.title}</strong><small>{r.id}</small>
+        <p>{r.choice==="REFUND"?"Đã hủy · Hoàn cho người mua":"Hoàn tất · Người bán nhận"}</p>
+        <strong>{r.sample==="DEMO2"?"Demo B · 0000000002 · DU LIEU MAU B":"Demo · 0000000000 · DU LIEU MAU"}</strong>
+      </div><span className={s.state}>Mô phỏng</span></div>)}
+  </section>;
+}
+
 export function Reports({name}:{name:typeof reportTabs[number]}) {
   const [metric,setMetric] = useState<"visits"|"requests">("visits");
   const alerts = events.filter(e=>e.level!=="Thông tin");
@@ -95,7 +128,8 @@ export function Reports({name}:{name:typeof reportTabs[number]}) {
   return <>
     <header><h1>{name}</h1><p className={s.notice}>Dữ liệu mô phỏng · {name==="Dòng tiền" || name==="Lưu lượng"?"12–18":"18"}/12/2026 · Chỉ xem</p></header>
     {name==="Dòng tiền" && <CashFlow/>}
-    {name==="Hồ sơ" && <Directory title="Hồ sơ theo dõi" rows={rooms.map(r=>({
+    {name==="Hồ sơ" && ROOM_PREVIEW && <RoomResults/>}
+    {name==="Hồ sơ" && <Directory title="Hồ sơ minh họa cố định" rows={rooms.map(r=>({
       id:r.id,title:r.kind,meta:r.time,group:r.state,detail:"Giá trị mẫu "+money(r.amount),warn:r.state==="Cần xem xét"
     }))}/>}
     {name==="Lưu lượng" && <>

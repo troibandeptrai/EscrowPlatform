@@ -15,6 +15,7 @@ import { roomCodeApi } from "@/infrastructure/http/room-code-api";
 import type { ApiRoomCodePreview } from "@/infrastructure/http/room-code-api";
 import type { ParticipantRole } from "@/domain/models";
 import { ROOM_PREVIEW, ROOM_SAMPLE } from "@/lib/app-runtime";
+import { SampleProfile } from "../bank/SampleProfile";
 import { BankDestinationFields } from "@/features/bank/BankDestinationFields";
 
 function formatRole(role: ParticipantRole): string {
@@ -359,6 +360,7 @@ export function ApiJoinRoomPanel() {
                   required
                 />
 
+                {ROOM_PREVIEW && <SampleProfile buyer={joiningRole==="BUYER"} code={bankValues.bankCode} change={setBankValues}/>}
                 {ROOM_PREVIEW ? <p className="notice">Số điện thoại và tài khoản là dữ liệu mẫu. Chỉ nhập tên giả.</p> : (
                 <div className="stack">
                   <div>
