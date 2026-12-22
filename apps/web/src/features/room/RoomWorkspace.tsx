@@ -162,7 +162,7 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
   };
 
   return (
-    <div className="workspace-page">
+    <div className="workspace-page" data-room-role={role}>
       <div className="page-breadcrumb"><Link href="/">Trang chủ</Link><Icon name="arrow-right" size={12}/><span>{room.code}</span></div>
       <div className="workspace-top">
         <div className="workspace-title">

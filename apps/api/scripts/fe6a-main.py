@@ -45,6 +45,12 @@ with sync_playwright() as p:
     creator, guest = entry(browser, root, data["api"], errors)
     buyer = participant(0, 1280)
     seller = participant(1, 375)
+    for page, role, accent in [(buyer,"BUYER","#1e5942"),(seller,"SELLER","#a33146")]:
+        surface = page.locator('[data-room-role="'+role+'"]')
+        expect(surface).to_be_visible()
+        assert surface.evaluate("el=>getComputedStyle(el).getPropertyValue('--green').trim()")==accent
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    print("PASS FE7 buyer green and seller red", flush=True)
     from fe6c_preview import verify
     verify(buyer, seller, root, data["locked"], room)
     terminal_cases(seller, root, room)

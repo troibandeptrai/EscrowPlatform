@@ -74,3 +74,20 @@
 .tile[open] summary:after {content:"Thu gọn  ↑"}
 .tile>div {display:grid;gap:10px;background:#eff7f3;padding:16px;border-radius:0 0 16px 16px}
 .tile>div button {background:#105544;color:white}
+.main>header {border-bottom:1px solid #d2e2dc;padding:4px 0 16px}
+.main>header p {margin:10px 0 0}
+.nav {max-height:calc(100dvh - 28px);overflow:auto}
+.nav button svg {flex-shrink:0}
+.entry[data-priority=true] {border-left:3px solid #cc683c;padding:12px;background:#fff9f4;border-radius:10px}
+.filters {align-items:end}
+.filters label {flex:1 1 175px}
+.filters input,.filters select {background:#fbfdfa}
+.filters input:focus,.filters select:focus {background:white}
+.main [role=alert] {border-left:3px solid #aa3942;padding:12px;background:#fff3f2;color:#802535}
+@media(max-width:990px){.nav {max-height:none}.nav button {justify-content:flex-start}}
+@media(max-width:660px){
+.nav button {padding:8px;line-height:1.35}
+.entry button,.filters button,.filters input {width:100%}
+.main>header h1 {font-size:24px}
+.filters label {flex-basis:100%}
+}

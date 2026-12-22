@@ -6,13 +6,15 @@ now='2026-12-21T00:00:00Z'
 rooms=[dict(id=str(i),roomId="room_"+str(i),code="LP-TEST"+str(i),status="DISPUTED" if i==1 else "COMPLETED" if i==2 else "AWAITING_RESOLUTION",title="Kiểm tra đối chiếu "+str(i),createdAt=now,invitedAt=None) for i in range(1,24)]
 role='ADMIN'
 requests=[]
+mode='normal'
 def handle(route):
  req=route.request
  url=req.url
  if url.endswith('/identity'): data=dict(principalId="demo",accessLevel=role)
  elif url.endswith('/all'):
   requests.append(role)
-  data=rooms
+  if mode=='offline': return route.fulfill(status=503,json={})
+  data=[] if mode=='empty' else rooms
  elif '/observer/disputes/room_' in url:
   cmd=req.post_data_json
   r=rooms[int(cmd['id'])-1]
@@ -31,6 +33,11 @@ with sync_playwright() as p:
  page.goto(root+'/admin')
  def btn(name):return page.get_by_role('button',name=name)
  expect(page.get_by_text('Phòng mới tạo')).to_be_visible(timeout=15000)
+ for mode, label in [('offline','Không tải được danh sách.'),('empty','Chưa có phòng.'),('normal','Phòng mới tạo')]:
+  btn('Tải lại danh sách').click()
+  expect(page.get_by_text(label,exact=False)).to_be_visible()
+  if mode!='normal': expect(btn('Vào quan sát')).to_have_count(0)
+ expect(btn('Vào quan sát')).to_have_count(5)
  btn('Đã hoàn tất').click()
  expect(page.get_by_label('Trạng thái phòng')).to_have_value('COMPLETED')
  expect(btn('Vào quan sát')).to_have_count(1)
@@ -38,7 +45,7 @@ with sync_playwright() as p:
  expect(btn('Vào quan sát')).to_have_count(10)
  btn('Trang sau').click()
  expect(page.get_by_text('Trang 2 / 3')).to_be_visible()
- page.get_by_label('Tìm phòng quan sát').fill('doi chieu 23')
+ page.get_by_label('Tìm phòng quan sát').fill('23 DOI CHIEU')
  expect(btn('Vào quan sát')).to_have_count(1)
  btn('Tổng quan').click()
  verify_directory(page)

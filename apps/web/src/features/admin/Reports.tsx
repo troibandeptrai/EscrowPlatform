@@ -93,6 +93,7 @@ type SampleResult = {reviewed:boolean; amount:string; id:string; title:string; c
 function RoomResults() {
   const [query,search] = useState("");
   const [filter,choose] = useState("ALL");
+  const [page,go] = useState(0);
   const [busyId,mark] = useState("");
   const [problem,warn] = useState("");
   const [revision,reload] = useState(0);
@@ -126,21 +127,28 @@ function RoomResults() {
   const pending = list.filter(r=>!r.reviewed);
   const visible = list.filter(r=>fold(r.title+" "+r.id).includes(fold(query)) &&
     (filter==="ALL" || (filter==="DONE" ? r.reviewed : !r.reviewed && r.choice===filter)));
+  const last=Math.max(0,Math.ceil(visible.length/6)-1);
+  const current=Math.min(page,last);
+  if(!rows) return <section className={s.panel}>
+    {failed ? <><p role="alert">Không tải được danh sách phòng. Kiểm tra kết nối và quyền truy cập.</p>
+      <button onClick={()=>reload(n=>n+1)}>Thử lại</button></> : <p role="status">Đang tải phòng…</p>}
+  </section>;
   return <>
     <Metrics items={[["Chờ trả người bán",String(pending.filter(r=>r.choice==="FINISH").length)],
       ["Chờ hoàn người mua",String(pending.filter(r=>r.choice==="REFUND").length)],
       ["Đã xử lý",String(list.length-pending.length)]]}/>
     <div className={s.filters}>
-      <label>Tìm phòng<input placeholder="Tên hoặc mã phòng" value={query} onChange={e=>search(e.target.value)}/></label>
-      <label>Hiển thị<select value={filter} onChange={e=>choose(e.target.value)}>
+      <label>Tìm phòng<input type="search" placeholder="Tên hoặc mã phòng" value={query} onChange={e=> {search(e.target.value);go(0);}}/></label>
+      <label>Hiển thị<select aria-label="Hiển thị" value={filter} onChange={e=>{choose(e.target.value);go(0);}}>
         <option value="ALL">Tất cả phòng</option><option value="FINISH">Chờ thanh toán</option>
         <option value="REFUND">Chờ hoàn tiền</option><option value="DONE">Đã xử lý</option>
       </select></label>
+      <button onClick={()=>{search("");choose("ALL");go(0);}}>Xóa lọc</button>
     </div>
+    <small role="status">{visible.length} / {rows.length} phòng</small>
     {problem && <p role="alert">{problem}</p>}
-    {!rows ? <p role="status">{failed?"Không tải được kết quả phòng.":"Đang tải…"}</p> :
-      !visible.length ? <p>{list.length?"Không có phòng phù hợp.":"Chưa có kết quả được hai bên xác nhận."}</p> :
-      <div className={s.queue}>{visible.sort((a,b)=>Number(a.reviewed)-Number(b.reviewed)).map(r=>{
+    {!visible.length ? <p>{list.length?"Không có phòng phù hợp.":"Chưa có kết quả được hai bên xác nhận."}</p> :
+      <div className={s.queue}>{visible.sort((a,b)=>Number(a.reviewed)-Number(b.reviewed)).slice(current*6,current*6+6).map(r=>{
         const refund=r.choice==="REFUND";
         return <details key={r.id} data-demo-card="" className={s.tile}>
           <summary>
@@ -158,6 +166,11 @@ function RoomResults() {
           </div>
         </details>;
       })}</div>}
+    {last>0 && <div className={s.row}>
+      <button disabled={!current} onClick={()=>go(current-1)}>Trang trước</button>
+      <small>Trang {current+1} / {last+1}</small>
+      <button disabled={current===last} onClick={()=>go(current+1)}>Trang sau</button>
+    </div>}
   </>;
 }
 

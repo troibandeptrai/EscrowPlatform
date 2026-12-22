@@ -58,7 +58,7 @@ function Workspace({ initial }: { initial: number }) {
     }
   }, []);
   useEffect(() => {
-    if (selected) return;
+    if (selected || tab >= 3) return;
     const start = setTimeout(load, 0);
     const timer = setInterval(load, 3000);
     const resume = () => void load();
@@ -70,7 +70,7 @@ function Workspace({ initial }: { initial: number }) {
       refresh.current?.abort();
       refresh.current = null;
     };
-  }, [load, selected]);
+  }, [load, selected, tab]);
   const exit = useCallback((message: string) => {
     setRooms(undefined);
     select(undefined);
@@ -109,7 +109,7 @@ function Workspace({ initial }: { initial: number }) {
   ] as const;
   const found = (tab === 2 ? disputes : list).filter(r =>
     (!status || (status === "active" ? active.has(r) : r.status === status)) &&
-    normalize([r.code, r.title, r.roomId].join(" ")).includes(normalize(query)));
+    normalize(query).split(/\s+/).every(word => normalize([r.code, r.title, r.roomId].join(" ")).includes(word)));
   if (tab === 0) found.sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const last = Math.max(0, Math.ceil(found.length / pageSize) - 1);
   const current = Math.min(page, last);
@@ -117,7 +117,7 @@ function Workspace({ initial }: { initial: number }) {
   return <div className={s.shell}>
     <nav className={s.nav} aria-label="Quản trị">
       <strong><Icon name="shield-check" size={22}/> LowPay Admin</strong>
-      {tabs.map((name,i) => <Fragment key={name}>{i===3 && <small className={s.label}>Báo cáo mẫu</small>}<button aria-pressed={tab===i} onClick={() => show(i)}>
+      {tabs.map((name,i) => <Fragment key={name}>{i===3 && <small className={s.label}>Báo cáo mẫu</small>}<button aria-pressed={tab===i} disabled={busy} onClick={() => show(i)}>
         <Icon name={icons[i]} size={17}/>{name}{i===2 && !!disputes.length && <b>{disputes.length}</b>}
       </button></Fragment>)}
       <Link href="/">← Trang chủ</Link>
@@ -126,7 +126,7 @@ function Workspace({ initial }: { initial: number }) {
       {tab >= 3 ? <Reports key={tab} name={tabs[tab] as typeof reportTabs[number]} /> : <>
       <header className={s.row}>
         <div><h1>{["Tổng quan","Giao dịch","Tranh chấp"][tab]}</h1>
-          <small>{rooms ? "Cập nhật lúc " + updated : offline ? "Dữ liệu tạm ẩn" : "Đang tải…"}</small>
+          <small role="status">{rooms ? "Cập nhật lúc " + updated : offline ? "Dữ liệu tạm ẩn" : "Đang tải…"}</small>
         </div>
         <button onClick={() => void load()}>Tải lại danh sách</button>
       </header>
@@ -150,11 +150,11 @@ function Workspace({ initial }: { initial: number }) {
               <option value="">Mọi trạng thái</option><option value="active">Đang hoạt động</option>
               {Object.entries(ROOM_STATUS_META).map(([key,meta]) => <option key={key} value={key}>{meta.label}</option>)}
             </select>}
-            {query && <button onClick={() => {search(""); paginate(0);}}>Xóa tìm kiếm</button>}
+            {(query || status) && <button onClick={() => {search(""); filter(""); paginate(0);}}>{status ? "Xóa bộ lọc" : "Xóa tìm kiếm"}</button>}
           </div>}
           <small>Chỉ quan sát · Mỗi lượt vào phòng đều được ghi nhật ký.</small>
           {!rows.length && <p>{query || status ? "Không có phòng phù hợp." : tab===2 ? "Hiện không có tranh chấp." : "Chưa có phòng."}</p>}
-          {rows.map(r => <div className={s.entry} key={r.roomId}>
+          {rows.map(r => <div className={s.entry} key={r.roomId} data-priority={r.status==="DISPUTED"}>
             <div><strong>{r.title || "Phòng giao dịch"}</strong>
               <small>{r.code ?? "Mã đã thu hồi"} · {r.invitedAt ? "Mời lúc "+stamp(r.invitedAt) : "Tạo lúc "+stamp(r.createdAt)}</small>
               <small>{r.roomId}</small></div>

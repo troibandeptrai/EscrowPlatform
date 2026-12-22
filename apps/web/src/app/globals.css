@@ -726,3 +726,20 @@ button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
   .bank-selector__menu { max-height: min(280px, 45vh); }
   .bank-selector__option { padding: 9px 8px; }
 }
+
+/* Seller accents are scoped to the current room. */
+[data-room-role="SELLER"] {
+  --room-accent: #a33146;
+  --room-deep: #681c30;
+  --room-ink: #842338;
+  --room-soft: #fbe2e6;
+  --room-pale: #fff5f6;
+  --room-light: #ffe1e4;
+  --room-ring: #c95870;
+  --green: var(--room-accent);
+  --green-strong: var(--room-deep);
+  --green-soft: var(--room-soft);
+  --green-pale: var(--room-pale);
+}
+[data-room-role="SELLER"] .page-breadcrumb {color:var(--room-ink)}
+[data-room-role="SELLER"] :focus-visible {outline-color:var(--room-ring)}

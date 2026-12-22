@@ -6,7 +6,7 @@
   align-items: center;
   gap: 18px;
   padding: 16px;
-  background: #eff8f4;
+  background: var(--room-pale, #eff8f4);
   border-radius: 14px;
 }
 .preview > div:last-child { flex: 1 1 145px; }
@@ -16,12 +16,12 @@
   place-items: center;
   width: 120px;
   aspect-ratio: 1;
-  border: 2px dashed #65998a;
+  border: 2px dashed var(--room-ring, #65998a);
   border-radius: 12px;
   background: repeating-linear-gradient(135deg,#fff 0 6px,#e2eee8 6px 9px);
 }
 .frame span {
-  background: #155a48;
+  background: var(--room-accent, #155a48);
   color: white;
   padding: 4px 10px;
   font-size: 13px;
@@ -37,4 +37,4 @@
   border-bottom: 1px solid #dfebe6;
 }
 .amounts dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
-.total { color: #115943; font-size: 1.1rem; font-weight: 700; }
+.total { color: var(--room-ink, #115943); font-size: 1.1rem; font-weight: 700; }
