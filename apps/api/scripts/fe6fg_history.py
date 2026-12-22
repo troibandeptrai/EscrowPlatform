@@ -31,6 +31,7 @@ def journey(buyer, seller, root):
     button(seller, "Rút yêu cầu tranh chấp").click()
     button(buyer, "Đề nghị hoàn tất").click()
     button(seller, "Đồng ý hoàn tất").click()
+    expect(seller.get_by_text("Chờ xử lý thanh toán",exact=True)).to_be_visible()
     stamps = []
     for page, role in [(buyer, "BUYER"), (seller, "SELLER")]:
         summary = page.get_by_role("region", name="Kết quả phòng")

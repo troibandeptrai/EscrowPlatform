@@ -4,7 +4,7 @@ import { useState } from "react";
 import { isTerminalRoomStatus } from "@/domain/rules";
 import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { RoomActivity } from "./RoomActivity";
-import { PreviewFinish } from "./PreviewFinish";
+import { PreviewFinish, PreviewReceipt } from "./PreviewFinish";
 import { ResolutionPanel } from "./ResolutionPanel";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
@@ -102,6 +102,9 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
             !room.joinCodeClaimedAt && room.participants.length === 1 && (
               <InviteCode key={room.roomId} code={room.roomCode} />
             )}
+          {ROOM_PREVIEW && ((room.status === "COMPLETED" && currentRole === "SELLER") || (room.status === "CANCELLED" && currentRole === "BUYER")) && (
+            <PreviewReceipt key={room.roomId} roomId={room.roomId} refund={room.status === "CANCELLED"} />
+          )}
           <RoomOverview room={room} />
           {room.joinCodeClaimedAt && !room.codeReleasedAt && (
             <p className="notice" role="status">Mã mời đã dùng. Phòng đã đủ hai thành viên.</p>

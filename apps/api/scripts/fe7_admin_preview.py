@@ -63,7 +63,7 @@ with sync_playwright() as p:
   expect(page.get_by_text("Không có dữ liệu trong kỳ.")).to_be_visible()
   btn("Cả tuần mẫu").click()
   expect(page.locator("details")).to_have_count(19)
-  open_report("Hồ sơ")
+  open_report("Phòng chờ thanh toán")
   page.get_by_label("Tìm trong báo cáo").fill("DEMO-003")
   expect(page.locator("details")).to_have_count(1)
   page.locator("summary").click()

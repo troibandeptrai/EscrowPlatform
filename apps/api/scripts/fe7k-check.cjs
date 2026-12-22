@@ -29,5 +29,13 @@ module.exports = async({api,cookies,ready,room})=>{
  assert.equal(records.length,1)
  assert.equal(records[0].sample,'DEMO')
  assert.equal(records[0].id,room)
+ const mark=(i,id)=>fetch(path+'results',{method:'POST',headers:{cookie:'escrow_session='+cookies[i],origin,'x-demo-room':id}})
+ assert.equal((await state()).reviewed,false)
+ assert.equal((await mark(0,room)).status,403)
+ assert.equal((await mark(2,'unknown')).status,404)
+ for(let i=0;i<2;i++) assert.equal((await mark(2,room)).status,204)
+ assert.equal((await state()).reviewed,true)
+ assert.equal((await state()).status,'CANCELLED')
+ assert.equal((await (await results(2)).json())[0].reviewed,true)
  console.log('PASS FE7K requests from both sides, withdrawal, stale and duplicate actions, admin guard, buyer profile')
 };

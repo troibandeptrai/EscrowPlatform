@@ -43,6 +43,7 @@ def verify(buyer, seller, root, locked, paid_path):
     click(seller,"Rút đề nghị")
     click(buyer,"Yêu cầu hủy giao dịch")
     click(seller,"Đồng ý hủy giao dịch")
+    expect(buyer.get_by_text("Chờ xử lý hoàn tiền",exact=True)).to_be_visible()
     for page in pages:
         expect(page.get_by_role("heading", name="Đã hủy", exact=True)).to_be_visible()
         page.goto(root + paid_path)

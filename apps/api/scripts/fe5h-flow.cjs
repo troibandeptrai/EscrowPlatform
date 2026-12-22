@@ -20,15 +20,18 @@ module.exports = async function install(app, connectionString, mainPreview = fal
   const seeded = new Set();
   const fixtures = new Set();
   const live = app.get(require("../dist/rooms/room-live.service").RoomLiveService);
+  const reviewed = new Set(); // Ephemeral UI marks only, discarded with this demo.
   if (mainPreview) {
-    app.getHttpAdapter().getInstance().get("/api/v1/preview/results", async (req,res)=>{
+    app.getHttpAdapter().getInstance().all("/api/v1/preview/results", async (req,res)=>{
+      if (!["GET","POST"].includes(req.method)) return res.sendStatus(405);
+      if (req.method === "POST" && req.headers.origin !== process.env.FRONTEND_ORIGIN) return res.sendStatus(403);
       res.set("Cache-Control","private, no-store");
       const token = req.cookies.escrow_session;
       if (!token) return res.sendStatus(401);
       try {
         const result = await pool.query(`SELECT a.id, COALESCE((
           SELECT json_agg(json_build_object('id','room_'||d.room_id,'choice',d.choice,
-            'sample',d.sample,'title',r.terms->>'title') ORDER BY t.posted_at DESC)
+            'amount',r.amount::text,'sample',d.sample,'title',r.terms->>'title') ORDER BY t.posted_at DESC)
           FROM demo_steps d JOIN rooms r ON r.id=d.room_id
           JOIN room_timeline t USING(room_id,seq)
           WHERE d.sample IS NOT NULL AND NOT EXISTS
@@ -37,7 +40,14 @@ module.exports = async function install(app, connectionString, mainPreview = fal
         WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND a.access_level='ADMIN'`,
           [createHash("sha256").update(token).digest("hex")]);
         if (!result.rowCount) return res.sendStatus(403);
-        res.json(result.rows[0].items);
+        const items = result.rows[0].items;
+        if (req.method === "POST") {
+          const id = req.headers["x-demo-room"];
+          if (!items.some(item => item.id === id)) return res.sendStatus(404);
+          reviewed.add(id);
+          return res.sendStatus(204);
+        }
+        res.json(items.map(item => ({...item, reviewed: reviewed.has(item.id)})));
       } catch {res.sendStatus(500);}
     });
   }
@@ -63,7 +73,7 @@ module.exports = async function install(app, connectionString, mainPreview = fal
         };
         const {
           rows: [r],
-        } = await client.query("SELECT status FROM rooms WHERE id=$1 FOR UPDATE", [room]);
+        } = await client.query("SELECT status, EXISTS(SELECT 1 FROM demo_steps WHERE room_id=$1 AND sample IS NOT NULL) AS resolved FROM rooms WHERE id=$1 FOR UPDATE", [room]);
         const {
           rows: [member],
         } = await client.query(
@@ -85,7 +95,7 @@ module.exports = async function install(app, connectionString, mainPreview = fal
         );
         if (!writing) {
           await client.query("COMMIT");
-          return res.json({ status: r.status, version: latest.seq, proposer: latest.proposer, choice: latest.choice });
+          return res.json({ ...(mainPreview && r.resolved ? {reviewed: reviewed.has(req.params.id)} : {}), status: r.status, version: latest.seq, proposer: latest.proposer, choice: latest.choice });
         }
         if (String(latest.seq) !== req.headers["x-demo-version"]) return await fail(409);
         const { rows: accepted } = await client.query(

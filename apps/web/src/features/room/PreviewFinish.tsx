@@ -80,3 +80,34 @@ export function PreviewFinish({ roomId, role }: { roomId: string; role: Particip
     </div>
   </section>;
 }
+
+export function PreviewReceipt({roomId, refund}: {roomId:string; refund:boolean}) {
+  const [done,setDone] = useState<boolean>();
+  const [error,setError] = useState(false);
+  useEffect(()=>{
+    let active=true;
+    let timer:number;
+    async function load(){
+      try {
+        const result = await apiClient.request<{reviewed?:boolean}>("/preview/finish/"+encodeURIComponent(roomId),{signal:AbortSignal.timeout(5000)});
+        if(!active) return;
+        setError(false);
+        setDone(result.reviewed);
+        if(result.reviewed!==false) return;
+      } catch {
+        if(!active) return;
+        setError(true);
+      }
+      timer=window.setTimeout(load,3000);
+    }
+    void load();
+    return ()=>{active=false; window.clearTimeout(timer);};
+  },[roomId]);
+  if(error) return <p role="status">Chưa tải được trạng thái xử lý mẫu.</p>;
+  if(done===undefined) return null;
+  return <section role="status" className="notice notice--info">
+    <div><strong>{done?"Đã xử lý mẫu":refund?"Chờ xử lý hoàn tiền":"Chờ xử lý thanh toán"}</strong>
+      <p>{refund?"Hai bên đã đồng ý hủy phòng.":"Hai bên đã xác nhận hoàn tất phòng."} {done?"Quản trị viên đã đánh dấu trong phiên thử.":"Đang chờ quản trị viên xác nhận trong phiên thử."} Không có chuyển tiền thật.</p>
+    </div>
+  </section>;
+}

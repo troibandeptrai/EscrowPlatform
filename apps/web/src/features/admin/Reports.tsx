@@ -5,7 +5,7 @@ import finance from "../../../public/admin-demo/finance.js";
 import { days, rooms, events, services } from "./reportSamples";
 import s from "./AdminConsole.module.css";
 
-export const reportTabs = ["Dòng tiền", "Hồ sơ", "Lưu lượng", "Security / SOC", "Nhật ký", "System Health"] as const;
+export const reportTabs = ["Dòng tiền", "Phòng chờ thanh toán", "Lưu lượng", "Security / SOC", "Nhật ký", "System Health"] as const;
 const number = (n:number) => n.toLocaleString("vi-VN");
 const money = (n:number|null) => n == null ? "—" : number(n)+" ₫";
 const fold = (v:string) => v.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("đ","d").trim();
@@ -89,8 +89,22 @@ function CashFlow() {
   </>;
 }
 
-type SampleResult = {id:string; title:string; choice:"REFUND"|"FINISH"; sample:"DEMO"|"DEMO2"};
+type SampleResult = {reviewed:boolean; amount:string; id:string; title:string; choice:"REFUND"|"FINISH"; sample:"DEMO"|"DEMO2"};
 function RoomResults() {
+  const [query,search] = useState("");
+  const [filter,choose] = useState("ALL");
+  const [busyId,mark] = useState("");
+  const [problem,warn] = useState("");
+  const [revision,reload] = useState(0);
+  async function review(id:string) {
+    mark(id);
+    warn("");
+    try {
+      await apiClient.request("/preview/results", {method:"POST", headers:{"X-Demo-Room":id}, signal:AbortSignal.timeout(6000)});
+      reload(n=>n+1);
+    } catch { warn("Chưa xác nhận được thao tác. Kiểm tra lại trạng thái phòng."); }
+    finally { mark(""); }
+  }
   const [rows,update] = useState<SampleResult[]>();
   const [failed,setFailed] = useState(false);
   useEffect(()=>{
@@ -107,17 +121,44 @@ function RoomResults() {
     void load();
     const timer=setInterval(load,3000);
     return ()=>{active=false;clearInterval(timer);};
-  },[]);
-  return <section className={s.panel}>
-    <h2>Kết quả từ phòng thử nghiệm</h2>
+  },[revision]);
+  const list = rows ?? [];
+  const pending = list.filter(r=>!r.reviewed);
+  const visible = list.filter(r=>fold(r.title+" "+r.id).includes(fold(query)) &&
+    (filter==="ALL" || (filter==="DONE" ? r.reviewed : !r.reviewed && r.choice===filter)));
+  return <>
+    <Metrics items={[["Chờ trả người bán",String(pending.filter(r=>r.choice==="FINISH").length)],
+      ["Chờ hoàn người mua",String(pending.filter(r=>r.choice==="REFUND").length)],
+      ["Đã xử lý",String(list.length-pending.length)]]}/>
+    <div className={s.filters}>
+      <label>Tìm phòng<input placeholder="Tên hoặc mã phòng" value={query} onChange={e=>search(e.target.value)}/></label>
+      <label>Hiển thị<select value={filter} onChange={e=>choose(e.target.value)}>
+        <option value="ALL">Tất cả phòng</option><option value="FINISH">Chờ thanh toán</option>
+        <option value="REFUND">Chờ hoàn tiền</option><option value="DONE">Đã xử lý</option>
+      </select></label>
+    </div>
+    {problem && <p role="alert">{problem}</p>}
     {!rows ? <p role="status">{failed?"Không tải được kết quả phòng.":"Đang tải…"}</p> :
-      !rows.length ? <p>Chưa có kết quả được hai bên xác nhận.</p> :
-      rows.map(r=><div className={s.entry} key={r.id}><div>
-        <strong>{r.title}</strong><small>{r.id}</small>
-        <p>{r.choice==="REFUND"?"Đã hủy · Hoàn cho người mua":"Hoàn tất · Người bán nhận"}</p>
-        <strong>{r.sample==="DEMO2"?"Demo B · 0000000002 · DU LIEU MAU B":"Demo · 0000000000 · DU LIEU MAU"}</strong>
-      </div><span className={s.state}>Mô phỏng</span></div>)}
-  </section>;
+      !visible.length ? <p>{list.length?"Không có phòng phù hợp.":"Chưa có kết quả được hai bên xác nhận."}</p> :
+      <div className={s.queue}>{visible.sort((a,b)=>Number(a.reviewed)-Number(b.reviewed)).map(r=>{
+        const refund=r.choice==="REFUND";
+        return <details key={r.id} data-demo-card="" className={s.tile}>
+          <summary>
+            <span className={s.row}><b>{refund?"Hoàn tiền":"Thanh toán"}</b>
+              <span className={r.reviewed?s.state:s.warn}>{r.reviewed?"✓ Đã xử lý":"Chờ xử lý"}</span></span>
+            <strong>{r.title}</strong>
+            <small>{r.id}</small>
+            <span className={s.row}>{refund?"Người mua":"Người bán"}<b>{money(Number(r.amount))}</b></span>
+          </summary>
+          <div>
+            <small>{refund?"Hai bên đã đồng ý hủy":"Hai bên đã đồng ý hoàn tất"} · Giá trị phòng mẫu</small>
+            <p>{refund?"Người mua nhận hoàn":"Người bán nhận thanh toán"}</p>
+            <b>{r.sample==="DEMO2"?"Demo B · 0000000002 · DU LIEU MAU B":"Demo · 0000000000 · DU LIEU MAU"}</b>
+            {!r.reviewed && <button disabled={!!busyId} onClick={()=>void review(r.id)}>✓ Đánh dấu đã xử lý mẫu</button>}
+          </div>
+        </details>;
+      })}</div>}
+  </>;
 }
 
 export function Reports({name}:{name:typeof reportTabs[number]}) {
@@ -126,10 +167,10 @@ export function Reports({name}:{name:typeof reportTabs[number]}) {
   const soc = name==="Security / SOC";
   const total = (k:typeof metric)=>number(days.reduce((sum,d)=>sum+d[k],0));
   return <>
-    <header><h1>{name}</h1><p className={s.notice}>Dữ liệu mô phỏng · {name==="Dòng tiền" || name==="Lưu lượng"?"12–18":"18"}/12/2026 · Chỉ xem</p></header>
+    <header><h1>{name}</h1><p className={s.notice}>Dữ liệu mô phỏng · {ROOM_PREVIEW && name==="Phòng chờ thanh toán" ? "Dấu tích chỉ cập nhật phiên thử, không chuyển tiền." : <>{name==="Dòng tiền" || name==="Lưu lượng"?"12–18":"18"}/12/2026 · Chỉ xem</>}</p></header>
     {name==="Dòng tiền" && <CashFlow/>}
-    {name==="Hồ sơ" && ROOM_PREVIEW && <RoomResults/>}
-    {name==="Hồ sơ" && <Directory title="Hồ sơ minh họa cố định" rows={rooms.map(r=>({
+    {name==="Phòng chờ thanh toán" && ROOM_PREVIEW && <RoomResults/>}
+    {name==="Phòng chờ thanh toán" && !ROOM_PREVIEW && <Directory title="Ví dụ cố định" rows={rooms.map(r=>({
       id:r.id,title:r.kind,meta:r.time,group:r.state,detail:"Giá trị mẫu "+money(r.amount),warn:r.state==="Cần xem xét"
     }))}/>}
     {name==="Lưu lượng" && <>
