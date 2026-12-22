@@ -13,6 +13,7 @@ import { Icon } from "@/components/ui/Icon";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { formatMoney } from "@/lib/format";
 import { estimatePrototypeFee } from "@/domain/policies/fee-policy";
+import { SampleProfile } from "../bank/SampleProfile";
 import { BankDestinationFields } from "@/features/bank/BankDestinationFields";
 
 export function CreateRoomWizard() {
@@ -329,7 +330,8 @@ export function CreateRoomWizard() {
                     />
                   </div>
 
-                  {ROOM_PREVIEW && <p className="notice">Số điện thoại và tài khoản là dữ liệu mẫu. Dùng tên giả để thử tạo phòng.</p>}
+                  {ROOM_PREVIEW && <SampleProfile buyer={role==="BUYER"} code={bankValues.bankCode} change={setBankValues}/>}
+                {ROOM_PREVIEW && <p className="notice">Số điện thoại và tài khoản là dữ liệu mẫu. Dùng tên giả để thử tạo phòng.</p>}
                   {appMode === "api" && !ROOM_PREVIEW && (
                     <div className="stack">
                       <div>

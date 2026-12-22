@@ -34,14 +34,14 @@
   background: transparent;
 }
 .switcher button:hover {
-  background: #e8f4ee;
+  background: var(--room-soft, #e8f4ee);
 }
 .switcher button[aria-pressed="true"] {
-  background: #165c49;
+  background: var(--room-accent, #165c49);
   color: white;
 }
 .switcher button:focus-visible {
-  outline: 3px solid #419982;
+  outline: 3px solid var(--room-ring, #419982);
   outline-offset: 1px;
 }
 .panel {
@@ -74,7 +74,7 @@
   justify-content: space-between;
   gap: 6px;
   padding: 12px 16px;
-  background: #edf6f1;
+  background: var(--room-pale, #edf6f1);
   border-radius: 12px;
 }
 .progress span {
@@ -84,14 +84,14 @@
 .finish {
   padding: 22px;
   border-radius: 18px;
-  background: #103d36;
+  background: var(--room-deep, #103d36);
   color: #fff;
   overflow-wrap: anywhere;
 }
 .finish small {
   font-weight: 700;
   letter-spacing: 0.1em;
-  color: #b5ebd7;
+  color: var(--room-light, #b5ebd7);
 }
 .finish h2 {
   margin: 8px 0;
@@ -100,7 +100,7 @@
 }
 .finish p {
   margin: 4px 0;
-  color: #e2f3ee;
+  color: var(--room-light, #e2f3ee);
   font-size: 14px;
 }
 .finish button,
@@ -109,8 +109,8 @@
   font: 600 14px system-ui;
   border: 0;
   border-radius: 10px;
-  background: #def5eb;
-  color: #11543f;
+  background: var(--room-soft, #def5eb);
+  color: var(--room-ink, #11543f);
   padding: 12px;
 }
 .finish button {
@@ -119,7 +119,7 @@
 .value {
   display: grid;
   gap: 4px;
-  background: #f1f7f4;
+  background: var(--room-pale, #f1f7f4);
   padding: 15px;
   border-radius: 14px;
   margin: 14px 0;
@@ -132,7 +132,7 @@
   border-radius: 16px;
   padding: 2px 6px;
   color: white;
-  background: #18624c;
+  background: var(--room-accent, #18624c);
   margin-left: 4px;
   font-size: 11px;
 }
@@ -155,7 +155,7 @@
 }
 .timing dt {
   font-size: 13px;
-  color: #c5ebd8;
+  color: var(--room-light, #c5ebd8);
 }
 .timing dd {
   margin: 3px 0 0;
@@ -165,8 +165,8 @@
 
 .gate {
   padding: 14px 18px;
-  background: #eff7f3;
-  border-left: 3px solid #246b55;
+  background: var(--room-pale, #eff7f3);
+  border-left: 3px solid var(--room-accent, #246b55);
   border-radius: 10px;
 }
 .gate p { margin: 4px 0 0; font-size: 14px; }

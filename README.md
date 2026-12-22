@@ -4,6 +4,8 @@ A web-first transaction coordination platform. The current project baseline is d
 
 ## Current status · 2026-12-21
 
+- [FE-7K room cancellation and synthetic profiles](docs/engineering/FE7K_ROOM_PREVIEW.md)
+
 - [FE-7 phase 1 handoff (Vietnamese)](docs/engineering/FE7_ADMIN_CORE_2026-12-21.md) — integrated admin overview, room filters and read-only observation.
 - [Updated roadmap FE-7 through FE-14 (Vietnamese)](docs/engineering/ROADMAP_FE7_FE14_2026-12-21.md) — adds the main-web completion milestone and renumbers the remaining work.
 
@@ -33,4 +35,4 @@ See [`docs/g0/`](docs/g0/) for the approved G0 baseline:
 
 ## Next step
 
-Complete FE-7 phase 2 in the development environment. Follow the updated roadmap, keeping simulated financial features explicitly labeled. The repository contains no verified live-money integration.
+Verify [FE-7 phase 2](docs/engineering/FE7_PHASE2_2026-12-21.md) on Windows. Follow the updated roadmap, keeping simulated financial features explicitly labeled. The repository contains no verified live-money integration.

@@ -26,7 +26,7 @@
   background: #fff;
 }
 .amount {
-  background: linear-gradient(115deg, #103d36, #19604d);
+  background: linear-gradient(115deg, var(--room-deep, #103d36), var(--room-accent, #19604d));
   color: #fff;
   border: 0;
 }
@@ -35,7 +35,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px;
-  color: #c5ebd8;
+  color: var(--room-light, #c5ebd8);
   font-size: 13px;
 }
 .amount div span:first-child {
@@ -47,7 +47,7 @@
   font-size: 20px;
 }
 .amount small {
-  color: #c5ebd8;
+  color: var(--room-light, #c5ebd8);
 }
 .amount strong {
   display: block;
@@ -64,8 +64,8 @@
   padding: 4px 10px;
   font-weight: 650;
   border-radius: 8px;
-  background: #e6f6ed;
-  color: #12604a;
+  background: var(--room-soft, #e6f6ed);
+  color: var(--room-ink, #12604a);
 }
 .pause {
   color: #943531;
@@ -105,15 +105,15 @@
 }
 .card li[data-done="true"] span,
 .member b {
-  color: #16624d;
+  color: var(--room-ink, #16624d);
   background: #ddf4e9;
 }
 .card li[aria-current] {
-  color: #134f40;
+  color: var(--room-ink, #134f40);
   font-weight: 700;
 }
 .card li[aria-current] span {
-  background: #17664f;
+  background: var(--room-accent, #17664f);
   color: white;
 }
 .card li small {
@@ -141,7 +141,7 @@
   cursor: pointer;
   font-weight: 600;
   padding-top: 14px;
-  color: #195b49;
+  color: var(--room-ink, #195b49);
 }
 @media (max-width: 760px) {
   .summary {

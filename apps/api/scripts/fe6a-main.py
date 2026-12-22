@@ -45,6 +45,12 @@ with sync_playwright() as p:
     creator, guest = entry(browser, root, data["api"], errors)
     buyer = participant(0, 1280)
     seller = participant(1, 375)
+    for page, role, accent in [(buyer,"BUYER","#1e5942"),(seller,"SELLER","#a33146")]:
+        surface = page.locator('[data-room-role="'+role+'"]')
+        expect(surface).to_be_visible()
+        assert surface.evaluate("el=>getComputedStyle(el).getPropertyValue('--green').trim()")==accent
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    print("PASS FE7 buyer green and seller red", flush=True)
     from fe6c_preview import verify
     verify(buyer, seller, root, data["locked"], room)
     terminal_cases(seller, root, room)
@@ -53,6 +59,16 @@ with sync_playwright() as p:
     admin = session(2, 1100)
     admin.locator('a[href="/admin"]').click()
     expect(admin.get_by_text("Phòng mới tạo", exact=True)).to_be_visible()
+    assert buyer.context.request.get(data["api"]+"/api/v1/preview/results").status==403
+    admin.get_by_role("button", name="Phòng chờ thanh toán", exact=True).click()
+    expect(admin.locator("[data-demo-card]").first).to_be_visible()
+    for card in admin.locator("[data-demo-card] summary").all(): card.click()
+    expect(admin.get_by_text("Demo B · 0000000002 · DU LIEU MAU B",exact=True)).to_be_visible()
+    expect(admin.get_by_text("Demo · 0000000000 · DU LIEU MAU",exact=True)).to_be_visible()
+    admin.locator("[data-demo-card]").filter(has_text="Hoàn tiền").get_by_role("button",name="Đánh dấu đã xử lý mẫu").click()
+    expect(admin.get_by_text("✓ Đã xử lý", exact=True)).to_be_visible()
+    print("PASS FE7K buyer cancellation, seller completion, sample profiles and admin gate",flush=True)
+    admin.get_by_role("button", name="Tổng quan").click()
     admin.get_by_role("button", name="Đã hoàn tất").click()
     expect(admin.get_by_label("Trạng thái phòng")).to_have_value("COMPLETED")
     expect(admin.get_by_role("button", name="Vào quan sát").first).to_be_visible()

@@ -262,7 +262,7 @@ export function Room({ room, exit }: { room: Invitation; exit: (message: string)
     <section className={s.desk}>
       <div className={s.box}>
         <div className={s.row}>
-          <h2>Quan sát · {room.code ?? room.title}</h2>
+          <h2>Quan sát · {detail ? (detail.info.code === "Mã đã thu hồi" ? detail.info.title : detail.info.code) : "Đang xác minh"}</h2>
           <button disabled={busy} onClick={() => act("LEAVE")}>
             Rời phòng
           </button>

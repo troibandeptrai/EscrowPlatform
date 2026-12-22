@@ -31,6 +31,7 @@ def journey(buyer, seller, root):
     button(seller, "Rút yêu cầu tranh chấp").click()
     button(buyer, "Đề nghị hoàn tất").click()
     button(seller, "Đồng ý hoàn tất").click()
+    expect(seller.get_by_text("Chờ xử lý thanh toán",exact=True)).to_be_visible()
     stamps = []
     for page, role in [(buyer, "BUYER"), (seller, "SELLER")]:
         summary = page.get_by_role("region", name="Kết quả phòng")
@@ -73,6 +74,9 @@ def terminal_cases(page, root, paid_path):
         filters = archive(page, root)
         filters.get_by_label("Kết quả").select_option(value)
         card = page.locator("a.transaction-card")
+        if value == "CANCELLED":
+            expect(card).to_have_count(2)
+            card = card.first
         expect(card).to_have_count(1)
         expect(card).to_contain_text(label)
         stamp = card.locator("time").get_attribute("datetime")
