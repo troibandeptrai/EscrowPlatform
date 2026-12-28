@@ -80,6 +80,8 @@ with sync_playwright() as pw:
             json=dict(principalId="test", accessLevel=role)))
         page.route("**/api/v1/observer/disputes/all", directory)
         page.route("**/api/v1/health", lambda r: r.fulfill(json={"status":"ok"}))
+        for asset in ("dashboard.js", "finance.js", "finance-view.js", "dashboard.css"):
+            assert page.request.get(url + "/admin-demo/" + asset).status == 404
         page.goto(url + "/admin-demo/index.html")
         expect(page).to_have_url(url + "/admin")
         expect(page.get_by_text("Phiên hiện tại không có quyền quan sát.")).to_be_visible()
@@ -94,9 +96,9 @@ with sync_playwright() as pw:
         expect(page.get_by_text("Không tải được danh sách.", exact=False)).to_be_visible()
         expect(page.get_by_text("Phòng từ API")).to_have_count(0)
         page.get_by_role("button", name="Phòng chờ thanh toán", exact=True).click()
-        expect(page.locator("details").filter(has_text="DEMO-")).to_have_count(6)
-        page.get_by_label("Tìm trong báo cáo").fill("nguoi mua")
-        expect(page.locator("details").filter(has_text="DEMO-")).to_have_count(3)
+        expect(page.get_by_text("Chưa kết nối danh sách phòng chờ thanh toán.")).to_be_visible()
+        expect(page.locator("[data-demo-card]")).to_have_count(0)
+        expect(page.get_by_text("DEMO-", exact=False)).to_have_count(0)
         expect(page.get_by_text("Đánh dấu đã xử lý mẫu", exact=False)).to_have_count(0)
         page.get_by_role("button", name="Dòng tiền", exact=True).click()
         expect(page.get_by_text("Chưa có nguồn báo cáo dòng tiền cho phiên này.")).to_be_visible()

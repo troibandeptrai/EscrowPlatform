@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1] / "apps" / "web" / "public" / "admin-demo"
+ROOT = Path(__file__).resolve().parents[1] / "apps" / "web" / "test-fixtures" / "admin-demo"
 
 
 class SilentHandler(SimpleHTTPRequestHandler):

@@ -2,7 +2,7 @@ import { matchesRoom } from "../home/RoomStart";
 import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { apiClient } from "@/infrastructure/http/api-client";
 import { useEffect, useState } from "react";
-import finance from "../../../public/admin-demo/finance.js";
+import finance from "../../../test-fixtures/admin-demo/finance.js";
 import { days, rooms, events, services } from "./reportSamples";
 import s from "./AdminConsole.module.css";
 

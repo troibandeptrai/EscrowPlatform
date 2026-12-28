@@ -14,8 +14,8 @@ import { ApiError } from "@/infrastructure/http/api-client";
 import { roomCodeApi } from "@/infrastructure/http/room-code-api";
 import type { ApiRoomCodePreview } from "@/infrastructure/http/room-code-api";
 import type { ParticipantRole } from "@/domain/models";
-import { ROOM_PREVIEW, ROOM_SAMPLE } from "@/lib/app-runtime";
-import { SampleProfile } from "../bank/SampleProfile";
+import { ROOM_PREVIEW } from "@/lib/app-runtime";
+import { SampleProfile, ROOM_SAMPLE } from "lowpay-preview";
 import { BankDestinationFields } from "@/features/bank/BankDestinationFields";
 
 function formatRole(role: ParticipantRole): string {
@@ -34,7 +34,7 @@ export function ApiJoinRoomPanel() {
   const [phoneNumber, setPhoneNumber] = useState(ROOM_PREVIEW ? "0000000002" : "");
   const [phoneShareConsent, setPhoneShareConsent] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const [bankValues, setBankValues] = useState(ROOM_PREVIEW ? ROOM_SAMPLE : {
+  const [bankValues, setBankValues] = useState(process.env.NODE_ENV === "development" && ROOM_PREVIEW ? ROOM_SAMPLE : {
     bankCode: "",
     bankName: "",
     accountNumber: "",
@@ -156,7 +156,7 @@ export function ApiJoinRoomPanel() {
     setPhoneNumber(ROOM_PREVIEW ? "0000000002" : "");
     setPhoneShareConsent(false);
     setTermsAccepted(false);
-    setBankValues(ROOM_PREVIEW ? ROOM_SAMPLE : { bankCode: "", bankName: "", accountNumber: "", accountHolderName: "" });
+    setBankValues(process.env.NODE_ENV === "development" && ROOM_PREVIEW ? ROOM_SAMPLE : { bankCode: "", bankName: "", accountNumber: "", accountHolderName: "" });
   };
 
   const joiningRole = preview?.joiningRole ?? null;
@@ -360,7 +360,7 @@ export function ApiJoinRoomPanel() {
                   required
                 />
 
-                {ROOM_PREVIEW && <SampleProfile buyer={joiningRole==="BUYER"} code={bankValues.bankCode} change={setBankValues}/>}
+                {process.env.NODE_ENV === "development" && ROOM_PREVIEW && <SampleProfile buyer={joiningRole==="BUYER"} code={bankValues.bankCode} change={setBankValues}/>}
                 {ROOM_PREVIEW ? <p className="notice">Số điện thoại và tài khoản là dữ liệu mẫu. Chỉ nhập tên giả.</p> : (
                 <div className="stack">
                   <div>

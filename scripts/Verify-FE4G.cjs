@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-const f=require('../apps/web/public/admin-demo/finance.js');
+const f=require('../apps/web/test-fixtures/admin-demo/finance.js');
 const week=f.report('2026-12-12','2026-12-18');
 assert.deepEqual([week.start,week.incoming,week.outgoing,week.end],[100000000,124500000,86300000,138200000]);
 assert.deepEqual([week.extra,week.short,week.net,week.issues],[100000,100000,0,5]);

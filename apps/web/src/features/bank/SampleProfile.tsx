@@ -1,4 +1,4 @@
-import { ROOM_SAMPLE } from "@/lib/app-runtime";
+import { ROOM_SAMPLE } from "@/lib/preview-data";
 
 export function SampleProfile({buyer,code,change}:{
   buyer:boolean; code:string; change:(value:typeof ROOM_SAMPLE)=>void;

@@ -12,9 +12,10 @@ import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { ServiceHealth } from "./ServiceHealth";
 import dynamic from "next/dynamic";
 
-const PreviewReports = dynamic(() => import("./Reports").then(module => module.Reports));
+const PreviewReports = process.env.NODE_ENV === "development" ? dynamic(() => import("lowpay-preview").then(module => module.Reports)) : null;
 const reportTabs = ["Dòng tiền", "Phòng chờ thanh toán", "Lưu lượng", "Security / SOC", "Nhật ký", "System Health"] as const;
 const unavailable = {
+  "Phòng chờ thanh toán": "Chưa kết nối danh sách phòng chờ thanh toán.",
   "Dòng tiền": "Chưa có nguồn báo cáo dòng tiền cho phiên này.",
   "Lưu lượng": "Chưa có dữ liệu lượt truy cập từ máy chủ.",
   "Security / SOC": "Chưa kết nối nguồn cảnh báo bảo mật.",
@@ -142,7 +143,7 @@ function Workspace({ initial }: { initial: number }) {
       <Link href="/">← Trang chủ</Link>
     </nav>
     <div className={s.main}>
-      {tab >= 3 ? (ROOM_PREVIEW || section === "Phòng chờ thanh toán") ? <PreviewReports key={tab} name={section}/> : <>
+      {tab >= 3 ? (ROOM_PREVIEW && PreviewReports) ? <PreviewReports key={tab} name={section}/> : <>
         <header><h1>{section === "System Health" ? "Tình trạng hệ thống" : section}</h1></header>
         {section === "System Health" ? <ServiceHealth/> :
           <section className={s.panel}>

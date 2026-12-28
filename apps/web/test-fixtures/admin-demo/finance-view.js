@@ -1,5 +1,5 @@
 "use strict";
-const financeView=(()=>{
+window.financeView=(()=>{
   const f=demoFinance, byId=id=>document.getElementById(id);
   const policy="Khi hai bên đồng ý hoàn tiền, người mua nhận lại giá trị giao dịch. LowPay giữ lại phí trung gian đã thu.";
   const fmt=x=>x==null?"Chưa có":money(x);

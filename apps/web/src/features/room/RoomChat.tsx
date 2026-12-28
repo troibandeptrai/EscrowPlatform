@@ -480,7 +480,7 @@ export function RoomChat({
             {unread > 0 ? unread + " tin chưa đọc · Về cuối ↓" : "Về cuối cuộc trò chuyện ↓"}
           </button>
         )}
-        {ROOM_PREVIEW && !closed && !page?.closed && page?.preview && (
+        {process.env.NODE_ENV === "development" && ROOM_PREVIEW && !closed && !page?.closed && page?.preview && (
           <details className={styles.mail}>
             <summary>Thông báo email mẫu · {page.preview.enabled ? "Đang bật" : "Đang tắt"}</summary>
             <p>Chỉ xem trước trong phòng này. Không gửi email thật.</p>

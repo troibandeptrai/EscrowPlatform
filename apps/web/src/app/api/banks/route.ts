@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+
 const VIETQR_BANKS_URL = "https://api.vietqr.io/v3/banks";
 const BANK_CATALOGUE_REVALIDATE_SECONDS = 86_400;
 
@@ -48,9 +50,10 @@ function normalizeBankList(payload: unknown): BankCatalogueItem[] {
   return banks.sort((left, right) => left.shortName.localeCompare(right.shortName, "vi"));
 }
 
-export const revalidate = 86400;
+// Wait for an actual request before loading the catalogue.
 
 export async function GET() {
+  await connection();
   try {
     const upstream = await fetch(VIETQR_BANKS_URL, {
       headers: { Accept: "application/json" },
