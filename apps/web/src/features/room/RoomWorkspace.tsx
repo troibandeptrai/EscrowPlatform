@@ -15,8 +15,12 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
 import { ApiRoomWorkspace } from "@/features/room/ApiRoomWorkspace";
 
+import { RoomProgress } from "./RoomOverview";
+import overview from "./RoomOverview.module.css";
+
 interface RoomWorkspaceProps { roomId: string }
-type WorkspaceTab = "TIMELINE" | "TERMS" | "PAYMENT";
+
+type WorkspaceTab = "TIMELINE" | "TERMS" | "PAYMENT" | "ACTIVITY";
 type TimelineItem = { kind: "event"; sequence: number; value: RoomEvent } | { kind: "message"; sequence: number; value: ChatMessage };
 
 function roleParticipant(room: TransactionRoom, role: ParticipantRole, participants: Participant[]) {
@@ -175,10 +179,15 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
         </div>
       </div>
       {room.isDemo && <div className="notice notice--warning"><Icon name="info" size={17}/><p>Đây là phòng dữ liệu mô phỏng. Không có khoản tiền thật, QR thật hoặc lệnh chuyển tiền nào được tạo.</p></div>}
-      {room.status === "DISPUTED" && <div className="notice notice--danger"><Icon name="alert" size={17}/><p>Phòng đang có tranh chấp. Các bước hoàn tất và xử lý tài chính tự động đang tạm dừng. Quản trị viên (nếu được mời) chỉ có quyền quan sát.</p></div>}
+      {room.status === "DISPUTED" && <div className="notice notice--danger"><Icon name="alert" size={17}/><p>Phòng đang có tranh chấp. Các bước hoàn tất và xử lý tài chính tự động đang tạm dừng. Quản trị viên được cấp quyền chỉ có quyền quan sát.</p></div>}
 
       <div className="workspace-grid">
         <aside className="workspace-left">
+          <div className={overview.summary}>
+            <RoomProgress members={Number(!!buyer) + Number(!!seller)}
+              accepted={[buyer, seller].filter(p => p?.termsAcceptedVersion === room.termsVersion).length}
+              status={room.status} label={ROOM_STATUS_META[room.status].label} />
+          </div>
           <Card className="room-overview-card">
             <div className="room-code-panel">
               <div className="room-code-panel__content">
@@ -241,10 +250,19 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
         <section className="workspace-right">
           <div className="workspace-tabs" role="tablist" aria-label="Nội dung phòng giao dịch">
             <button className={`workspace-tab${tab === "TIMELINE" ? " is-active" : ""}`} role="tab" aria-selected={tab === "TIMELINE"} onClick={() => setTab("TIMELINE")}><Icon name="message" size={14}/> Trao đổi</button>
-            <button className={`workspace-tab${tab === "TERMS" ? " is-active" : ""}`} role="tab" aria-selected={tab === "TERMS"} onClick={() => setTab("TERMS")}><Icon name="file" size={14}/> Điều kiện</button>
+            <button className={`workspace-tab${tab === "TERMS" ? " is-active" : ""}`} role="tab" aria-selected={tab === "TERMS"} onClick={() => setTab("TERMS")}><Icon name="file" size={14}/> Điều khoản</button>
             <button className={`workspace-tab${tab === "PAYMENT" ? " is-active" : ""}`} role="tab" aria-selected={tab === "PAYMENT"} onClick={() => setTab("PAYMENT")}><Icon name="credit-card" size={14}/> Thanh toán</button>
+            <button className={`workspace-tab${tab === "ACTIVITY" ? " is-active" : ""}`} role="tab" aria-selected={tab === "ACTIVITY"} onClick={() => setTab("ACTIVITY")}><Icon name="activity" size={14}/> Hoạt động</button>
           </div>
 
+          {tab === "ACTIVITY" && <Card className="workspace-tab-panel">
+            <div className="panel-title"><h2>Hoạt động của phòng</h2><small>Mới nhất trước</small></div>
+            <div className="room-history">
+              {!events.length && <p>Chưa có sự kiện.</p>}
+              {[...events].sort((a,b) => b.sequence-a.sequence).map(event =>
+                <div key={event.id}><time dateTime={event.createdAt}>{formatDateTime(event.createdAt)}</time><strong>{event.message}</strong></div>)}
+            </div>
+          </Card>}
           {tab === "TIMELINE" && <Card padding="none" className="timeline-card">
             <div className="timeline-card__head"><div><h2>Trao đổi giao dịch</h2><p>Thông báo hệ thống và tin nhắn được hiển thị theo thứ tự thời gian.</p></div><Badge tone="success"><span className="live-dot"/> Timeline</Badge></div>
             <div className="timeline-body" aria-live="polite">
@@ -302,7 +320,7 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
             </div>
           </Card>}
 
-          <details className="demo-controls">
+          {process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_DEMO_TOOLS === "1" && <details className="demo-controls">
             <summary><Icon name="activity" size={14}/> Công cụ kiểm thử tiến trình (chỉ dùng trong prototype)</summary>
             <div className="demo-controls__body">
               <p>Các thao tác dưới đây giả lập hành động của bên còn lại hoặc nhà cung cấp. Chúng không gọi ngân hàng, payOS hay backend thật.</p>
@@ -313,7 +331,7 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
                 {room.status === "PAYOUT_PROCESSING" && <Button size="sm" variant="outline" onClick={() => simulatePayoutSuccess(roomId)}>Mô phỏng kết quả chi trả</Button>}
               </div>
             </div>
-          </details>
+          </details>}
         </section>
       </div>
 

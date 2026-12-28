@@ -243,7 +243,7 @@ button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 .transaction-card__unread { min-width: 18px; height: 18px; padding: 0 5px; display: inline-grid; place-items: center; border-radius: 20px; color: #fff; background: #c87657; font-size: 9px; font-weight: 800; }
 .empty-state { min-height: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 30px; border: 1px dashed #d7e0d5; border-radius: 20px; color: #849287; background: rgba(255,255,255,.65); text-align: center; }
 .empty-state strong { color: var(--ink); font-size: 14px; }
-.empty-state span { max-width: 340px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+.empty-state > span { max-width: 340px; color: var(--muted); font-size: 11px; line-height: 1.55; }
 .empty-state--compact { min-height: 140px; border: 0; background: transparent; }
 
 /* Alerts and callouts */
@@ -294,7 +294,7 @@ button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 .join-layout { display: grid; grid-template-columns: minmax(0, .85fr) minmax(370px, 1.15fr); gap: 20px; align-items: stretch; }
 .join-visual { position: relative; min-height: 430px; display: flex; flex-direction: column; justify-content: space-between; padding: 30px; overflow: hidden; border-radius: 25px; color: #fff; background: linear-gradient(145deg, #1b523c, #2e6a4b); }
 .join-visual::after { content: ""; position: absolute; width: 310px; height: 310px; right: -130px; bottom: -120px; border: 1px solid rgba(255,255,255,.18); border-radius: 50%; box-shadow: 0 0 0 28px rgba(255,255,255,.04), 0 0 0 58px rgba(255,255,255,.025); }
-.join-visual h2 { position: relative; z-index: 1; max-width: 360px; margin: 15px 0 10px; font-size: 36px; line-height: 1.04; letter-spacing: -.06em; }
+.join-visual h1 { position: relative; z-index: 1; max-width: 360px; margin: 15px 0 10px; font-size: 36px; line-height: 1.04; letter-spacing: -.06em; }
 .join-visual p { position: relative; z-index: 1; max-width: 340px; margin: 0; color: #c6ddcd; font-size: 12px; line-height: 1.7; }
 .join-visual__steps { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 11px; margin-top: 40px; }
 .join-visual__step { display: flex; align-items: center; gap: 11px; color: #e4f0e7; font-size: 11px; }
@@ -525,7 +525,7 @@ button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
   .wizard-actions { gap: 7px; }
   .wizard-actions .button { flex: 1; padding: 0 11px; }
   .join-visual { min-height: 215px; padding: 20px; }
-  .join-visual h2 { font-size: 29px; }
+  .join-visual h1 { font-size: 29px; }
   .join-visual__steps { gap: 7px; margin-top: 22px; }
   .join-form-card { padding: 20px; }
   .workspace-top { align-items: flex-start; flex-direction: column; }
@@ -743,3 +743,52 @@ button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 }
 [data-room-role="SELLER"] .page-breadcrumb {color:var(--room-ink)}
 [data-room-role="SELLER"] :focus-visible {outline-color:var(--room-ring)}
+
+.skip-main { position: fixed; left: 12px; top: 8px; z-index: 1000; transform: translateY(-150%); padding: 12px; border-radius: 10px; background: white; }
+.skip-main:focus { transform: none; }
+.app-frame :is(a, button, summary):focus-visible { outline: 3px solid #22715e; outline-offset: 3px; }
+.app-main .transaction-card[data-role="SELLER"] { --green: #a33146; --green-soft: #fff0f2; --green-pale: #fff6f7; }
+.transaction-card[data-role="SELLER"] .transaction-card__icon { background: #fff0f2; color: #a33146; }
+.transaction-card[data-role="SELLER"] .transaction-card__action { color: #a33146; }
+.transaction-card__title { min-width: 0; overflow-wrap: anywhere; }
+.app-frame .prototype-ribbon { text-align: center; line-height: 1.45; height: auto; padding-block: 7px; }
+@media (max-width: 960px) {
+  .transaction-toolbar { flex-direction: column; align-items: stretch; }
+  .transaction-toolbar .search-box { width: 100%; }
+  .transaction-toolbar .filter-tabs { flex-wrap: wrap; }
+  .transaction-toolbar .filter-tab { min-height: 42px; }
+  .app-header__tools .icon-button, .profile-trigger { min-height: 44px; }
+}
+
+.room-history { max-height: 490px; overflow: auto; }
+.room-history > div { display:grid; grid-template-columns: 155px minmax(0,1fr); gap: 12px; padding: 15px 0; border-top: 1px solid var(--line); font-size:14px; overflow-wrap:anywhere; }
+.room-history time { color: var(--ink-soft); font-size: 13px; }
+.room-pages { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:12px; padding-top:18px; font-size:14px; }
+.workspace-tabs .workspace-tab { min-height:44px; font-size:13px; justify-content:center; }
+@media(max-width:600px) {
+  .room-history > div { grid-template-columns:1fr; gap:4px; }
+  .workspace-page .workspace-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .workspace-tabs .workspace-tab { padding-inline:4px; }
+  .room-pages { gap:6px; font-size:12px; }
+  .room-pages button { padding-inline:9px; }
+}
+
+.connection-panel {display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:22px;background:white;border:1px solid var(--line);border-radius:18px}
+.connection-panel div {flex:1 1 250px}
+.connection-panel h2 {font-weight:700;font-size:17px}
+.connection-panel p {color:var(--ink-soft);font-size:14px;margin-top:4px}
+.admin-entry {display:inline-flex;align-items:center;gap:7px;font-weight:650;font-size:14px;color:var(--green);min-height:44px}
+[data-room-role="SELLER"] .join-visual {background:linear-gradient(140deg,var(--room-deep),var(--room-accent))}
+[data-room-role="SELLER"] .join-visual :is(p,.join-visual__step) {color:#ffedf2}
+[data-room-role="SELLER"] .role-option.is-selected {background:var(--room-pale);border-color:var(--room-accent);box-shadow:0 0 0 2px var(--room-soft)}
+[data-room-role="SELLER"] .role-option.is-selected .role-option__icon {background:var(--room-soft)}
+.wizard-step,.role-option__copy span,.join-visual__step {font-size:13px}
+.role-option__copy strong {font-size:15px}
+.role-option__copy {padding-right:12px}
+@media(max-width:600px){
+  .admin-entry span {display:none}
+  .admin-entry {justify-content:center;width:36px}
+  .wizard-step {font-size:11px}
+  .connection-panel button {width:100%}
+  .app-frame .prototype-ribbon {font-size:10px;letter-spacing:.02em}
+}

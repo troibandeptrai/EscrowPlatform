@@ -41,8 +41,9 @@ module.exports = async ({ api, cookies, room, locked, ready, demo, advanceFixtur
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error("Invalid Next port");
     const root = "http://" + hostname + ":" + port;
     ready(root);
+    const manual = process.argv.includes("--manual");
     const browser = spawn("python", ["-B", "-X", "utf8", path.join(__dirname, "fe6a-main.py")], {
-      env, stdio: ["pipe", "pipe", "inherit"], timeout: demo ? 2100000 : 720000,
+      env, stdio: ["pipe", "pipe", "inherit"], timeout: manual ? 3500000 : demo ? 2100000 : 720000,
     });
     const lines = require("node:readline").createInterface({ input: browser.stdout });
     let pending = Promise.resolve();
@@ -53,7 +54,7 @@ module.exports = async ({ api, cookies, room, locked, ready, demo, advanceFixtur
       pending.catch(() => browser.kill());
     });
     browser.stdin.on("error", () => browser.kill());
-    browser.stdin.end(JSON.stringify({ root, room, locked, cookies, demo, api }));
+    browser.stdin.end(JSON.stringify({ root, room, locked, cookies, demo: manual || demo, api, manual }));
     const [code] = await once(browser, "close");
     await pending;
     if (code !== 0) throw Error("FE6A Next.js browser check failed");

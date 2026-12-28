@@ -165,7 +165,7 @@ export function CreateRoomWizard() {
   };
 
   return (
-    <div className="page-stack">
+    <div className="page-stack" data-room-role={role}>
       <div className="page-breadcrumb">
         <Link href="/">Trang chủ</Link>
         <Icon name="arrow-right" size={12} />
@@ -174,7 +174,7 @@ export function CreateRoomWizard() {
 
       <SectionHeading
         eyebrow="Tạo phòng giao dịch"
-        title="Bắt đầu từ những thông tin cơ bản"
+        title={step === 1 ? "Chọn vai trò và giá trị giao dịch" : "Thông tin và điều khoản phòng"}
         description="Chọn vai trò và số tiền trước. Sau đó bạn sẽ bổ sung điều kiện để người còn lại xem trước khi tham gia."
       />
 

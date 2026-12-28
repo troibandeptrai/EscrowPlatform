@@ -6,15 +6,14 @@ export const metadata = { title: "Quyền riêng tư" };
 export default function Page() {
   return (
     <div className="page-stack">
-      <SectionHeading eyebrow="Tài liệu prototype" title="Quyền riêng tư và dữ liệu" description="Mô tả cách bản frontend thử nghiệm lưu và hiển thị dữ liệu. Đây chưa phải chính sách bảo mật của dịch vụ thật." />
+      <SectionHeading eyebrow="Thông tin sử dụng" title="Quyền riêng tư và dữ liệu" description="Phạm vi lưu trữ phụ thuộc vào chế độ bạn đang sử dụng." />
       <Card className="prose-card">
-        <div className="notice notice--warning"><strong>Chỉ dùng dữ liệu giả.</strong><p>Prototype lưu dữ liệu trong localStorage của trình duyệt hiện tại. Dữ liệu có thể mất khi xóa dữ liệu trang hoặc đổi trình duyệt.</p></div>
-        <h2>1. Danh tính ẩn danh</h2><p>Frontend tạo một mã danh tính demo và mô phỏng mã khôi phục. Trong hệ thống thật, mã khôi phục phải được tạo và xác minh tại Backend, lưu dưới dạng verifier/hash và có giới hạn thử.</p>
-        <h2>2. Số điện thoại</h2><p>Số điện thoại nhập trong prototype là thông tin liên hệ chưa xác minh. Số chỉ được hiển thị cho Buyer và Seller khi cả hai cùng đồng ý. Người quan sát tranh chấp không được xem số điện thoại.</p>
-        <h2>3. Email và thông báo</h2><p>Email là tùy chọn. Prototype chỉ mô phỏng xác minh bằng link, chưa gửi email thật. Thông báo trình duyệt chỉ hoạt động sau khi người dùng cấp quyền. SMS không được sử dụng.</p>
-        <h2>4. Chat và sự kiện</h2><p>Tin nhắn văn bản và sự kiện hệ thống được lưu trong dữ liệu demo của trình duyệt. Bản thật cần lưu trữ phía server, áp dụng kiểm soát truy cập theo từng phòng và có lịch lưu trữ được phê duyệt.</p>
-        <h2>5. Quyền truy cập</h2><p>Giao diện chỉ mô phỏng phân quyền. Kiểm tra quyền thực sự phải được thực hiện ở Backend cho mọi request, bao gồm REST API và WebSocket.</p>
-        <h2>6. Xóa dữ liệu demo</h2><p>Chức năng “Làm mới dữ liệu mẫu” trên trang chủ tạo lại bộ dữ liệu thử nghiệm cục bộ. Nó không xóa dữ liệu trên bất kỳ hệ thống máy chủ nào vì prototype chưa có Backend.</p>
+        <div className="notice notice--warning"><strong>Chỉ dùng dữ liệu giả.</strong><p>Không nhập thông tin ngân hàng thật, số điện thoại thật hoặc mã bí mật vào phòng.</p></div>
+        <h2>1. Dữ liệu trên thiết bị</h2><p>Chế độ mô phỏng lưu các phòng mẫu trong trình duyệt. Xóa dữ liệu trang có thể làm mất quyền truy cập.</p>
+        <h2>2. Phòng kết nối máy chủ</h2><p>Máy chủ lưu thông tin phòng, lịch sử trao đổi và sự kiện. Xóa dữ liệu trình duyệt không xóa các bản ghi trên máy chủ.</p>
+        <h2>3. Quyền quan sát</h2><p>Quản trị viên được cấp quyền có thể xem phòng và lịch sử trao đổi ngay cả khi chưa có tranh chấp. Họ không được nhắn tin hay quyết định thay hai bên.</p>
+        <h2>4. Thông tin liên hệ</h2><p>Hai bên chỉ chia sẻ số điện thoại với nhau khi cùng đồng ý. Trong phiên thử có hỗ trợ xem số mẫu, lượt xem của quản trị viên được ghi nhật ký.</p>
+        <h2>5. Thông báo</h2><p>Trình duyệt cần được cấp quyền để hiển thị thông báo. Hệ thống chưa gửi email hoặc SMS.</p>
       </Card>
     </div>
   );

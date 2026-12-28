@@ -162,7 +162,7 @@ export function ApiJoinRoomPanel() {
   const joiningRole = preview?.joiningRole ?? null;
 
   return (
-    <div className="page-stack">
+    <div className="page-stack" data-room-role={joiningRole}>
       <div className="page-breadcrumb">
         <Link href="/">Trang chủ</Link>
         <Icon name="arrow-right" size={12}/>
@@ -173,7 +173,7 @@ export function ApiJoinRoomPanel() {
         <section className="join-visual">
           <div>
             <Badge tone="success">THAM GIA PHÒNG</Badge>
-            <h2>Được mời vào một giao dịch?</h2>
+            <h1>{joiningRole ? "Bạn là " + formatRole(joiningRole).toLowerCase() : "Tham gia bằng mã"}</h1>
             <p>
               Nhập mã do người tạo chia sẻ. Người đầu tiên tham gia
               thành công sẽ nhận vị trí còn trống.

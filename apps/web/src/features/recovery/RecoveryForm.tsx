@@ -22,12 +22,12 @@ export function RecoveryForm() {
         <SectionHeading
           eyebrow="Bảo vệ danh tính"
           title="Khôi phục danh tính chưa được bật"
-          description="Backend Identity hiện mới hỗ trợ tạo session, đọc danh tính và thu hồi session."
+          description="Bạn chưa thể dùng mã khôi phục trên thiết bị khác."
         />
         <Card className="card--md">
           <div className="notice notice--info">
             <Icon name="info" size={17}/>
-            <p>Recovery Code chưa có API phát hành, xác minh hoặc xoay mã. Vì vậy màn hình recovery local được khóa trong API mode để tránh tạo cảm giác dữ liệu đã được lưu ở Backend.</p>
+            <p>Hãy giữ phiên hiện tại. Nếu xóa dữ liệu trang, bạn có thể mất quyền truy cập phòng.</p>
           </div>
           <Link href="/">Về trang chủ</Link>
         </Card>
@@ -60,7 +60,7 @@ export function RecoveryForm() {
             <div className="summary-row"><span>Mã khôi phục</span><strong>{state?.principal.recoveryCodeAcknowledged ? "Đã cấp · chỉ hiển thị một lần" : "Chưa lưu"}</strong></div>
           </Card>
           <Card className="card--md">
-            <div className="panel-title"><div><h2>Kiểm tra mã khôi phục</h2><p>Kiểm tra mã trong dữ liệu prototype hiện có trên trình duyệt.</p></div><Badge tone="warning">Demo local</Badge></div>
+            <div className="panel-title"><div><h2>Kiểm tra mã khôi phục</h2><p>Kiểm tra mã trong dữ liệu mẫu hiện có trên trình duyệt.</p></div><Badge tone="warning">Mô phỏng</Badge></div>
             <form className="stack" onSubmit={verify}>
               <Field label="Mã khôi phục" name="recovery-code" value={code} onChange={(event) => { setCode(event.target.value.toUpperCase().replace(/\s/g, "")); setResult("idle"); }} placeholder="Nhập mã khôi phục" autoComplete="off" required />
               {result === "valid" && <div className="notice"><Icon name="check-circle" size={16}/><p>Mã khớp với danh tính đang lưu trên trình duyệt này. Đây chưa phải luồng khôi phục giữa hai thiết bị.</p></div>}

@@ -8,7 +8,18 @@ import { ROOM_STATUS_META, isTerminalRoomStatus } from "@/domain/rules";
 import { apiClient } from "@/infrastructure/http/api-client";
 import { Room, invoke, type Invitation } from "../disputes/ObserverDesk";
 import { stamp } from "../disputes/DisputePanel";
-import { Reports, reportTabs } from "./Reports";
+import { ROOM_PREVIEW } from "@/lib/app-runtime";
+import { ServiceHealth } from "./ServiceHealth";
+import dynamic from "next/dynamic";
+
+const PreviewReports = dynamic(() => import("./Reports").then(module => module.Reports));
+const reportTabs = ["Dòng tiền", "Phòng chờ thanh toán", "Lưu lượng", "Security / SOC", "Nhật ký", "System Health"] as const;
+const unavailable = {
+  "Dòng tiền": "Chưa có nguồn báo cáo dòng tiền cho phiên này.",
+  "Lưu lượng": "Chưa có dữ liệu lượt truy cập từ máy chủ.",
+  "Security / SOC": "Chưa kết nối nguồn cảnh báo bảo mật.",
+  "Nhật ký": "Chưa có nhật ký tổng hợp. Bạn có thể xem lịch sử từng phòng trong chế độ quan sát.",
+};
 import s from "./AdminConsole.module.css";
 
 const tabs = ["Tổng quan", "Tất cả phòng", "Tranh chấp ưu tiên", ...reportTabs] as const;
@@ -29,6 +40,7 @@ function Workspace({ initial }: { initial: number }) {
   const [rooms, setRooms] = useState<Invitation[]>();
   const [selected, select] = useState<Invitation>();
   const [query, search] = useState("");
+  const [cards, setCards] = useState(true);
   const [status, filter] = useState("");
   const [page, paginate] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -45,6 +57,11 @@ function Workspace({ initial }: { initial: number }) {
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(9000)]),
       });
       if (request.signal.aborted) return;
+      if (!Array.isArray(list) || list.some(r => !r || typeof r.roomId !== "string" ||
+        typeof r.id !== "string" || typeof r.status !== "string" ||
+        !Object.hasOwn(ROOM_STATUS_META, r.status) || !Number.isFinite(Date.parse(r.createdAt)))) {
+        throw new Error("Invalid room list");
+      }
       setRooms(list);
       setOffline(false);
       setUpdated(new Date().toLocaleTimeString("vi-VN"));
@@ -90,6 +107,7 @@ function Workspace({ initial }: { initial: number }) {
     }
   }
   function show(next: number, value = "") {
+    if (tab >= 3 && next < 3) setRooms(undefined);
     setTab(next);
     search("");
     filter(value);
@@ -97,6 +115,7 @@ function Workspace({ initial }: { initial: number }) {
     report("");
   }
   if (selected) return <Room key={selected.id} room={selected} exit={exit} />;
+  const section = tabs[tab] as typeof reportTabs[number];
   const list = rooms ?? [];
   const disputes = list.filter(r => r.status === "DISPUTED");
   const active = new Set(list.filter(r => !isTerminalRoomStatus(r.status) && r.status !== "DISPUTED"));
@@ -117,13 +136,20 @@ function Workspace({ initial }: { initial: number }) {
   return <div className={s.shell}>
     <nav className={s.nav} aria-label="Quản trị">
       <strong><Icon name="shield-check" size={22}/> LowPay Admin</strong>
-      {tabs.map((name,i) => <Fragment key={name}>{i===3 && <small className={s.label}>Báo cáo mẫu</small>}<button aria-pressed={tab===i} disabled={busy} onClick={() => show(i)}>
-        <Icon name={icons[i]} size={17}/>{name}{i===2 && !!disputes.length && <b>{disputes.length}</b>}
+      {tabs.map((name,i) => <Fragment key={name}>{i===3 && <small className={s.label}>{ROOM_PREVIEW ? "Báo cáo mẫu" : "Báo cáo và hệ thống"}</small>}<button aria-pressed={tab===i} disabled={busy} onClick={() => show(i)}>
+        <Icon name={icons[i]} size={17}/>{!ROOM_PREVIEW && name==="System Health" ? "Tình trạng hệ thống" : name}{i===2 && !!disputes.length && <b>{disputes.length}</b>}
       </button></Fragment>)}
       <Link href="/">← Trang chủ</Link>
     </nav>
     <div className={s.main}>
-      {tab >= 3 ? <Reports key={tab} name={tabs[tab] as typeof reportTabs[number]} /> : <>
+      {tab >= 3 ? (ROOM_PREVIEW || section === "Phòng chờ thanh toán") ? <PreviewReports key={tab} name={section}/> : <>
+        <header><h1>{section === "System Health" ? "Tình trạng hệ thống" : section}</h1></header>
+        {section === "System Health" ? <ServiceHealth/> :
+          <section className={s.panel}>
+            <p role="status">{unavailable[section]}</p>
+            <div className={s.row}><button onClick={() => show(1)}>Xem danh sách phòng</button></div>
+          </section>}
+      </> : <>
       <header className={s.row}>
         <div><h1>{["Tổng quan","Giao dịch","Tranh chấp"][tab]}</h1>
           <small role="status">{rooms ? "Cập nhật lúc " + updated : offline ? "Dữ liệu tạm ẩn" : "Đang tải…"}</small>
@@ -138,6 +164,15 @@ function Workspace({ initial }: { initial: number }) {
             {label}<strong>{count}</strong>
           </button>)}
         </div>}
+        {tab === 0 && list.length > 0 && <section className={s.panel}>
+          <h2>Phân bố trạng thái phòng</h2>
+          {Object.entries(ROOM_STATUS_META).map(([code, meta]) => {
+            const count = list.filter(r => r.status === code).length;
+            return count > 0 && <button key={code} className={s.breakdown} aria-label={"Lọc theo " + meta.label} onClick={()=>show(1,code)}>
+              <span>{meta.label}</span><progress aria-label={meta.label} max={list.length} value={count}/><b>{count}</b>
+            </button>;
+          })}
+        </section>}
         <section className={s.panel}>
           <div className={s.row}>
             <h2>{tab === 0 ? "Phòng mới tạo" : "Danh sách phòng"}</h2>
@@ -152,8 +187,15 @@ function Workspace({ initial }: { initial: number }) {
             </select>}
             {(query || status) && <button onClick={() => {search(""); filter(""); paginate(0);}}>{status ? "Xóa bộ lọc" : "Xóa tìm kiếm"}</button>}
           </div>}
-          <small>Chỉ quan sát · Mỗi lượt vào phòng đều được ghi nhật ký.</small>
+          <div className={s.row}>
+            <small>Chỉ quan sát · Mỗi lượt vào phòng đều được ghi nhật ký.</small>
+            <div className={s.toggle} role="group" aria-label="Kiểu hiển thị">
+              <button aria-pressed={cards} onClick={()=>{setCards(true);paginate(0);}}>Thẻ phòng</button>
+              <button aria-pressed={!cards} onClick={()=>{setCards(false);paginate(0);}}>Danh sách</button>
+            </div>
+          </div>
           {!rows.length && <p>{query || status ? "Không có phòng phù hợp." : tab===2 ? "Hiện không có tranh chấp." : "Chưa có phòng."}</p>}
+          <div className={cards ? s.roomGrid : undefined}>
           {rows.map(r => <div className={s.entry} key={r.roomId} data-priority={r.status==="DISPUTED"}>
             <div><strong>{r.title || "Phòng giao dịch"}</strong>
               <small>{r.code ?? "Mã đã thu hồi"} · {r.invitedAt ? "Mời lúc "+stamp(r.invitedAt) : "Tạo lúc "+stamp(r.createdAt)}</small>
@@ -161,6 +203,7 @@ function Workspace({ initial }: { initial: number }) {
             <span className={r.status==="DISPUTED"?s.warn:s.state}>{ROOM_STATUS_META[r.status]?.label ?? r.status}</span>
             <button disabled={busy} onClick={() => void enter(r)}>Vào quan sát</button>
           </div>)}
+          </div>
           {tab!==0 && last>0 && <div className={s.row}>
             <button disabled={!current} onClick={() => paginate(current-1)}>Trang trước</button>
             <small>Trang {current+1} / {last+1}</small>
