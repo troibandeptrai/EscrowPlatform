@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <div className="page-stack">
       <SectionHeading
-        eyebrow="Tài liệu prototype"
+        eyebrow="Tài liệu bản thử nghiệm"
         title="Điều khoản sử dụng (bản nháp)"
         description="Các nguyên tắc dự kiến dành cho người tham gia. Nội dung này chưa phải điều khoản pháp lý để vận hành dịch vụ thật."
       />
@@ -21,11 +21,10 @@ export default function Page() {
           </p>
         </div>
 
-        <h2>1. Phạm vi và trạng thái prototype</h2>
+        <h2>1. Phạm vi và trạng thái bản thử nghiệm</h2>
         <p>
           Website hiện tại mô phỏng việc tạo phòng giao dịch, ghi nhận điều kiện, trao đổi giữa hai bên
-          và hiển thị các trạng thái của một quy trình giao dịch. Dữ liệu được lưu trong trình duyệt đang
-          sử dụng; prototype chưa cung cấp đồng bộ đa thiết bị hoặc dịch vụ lưu ký tài sản.
+          và hiển thị các trạng thái của một quy trình giao dịch. Phòng mẫu cục bộ lưu trên trình duyệt. Phòng kết nối máy chủ sử dụng dữ liệu theo quyền của phiên.
         </p>
 
         <h2>2. Hành vi và giao dịch không được phép</h2>
@@ -51,7 +50,7 @@ export default function Page() {
         <p>
           Không chia sẻ link mời hoặc thông tin khôi phục danh tính cho người không có trách nhiệm tham gia.
           Không đưa thông tin ngân hàng, mã xác thực, mật khẩu hoặc dữ liệu cá nhân nhạy cảm vào nội dung
-          trao đổi của prototype.
+          trao đổi của bản thử nghiệm.
         </p>
 
         <h2>4. Mã phòng và link mời</h2>
@@ -63,10 +62,10 @@ export default function Page() {
 
         <h2>5. Thanh toán và xử lý tài chính</h2>
         <p>
-          Prototype không kết nối ngân hàng hoặc cổng thanh toán, không thu tiền, không giữ tiền, không
+          Bản thử nghiệm không kết nối ngân hàng hoặc cổng thanh toán, không thu tiền, không giữ tiền, không
           giải ngân và không hoàn tiền thật. Mọi số dư, mã tham chiếu, trạng thái xác nhận và hướng dẫn
           thanh toán hiển thị trong bản thử nghiệm đều là dữ liệu mô phỏng. Không chuyển tiền dựa trên
-          thông tin hiển thị từ prototype.
+          thông tin hiển thị từ bản thử nghiệm.
         </p>
 
         <h2>6. Tranh chấp và quyền quan sát</h2>
@@ -78,7 +77,7 @@ export default function Page() {
 
         <h2>7. Dữ liệu và giới hạn sử dụng</h2>
         <p>
-          Dữ liệu prototype hiện được lưu cục bộ trong trình duyệt và có thể mất khi người dùng xóa dữ liệu
+          Dữ liệu mẫu ở chế độ cục bộ được lưu trong trình duyệt và có thể mất khi người dùng xóa dữ liệu
           trình duyệt hoặc đổi thiết bị. Không sử dụng bản thử nghiệm cho giao dịch thực tế, không nhập dữ
           liệu thanh toán thật, bí mật xác thực hoặc thông tin nhạy cảm. Việc hiển thị giao diện không đồng
           nghĩa dịch vụ lưu ký, bảo đảm thanh toán hay bảo vệ giao dịch đã được cung cấp.

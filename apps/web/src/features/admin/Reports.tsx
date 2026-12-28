@@ -1,3 +1,4 @@
+import { matchesRoom } from "../home/RoomStart";
 import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { apiClient } from "@/infrastructure/http/api-client";
 import { useEffect, useState } from "react";
@@ -183,9 +184,7 @@ export function Reports({name}:{name:typeof reportTabs[number]}) {
     <header><h1>{name}</h1><p className={s.notice}>Dữ liệu mô phỏng · {ROOM_PREVIEW && name==="Phòng chờ thanh toán" ? "Dấu tích chỉ cập nhật phiên thử, không chuyển tiền." : <>{name==="Dòng tiền" || name==="Lưu lượng"?"12–18":"18"}/12/2026 · Chỉ xem</>}</p></header>
     {name==="Dòng tiền" && <CashFlow/>}
     {name==="Phòng chờ thanh toán" && ROOM_PREVIEW && <RoomResults/>}
-    {name==="Phòng chờ thanh toán" && !ROOM_PREVIEW && <Directory title="Ví dụ cố định" rows={rooms.map(r=>({
-      id:r.id,title:r.kind,meta:r.time,group:r.state,detail:"Giá trị mẫu "+money(r.amount),warn:r.state==="Cần xem xét"
-    }))}/>}
+    {name==="Phòng chờ thanh toán" && !ROOM_PREVIEW && <SampleQueue/>}
     {name==="Lưu lượng" && <>
       <Metrics items={[["Lượt truy cập",total("visits")],["Yêu cầu HTTP",total("requests")]]}/>
       <div className={s.filters}><button aria-pressed={metric==="visits"} onClick={()=>setMetric("visits")}>Lượt truy cập</button>
@@ -203,5 +202,50 @@ export function Reports({name}:{name:typeof reportTabs[number]}) {
       {services.map(r=><div className={s.entry} key={r.name}><div><strong>{r.name}</strong><small>{r.value}</small></div>
         <span className={r.state==="Mẫu chờ"?s.warn:s.state}>{r.state}</span></div>)}
     </section>}
+  </>;
+}
+
+function SampleQueue() {
+  const [query, search] = useState("");
+  const [kind, choose] = useState("");
+  const [state, filter] = useState("");
+  const [page, goto] = useState(0);
+  const states = ["Chờ xử lý", "Cần xem xét", "Đã hoàn tất"];
+  const matches = rooms.filter(r => (!kind || kind === r.kind) && (!state || state === r.state)
+    && matchesRoom(query, r.id, r.kind, r.kind === "Hoàn tất" ? "Thanh toán" : "", r.state, r.time, r.kind === "Hoàn tiền" ? "Người mua" : "Người bán"))
+    .sort((a,b) => states.indexOf(a.state) - states.indexOf(b.state));
+  const pages = Math.ceil(matches.length / 6);
+  return <>
+    <Metrics items={states.map(label => [label, String(rooms.filter(r => r.state === label).length)])}/>
+    <div className={s.filters}>
+      <label>Tìm phòng<input aria-label="Tìm trong báo cáo" type="search" value={query} placeholder="Mã, loại hoặc vai trò" onChange={e=>{search(e.target.value);goto(0);}}/></label>
+      <label>Loại<select value={kind} onChange={e=>{choose(e.target.value);goto(0);}}>
+        <option value="">Tất cả</option><option value="Hoàn tất">Thanh toán</option><option>Hoàn tiền</option>
+      </select></label>
+      <label>Trạng thái<select aria-label="Nhóm báo cáo" value={state} onChange={e=>{filter(e.target.value);goto(0);}}>
+        <option value="">Mọi trạng thái</option>{states.map(value=><option key={value}>{value}</option>)}
+      </select></label>
+      <button onClick={()=>{search("");choose("");filter("");goto(0);}}>Xóa lọc</button>
+    </div>
+    <small role="status">{matches.length} / {rooms.length} phòng mẫu</small>
+    {!matches.length && <p>Không có phòng phù hợp.</p>}
+    <div className={s.queue}>{matches.slice(page*6,page*6+6).map(r=>{
+      const refund = r.kind === "Hoàn tiền";
+      return <details key={r.id} className={s.tile}>
+        <summary>
+          <span className={s.row}><b>{r.id}</b><span className={r.state==="Đã hoàn tất"?s.state:s.warn}>{r.state}</span></span>
+          <strong>{refund ? "Hoàn tiền" : "Thanh toán"}</strong>
+          <span className={s.row}>{refund ? "Người mua" : "Người bán"}<b>{money(r.amount)}</b></span>
+        </summary>
+        <div><small>{r.time}</small><p>Giá trị mẫu {money(r.amount)}</p>
+          <p>{r.state==="Cần xem xét" ? "Phòng mẫu đang chờ xem xét." : "Trạng thái theo báo cáo mẫu."}</p>
+        </div>
+      </details>;
+    })}</div>
+    {pages>1 && <div className={s.row}>
+      <button disabled={page===0} onClick={()=>goto(page-1)}>Trang trước</button>
+      <small>Trang {page+1} / {pages}</small>
+      <button disabled={page+1>=pages} onClick={()=>goto(page+1)}>Trang sau</button>
+    </div>}
   </>;
 }

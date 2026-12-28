@@ -1,23 +1,17 @@
 export type AppMode = "mock" | "api";
 export type IdentityAccessLevel = "USER" | "ADMIN";
 
-const configuredMode = (process.env.NEXT_PUBLIC_APP_MODE ?? "mock")
-  .trim()
-  .toLowerCase();
-
-if (configuredMode !== "mock" && configuredMode !== "api") {
-  throw new Error(
-    "NEXT_PUBLIC_APP_MODE must be either 'mock' or 'api'.",
-  );
-}
-
-export const APP_MODE: AppMode = configuredMode;
+// The main web always uses the identity supplied by the API.
+// Only isolated unit tests can opt into the legacy local repository.
+export const APP_MODE: AppMode =
+  process.env.NODE_ENV === "test" && process.env.NEXT_PUBLIC_APP_MODE === "mock"
+    ? "mock" : "api";
 
 const configuredApiBaseUrl =
   process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
 
 export const API_BASE_URL = (
-  configuredApiBaseUrl || "/api/v1"
+  configuredApiBaseUrl || (process.env.NODE_ENV === "development" ? "http://127.0.0.1:4000/api/v1" : "/api/v1")
 ).replace(/\/+$/, "");
 
 // Only affects presentation in the disposable Next.js development run.

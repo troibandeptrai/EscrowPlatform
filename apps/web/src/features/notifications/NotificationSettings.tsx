@@ -28,7 +28,7 @@ export function NotificationSettings() {
         <Card className="card--md">
           <div className="notice notice--info">
             <Icon name="info" size={17}/>
-            <p>Thông báo trình duyệt chỉ hoạt động khi tab phòng còn mở. Bản thử nghiệm có tùy chọn xem trước email theo phòng. Hệ thống chưa gửi email hoặc SMS.</p>
+            <p>Thông báo trình duyệt chỉ hoạt động khi tab phòng còn mở. Hệ thống chưa gửi email hoặc SMS.</p>
           </div>
           <Link href="/">Về trang chủ</Link>
         </Card>

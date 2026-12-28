@@ -1,8 +1,9 @@
 "use client";
 
+import { RoomStart, matchesRoom } from "./RoomStart";
 import Link from "next/link";
-import { useMemo, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+
 import { useApp } from "@/providers/AppProvider";
 import { ApiHomePage } from "@/features/home/ApiHomePage";
 import { Button } from "@/components/ui/Button";
@@ -32,17 +33,15 @@ function visibleStatus(status: RoomStatus) {
 }
 
 function MockHomePage() {
-  const router = useRouter();
+
   const { state, currentRooms, resetDemoData, appMode } = useApp();
   const [filter, setFilter] = useState<RoomFilter>("ALL");
   const [search, setSearch] = useState("");
-  const [joinCode, setJoinCode] = useState("");
-
   const rooms = currentRooms;
   const unreadForRoom = (roomId: string) => state?.messages.filter((message) => message.roomId === roomId && message.senderPrincipalId !== state.principal.id && message.deliveryStatus !== "READ").length ?? 0;
   const filteredRooms = useMemo(() => rooms.filter((room) => {
     const role = state ? currentRole(room, state.participants, state.principal.id) : null;
-    const matchesSearch = `${room.code} ${room.terms.title}`.toLowerCase().includes(search.trim().toLowerCase());
+    const matchesSearch = matchesRoom(search, room.code ?? "", room.terms.title);
     const matchesFilter = filter === "ALL"
       || (filter === "NEEDS_ACTION" && roomNeedsAction(room, role))
       || (filter === "ACTIVE" && !["COMPLETED", "EXPIRED", "CANCELLED"].includes(room.status))
@@ -54,55 +53,9 @@ function MockHomePage() {
   const activeCount = rooms.filter((room) => !["COMPLETED", "EXPIRED", "CANCELLED"].includes(room.status)).length;
   const completedCount = rooms.filter((room) => room.status === "COMPLETED").length;
 
-  const submitJoin = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!joinCode.trim()) return;
-    router.push(`/join?code=${encodeURIComponent(joinCode.trim())}`);
-  };
-
   return (
     <div className="home-page">
-      <section className="home-hero" aria-labelledby="home-title">
-        <div className="home-hero__intro">
-          <p className="eyebrow">Không gian giao dịch của bạn</p>
-          <h1 id="home-title">Thỏa thuận rõ ràng.<br /><em>Theo dõi từng bước.</em></h1>
-          <p>Tạo một phòng riêng cho giao dịch của bạn. Hai bên cùng xem điều kiện, trao đổi và theo dõi tiến trình tại một nơi.</p>
-          <div className="home-hero__signals">
-            <span className="home-hero__signal"><Icon name="shield-check" size={14}/> Lịch sử được ghi nhận</span>
-            <span className="home-hero__signal"><Icon name="message" size={14}/> Trao đổi theo từng phòng</span>
-          </div>
-        </div>
-
-        <div className="action-hub" aria-label="Thao tác giao dịch">
-          <div className="action-hub__create">
-            <div className="action-hub__icon"><Icon name="plus" size={22}/></div>
-            <div>
-              <h2>Bắt đầu một giao dịch mới</h2>
-              <p>Chọn vai trò, nhập số tiền rồi bổ sung các điều kiện cùng đối tác.</p>
-              <Link className="button button--outline button--md" href="/create">Tạo giao dịch <Icon name="arrow-right" size={16}/></Link>
-            </div>
-          </div>
-          <div className="action-hub__join">
-            <div>
-              <div className="action-hub__icon"><Icon name="log-in" size={17}/></div>
-              <h3>Tham gia giao dịch</h3>
-              <p>Nhập mã phòng hoặc mở link mời.</p>
-            </div>
-            <form className="join-inline" onSubmit={submitJoin}>
-              <input value={joinCode} onChange={(event) => setJoinCode(event.target.value)} placeholder="Ví dụ: LP-A81F" aria-label="Mã phòng giao dịch" />
-              <button type="submit" aria-label="Tiếp tục tham gia"><Icon name="arrow-right" size={17}/></button>
-            </form>
-          </div>
-          <div className="action-hub__join action-hub__join--help">
-            <div>
-              <div className="action-hub__icon"><Icon name="help" size={17}/></div>
-              <h3>Chưa biết bắt đầu?</h3>
-              <p>Xem cách tạo phòng và thống nhất điều kiện.</p>
-            </div>
-            <Link className="text-link" href="/help">Xem hướng dẫn <Icon name="arrow-up-right" size={13}/></Link>
-          </div>
-        </div>
-      </section>
+      <RoomStart />
 
       <section className="home-metrics" aria-label="Tổng quan giao dịch">
         <div className="metric-card"><span className="metric-card__icon"><Icon name="layers" size={18}/></span><div className="metric-card__copy"><span>Tổng phòng đã tham gia</span><strong>{rooms.length.toString().padStart(2, "0")}</strong></div></div>
@@ -130,7 +83,7 @@ function MockHomePage() {
             const status = visibleStatus(room.status);
             const unread = unreadForRoom(room.id);
             return (
-              <Link href={`/room/${room.id}`} className="transaction-card" key={room.id}>
+              <Link href={`/room/${room.id}`} data-role={role} className="transaction-card" key={room.id}>
                 <div className="transaction-card__top">
                   <div className="transaction-card__title">
                     <span className="transaction-card__icon"><Icon name="file" size={17}/></span>
@@ -151,7 +104,7 @@ function MockHomePage() {
         </div> : <div className="empty-state"><Icon name="search" size={28}/><strong>Không tìm thấy giao dịch</strong><span>Thử thay đổi bộ lọc hoặc tìm bằng mã phòng khác.</span><Button variant="outline" size="sm" onClick={() => { setSearch(""); setFilter("ALL"); }}>Xóa bộ lọc</Button></div>}
       </section>
 
-      <div className="home-footnote"><Icon name="info" size={15}/><p>{appMode === "mock" ? "Các phòng và trạng thái đang hiển thị là dữ liệu mô phỏng trên trình duyệt. Thanh toán, hoàn tiền và giải ngân thật chưa được bật." : "Phiên danh tính đã được kết nối với Backend. Danh sách phòng và các nghiệp vụ giao dịch sẽ được tích hợp theo từng giai đoạn tiếp theo."}</p></div>
+      <div className="home-footnote"><Icon name="info" size={15}/><p>Phòng mẫu được lưu trên trình duyệt này. Không nhập thông tin cá nhân thật.</p></div>
     </div>
   );
 }

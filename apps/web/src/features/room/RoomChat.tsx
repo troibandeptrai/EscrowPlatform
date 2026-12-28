@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { apiClient, ApiError } from "@/infrastructure/http/api-client";
-import { API_BASE_URL } from "@/lib/app-runtime";
+import { API_BASE_URL, ROOM_PREVIEW } from "@/lib/app-runtime";
 import { ROOM_STATUS_META } from "@/domain/rules";
 import type { RoomStatus } from "@/domain/models";
 import styles from "./RoomChat.module.css";
@@ -480,7 +480,7 @@ export function RoomChat({
             {unread > 0 ? unread + " tin chưa đọc · Về cuối ↓" : "Về cuối cuộc trò chuyện ↓"}
           </button>
         )}
-        {!closed && !page?.closed && page?.preview && (
+        {ROOM_PREVIEW && !closed && !page?.closed && page?.preview && (
           <details className={styles.mail}>
             <summary>Thông báo email mẫu · {page.preview.enabled ? "Đang bật" : "Đang tắt"}</summary>
             <p>Chỉ xem trước trong phòng này. Không gửi email thật.</p>

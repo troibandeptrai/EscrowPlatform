@@ -9,6 +9,35 @@ expect.set_options(timeout=45000)
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"), headless=not data["demo"])
 
+    if data.get("manual"):
+        from playwright.sync_api import Error
+        contexts = []
+        for index, role in enumerate(("Buyer", "Seller", "Admin")):
+            ctx = browser.new_context(no_viewport=True)
+            contexts.append(ctx)
+            ctx.add_cookies([dict(name="escrow_session", value=data["cookies"][index], url=root, httpOnly=True)])
+            page = ctx.new_page()
+            route = "/admin" if index == 2 else room
+            print(role, root + route, flush=True)
+            try:
+                page.goto(root + route, wait_until="commit", timeout=110000)
+            except Error:
+                print(role, "Navigation failed. Reload the tab.", flush=True)
+        print("MANUAL: no automated clicks. Close all windows to stop. Limit 50 min.", flush=True)
+        deadline = time.monotonic() + 3000
+        while browser.is_connected() and time.monotonic() < deadline:
+            pages = [pg for ctx in contexts for pg in ctx.pages if not pg.is_closed()]
+            if not pages:
+                break
+            try:
+                pages[0].wait_for_timeout(500)
+            except Error:
+                if browser.is_connected() and not pages[0].is_closed():
+                    time.sleep(0.2)
+        if browser.is_connected():
+            browser.close()
+        sys.exit(0)
+
     errors = []
 
     def session(index, width):
@@ -69,7 +98,8 @@ with sync_playwright() as p:
     expect(admin.get_by_text("✓ Đã xử lý", exact=True)).to_be_visible()
     print("PASS FE7K buyer cancellation, seller completion, sample profiles and admin gate",flush=True)
     admin.get_by_role("button", name="Tổng quan").click()
-    admin.get_by_role("button", name="Đã hoàn tất").click()
+    import re
+    admin.get_by_role("button", name=re.compile(r"^Đã hoàn tất\s*\d+$")).click()
     expect(admin.get_by_label("Trạng thái phòng")).to_have_value("COMPLETED")
     expect(admin.get_by_role("button", name="Vào quan sát").first).to_be_visible()
     admin.get_by_role("button", name="Tổng quan").click()

@@ -179,3 +179,5 @@
     padding: 6px 0;
   }
 }
+.card li[data-done="true"] span, .member b { background:var(--room-soft,#ddf4e9); }
+.card li small { color:var(--room-ink,#26674f); }

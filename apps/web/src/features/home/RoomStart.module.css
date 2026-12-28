@@ -1,0 +1,10 @@
+.join input[aria-label] {
+  text-transform: none;
+  font-size: 14px;
+  height: 40px;
+}
+.join button[type="submit"] { width: 40px; height: 40px; }
+.join button:disabled { opacity: .55; cursor: default; }
+@media (max-width: 600px) {
+  .join input[aria-label] { font-size: 16px; }
+}
