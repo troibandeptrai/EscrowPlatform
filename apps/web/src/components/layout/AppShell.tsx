@@ -70,7 +70,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <div className="app-frame">
         <a className="skip-main" href="#main-content">Đến nội dung chính</a>
-        <div className="prototype-ribbon"><span className="prototype-ribbon__dot" /> {ROOM_PREVIEW ? "KIỂM THỬ PHÒNG · DỮ LIỆU MẪU · KHÔNG NHẬP THÔNG TIN THẬT" : appMode === "mock" ? "BẢN THỬ NGHIỆM · DỮ LIỆU MÔ PHỎNG · KHÔNG CÓ THANH TOÁN THẬT" : "Thanh toán mô phỏng · Không chuyển tiền hoặc nhập thông tin thật"}</div>
+        {(ROOM_PREVIEW || appMode === "mock" || /^\/(create|join|room|observer|recovery|settings)(\/|$)/.test(pathname)) && (
+          <div className="prototype-ribbon"><span className="prototype-ribbon__dot" /> Thanh toán mô phỏng · Không chuyển tiền hoặc nhập thông tin thật</div>
+        )}
         <header className="app-header">
           <div className="app-header__inner">
             <Brand />

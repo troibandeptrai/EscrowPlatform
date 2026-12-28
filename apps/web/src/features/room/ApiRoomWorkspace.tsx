@@ -4,7 +4,7 @@ import { useState } from "react";
 import { isTerminalRoomStatus } from "@/domain/rules";
 import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { RoomActivity } from "./RoomActivity";
-import { PreviewFinish, PreviewReceipt } from "./PreviewFinish";
+import { PreviewFinish, PreviewReceipt } from "lowpay-preview";
 import { ResolutionPanel } from "./ResolutionPanel";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
@@ -102,7 +102,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
             !room.joinCodeClaimedAt && room.participants.length === 1 && (
               <InviteCode key={room.roomId} code={room.roomCode} />
             )}
-          {ROOM_PREVIEW && ((room.status === "COMPLETED" && currentRole === "SELLER") || (room.status === "CANCELLED" && currentRole === "BUYER")) && (
+          {process.env.NODE_ENV === "development" && ROOM_PREVIEW && ((room.status === "COMPLETED" && currentRole === "SELLER") || (room.status === "CANCELLED" && currentRole === "BUYER")) && (
             <PreviewReceipt key={room.roomId} roomId={room.roomId} refund={room.status === "CANCELLED"} />
           )}
           <RoomOverview room={room} />
@@ -114,7 +114,7 @@ export function ApiRoomWorkspace({ roomId }: ApiRoomWorkspaceProps) {
 
         <div className="stack">
           <RoomActivity key={"activity-" + room.roomId + currentRole} room={room}>
-          {ROOM_PREVIEW && currentRole && room.interactionAllowed && room.status === "AWAITING_RESOLUTION" && (
+          {process.env.NODE_ENV === "development" && ROOM_PREVIEW && currentRole && room.interactionAllowed && room.status === "AWAITING_RESOLUTION" && (
             <PreviewFinish key={room.roomId + currentRole} roomId={room.roomId} role={currentRole} />
           )}
           {!ROOM_PREVIEW && room.interactionAllowed && currentRole && room.participants.length === 2 && !["DISPUTED","COMPLETED","EXPIRED","CANCELLED"].includes(room.status) && (

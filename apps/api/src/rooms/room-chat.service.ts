@@ -77,7 +77,7 @@ export class RoomChatService {
       SELECT count(*)::int AS unread FROM room_timeline
       WHERE room_id=${room} AND actor<>${me.id} AND seq>${Number(info.seen)}`);
     const preview =
-      process.env.NODE_ENV === "production"
+      process.env.NODE_ENV !== "test"
         ? null
         : ((
             await this.db.db.execute(sql`SELECT enabled,last_seq AS "lastSeq" FROM room_chat_mail_preview
@@ -95,7 +95,7 @@ export class RoomChatService {
   }
 
   async preference(publicId: string, user: string, body: unknown) {
-    if (process.env.NODE_ENV === "production") throw new NotFoundException();
+    if (process.env.NODE_ENV !== "test") throw new NotFoundException();
     const parsed = z.object({ enabled: z.boolean() }).strict().safeParse(body);
     if (!parsed.success) throw new BadRequestException();
     const room = parsePublicRoomId(publicId);
@@ -138,7 +138,7 @@ export class RoomChatService {
         SELECT ${room},coalesce(max(seq),0)+1,'MESSAGE',${text},${who.id},${clientId}
         FROM room_timeline WHERE room_id=${room} RETURNING seq`)
       ).rows[0];
-      if (process.env.NODE_ENV !== "production") {
+      if (process.env.NODE_ENV === "test") {
         await tx.execute(sql`UPDATE room_chat_mail_preview AS prefs SET last_seq=${Number(entry.seq)}
           FROM room_participants AS p WHERE prefs.room_id=${room} AND prefs.member=p.id AND p.is_active
           AND prefs.enabled AND prefs.member<>${who.id}`);

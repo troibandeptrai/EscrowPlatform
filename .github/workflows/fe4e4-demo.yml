@@ -6,7 +6,7 @@ on:
     paths:
       - '.github/workflows/fe4e4-demo.yml'
       - 'apps/api/scripts/**'
-      - 'apps/web/public/admin-demo/**'
+      - 'apps/web/test-fixtures/admin-demo/**'
       - 'scripts/Verify-FE4E2-Admin-Demo.py'
       - 'scripts/Verify-FE4G.cjs'
       - 'apps/api/package.json'
@@ -15,7 +15,7 @@ on:
     paths:
       - '.github/workflows/fe4e4-demo.yml'
       - 'apps/api/scripts/**'
-      - 'apps/web/public/admin-demo/**'
+      - 'apps/web/test-fixtures/admin-demo/**'
       - 'scripts/Verify-FE4E2-Admin-Demo.py'
       - 'scripts/Verify-FE4G.cjs'
       - 'apps/api/package.json'

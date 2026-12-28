@@ -42,7 +42,7 @@ export function PaymentPreview({ room, role, label }: {
     <article className={s.sheet} aria-label="Chi tiết thanh toán">
       <small>{ROOM_PREVIEW ? "MÔ PHỎNG · " : ""}{buyer ? "NGƯỜI MUA" : "NGƯỜI BÁN"}</small>
       <h2 aria-live="polite">{label}</h2>
-      {ROOM_PREVIEW && buyer && pending && (
+      {process.env.NODE_ENV === "development" && ROOM_PREVIEW && buyer && pending && (
         <div className={s.preview}>
           <div role="img" aria-label="Khung QR minh họa" className={s.frame}>
             <span>QR MẪU</span>
@@ -54,7 +54,7 @@ export function PaymentPreview({ room, role, label }: {
       )}
       <dl className={s.amounts}>
         <div><dt>Giá trị giao dịch</dt><dd>{money(room.amount)}</dd></div>
-        {ROOM_PREVIEW && buyer && <>
+        {process.env.NODE_ENV === "development" && ROOM_PREVIEW && buyer && <>
           <div><dt>Phí trung gian ước tính</dt><dd>{money(fee)}</dd></div>
           <div className={s.total}><dt>Tổng tiền mẫu</dt><dd>{money(room.amount + fee)}</dd></div>
         </>}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ROOM_PREVIEW, ROOM_SAMPLE } from "@/lib/app-runtime";
+import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,7 +13,7 @@ import { Icon } from "@/components/ui/Icon";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { formatMoney } from "@/lib/format";
 import { estimatePrototypeFee } from "@/domain/policies/fee-policy";
-import { SampleProfile } from "../bank/SampleProfile";
+import { SampleProfile, ROOM_SAMPLE } from "lowpay-preview";
 import { BankDestinationFields } from "@/features/bank/BankDestinationFields";
 
 export function CreateRoomWizard() {
@@ -35,7 +35,7 @@ export function CreateRoomWizard() {
     phoneShareConsent: false,
   });
 
-  const [bankValues, setBankValues] = useState(ROOM_PREVIEW ? ROOM_SAMPLE : {
+  const [bankValues, setBankValues] = useState(process.env.NODE_ENV === "development" && ROOM_PREVIEW ? ROOM_SAMPLE : {
     bankCode: "",
     bankName: "",
     accountNumber: "",
@@ -330,8 +330,8 @@ export function CreateRoomWizard() {
                     />
                   </div>
 
-                  {ROOM_PREVIEW && <SampleProfile buyer={role==="BUYER"} code={bankValues.bankCode} change={setBankValues}/>}
-                {ROOM_PREVIEW && <p className="notice">Số điện thoại và tài khoản là dữ liệu mẫu. Dùng tên giả để thử tạo phòng.</p>}
+                  {process.env.NODE_ENV === "development" && ROOM_PREVIEW && <SampleProfile buyer={role==="BUYER"} code={bankValues.bankCode} change={setBankValues}/>}
+                {process.env.NODE_ENV === "development" && ROOM_PREVIEW && <p className="notice">Số điện thoại và tài khoản là dữ liệu mẫu. Dùng tên giả để thử tạo phòng.</p>}
                   {appMode === "api" && !ROOM_PREVIEW && (
                     <div className="stack">
                       <div>

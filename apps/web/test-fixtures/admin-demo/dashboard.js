@@ -46,7 +46,6 @@ const labels = {report:"Báo cáo phiên mẫu",overview:"Tổng quan",transacti
 const money = n => n.toLocaleString("vi-VN") + " ₫";
 const number = n => n.toLocaleString("vi-VN");
 const safe = v => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-const sum = (items,key)=>items.reduce((acc,row)=>acc+row[key],0);
 const state = {page:"overview",period:"week",query:"",roomKind:"all",roomState:"all",disputeId:null,logKind:"all",logLevel:"all"};
 const workspace = document.getElementById("workspace");
 const dialog = document.getElementById("detail-dialog");

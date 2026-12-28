@@ -320,7 +320,7 @@ function MockRoomWorkspace({ roomId }: RoomWorkspaceProps) {
             </div>
           </Card>}
 
-          {process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_DEMO_TOOLS === "1" && <details className="demo-controls">
+          {process.env.NODE_ENV === "test" && process.env.NEXT_PUBLIC_DEMO_TOOLS === "1" && <details className="demo-controls">
             <summary><Icon name="activity" size={14}/> Công cụ kiểm thử tiến trình (chỉ dùng trong prototype)</summary>
             <div className="demo-controls__body">
               <p>Các thao tác dưới đây giả lập hành động của bên còn lại hoặc nhà cung cấp. Chúng không gọi ngân hàng, payOS hay backend thật.</p>
