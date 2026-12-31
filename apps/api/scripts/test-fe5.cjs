@@ -38,6 +38,27 @@ async function suite(port, password, browser, mainWeb = false) {
       .sort()
       .filter((n) => /^(000[1-9]|0011|0012)_/.test(n)))
       await db.query(fs.readFileSync(path.join(dir, name), "utf8"));
+    await db.query(fs.readFileSync(path.join(dir,"0024_admin_security.sql"),"utf8"));
+    await db.query(fs.readFileSync(path.join(dir,"0025_admin_soc.sql"),"utf8"));
+    // Exercise the CHECK constraints without inserting any real audit events.
+    await db.query("CREATE TEMP TABLE soc_probe (LIKE admin_auth_events INCLUDING CONSTRAINTS)");
+    try {
+      for (const action of ["VERIFIED", "DENIED", "LOCKED", "REVOKED", "LOGOUT"]) {
+        for (const signal of [null, "REPEATED", "LOCKOUT", "INVALID"]) {
+          const valid = signal === null || (action === "DENIED" && signal === "REPEATED")
+            || (action === "LOCKED" && signal === "LOCKOUT");
+          const attempt = db.query(
+            "INSERT INTO soc_probe(id,principal_id,action,signal,created_at) VALUES(1,$1,$2,$3,now())",
+            [randomUUID(), action, signal],
+          );
+          if (valid) await attempt;
+          else await assert.rejects(attempt, e => e.code === "23514");
+        }
+      }
+      console.log("PASS FE9.2 PostgreSQL audit signal matrix (20 cases)");
+    } finally {
+      await db.query("DROP TABLE pg_temp.soc_probe");
+    }
     const keys = [];
     for (let i = 0; i < 4; i++) {
       const user = randomUUID(),
@@ -93,11 +114,13 @@ async function suite(port, password, browser, mainWeb = false) {
       DATABASE_URL: url + dbName,
       FRONTEND_ORIGIN: "http://127.0.0.1:3000",
     });
+    const verifyAdmin = require("./fe91-check.cjs")(keys,db);
     const { NestFactory } = require("@nestjs/core");
     app = await NestFactory.create(require("../dist/app.module").AppModule, {
       logger: false,
       abortOnError: false,
     });
+    require("./fe9-diagnostic.cjs").install(app);
     app.use(require("cookie-parser")());
     app.setGlobalPrefix("api/v1");
     if (mainWeb) {
@@ -111,6 +134,7 @@ async function suite(port, password, browser, mainWeb = false) {
       app.enableCors({ credentials: true, origin: (origin, done) => done(null, !!origin && origin === allowed) });
       flow = await require("./fe5h-flow.cjs")(app, url + dbName, true);
       await app.listen(0, "127.0.0.1");
+      await verifyAdmin(await app.getUrl());
       await db.query("UPDATE rooms SET status='WAITING_FOR_PAYMENT',join_code_claimed_at=now() WHERE id=$1", [room]);
       const paid = await seed("LP-TEST3");
       await confirmation(db,paid);
@@ -160,7 +184,7 @@ async function suite(port, password, browser, mainWeb = false) {
     if (browser) {
       app.getHttpAdapter().getInstance().get("/chat-test", (_req, res) => {
         res.set("Cache-Control", "no-store").type("html").send(
-          '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/chat-test.css"><title>LowPay · Mô phỏng</title><div id="root"></div><script src="/chat-test.js"></script></html>',
+          '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/chat-test.css"><title>nguoitrunggian · Mô phỏng</title><div id="root"></div><script src="/chat-test.js"></script></html>',
         );
       });
     }
@@ -168,6 +192,7 @@ async function suite(port, password, browser, mainWeb = false) {
     const root = await app.getUrl(),
       base = root + "/api/v1/rooms/room_" + room;
     process.env.FRONTEND_ORIGIN = root;
+    await verifyAdmin(root);
     const cookie = (i) => "escrow_session=" + keys[i].token;
     async function call(i, route, status = 200, body) {
       const r = await fetch(base + "/" + route, {

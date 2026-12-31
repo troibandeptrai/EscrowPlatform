@@ -1,5 +1,6 @@
 "use client";
 
+import { SecurityGate, SecurityPanel, type Snapshot } from "./SecurityPanel";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
@@ -12,7 +13,7 @@ import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { ServiceHealth } from "./ServiceHealth";
 import dynamic from "next/dynamic";
 
-const PreviewReports = process.env.NODE_ENV === "development" ? dynamic(() => import("lowpay-preview").then(module => module.Reports)) : null;
+const PreviewReports = process.env.NODE_ENV === "development" ? dynamic(() => import("nguoitrunggian-preview").then(module => module.Reports)) : null;
 const reportTabs = ["Dòng tiền", "Phòng chờ thanh toán", "Lưu lượng", "Security / SOC", "Nhật ký", "System Health"] as const;
 const unavailable = {
   "Phòng chờ thanh toán": "Chưa kết nối danh sách phòng chờ thanh toán.",
@@ -33,10 +34,10 @@ export function AdminConsole({ disputes = false }: { disputes?: boolean }) {
   if (appMode !== "api" || accessLevel !== "ADMIN") {
     return <p role="alert">Phiên hiện tại không có quyền quan sát.</p>;
   }
-  return <Workspace initial={disputes ? 2 : 0} />;
+  return <SecurityGate>{(security,refreshSecurity)=><Workspace security={security} refreshSecurity={refreshSecurity} initial={disputes ? 2 : 0} />}</SecurityGate>;
 }
 
-function Workspace({ initial }: { initial: number }) {
+function Workspace({ initial, security, refreshSecurity }: { initial: number; security:Snapshot; refreshSecurity:()=>void }) {
   const [tab, setTab] = useState(initial);
   const [rooms, setRooms] = useState<Invitation[]>();
   const [selected, select] = useState<Invitation>();
@@ -136,14 +137,14 @@ function Workspace({ initial }: { initial: number }) {
   const rows = tab === 0 ? found.slice(0,5) : found.slice(current*pageSize, (current+1)*pageSize);
   return <div className={s.shell}>
     <nav className={s.nav} aria-label="Quản trị">
-      <strong><Icon name="shield-check" size={22}/> LowPay Admin</strong>
+      <strong><Icon name="shield-check" size={22}/> nguoitrunggian Admin</strong>
       {tabs.map((name,i) => <Fragment key={name}>{i===3 && <small className={s.label}>{ROOM_PREVIEW ? "Báo cáo mẫu" : "Báo cáo và hệ thống"}</small>}<button aria-pressed={tab===i} disabled={busy} onClick={() => show(i)}>
         <Icon name={icons[i]} size={17}/>{!ROOM_PREVIEW && name==="System Health" ? "Tình trạng hệ thống" : name}{i===2 && !!disputes.length && <b>{disputes.length}</b>}
       </button></Fragment>)}
       <Link href="/">← Trang chủ</Link>
     </nav>
     <div className={s.main}>
-      {tab >= 3 ? (ROOM_PREVIEW && PreviewReports) ? <PreviewReports key={tab} name={section}/> : <>
+      {section==="Security / SOC" ? <SecurityPanel data={security} refresh={refreshSecurity}/> : tab >= 3 ? (ROOM_PREVIEW && PreviewReports) ? <PreviewReports key={tab} name={section}/> : <>
         <header><h1>{section === "System Health" ? "Tình trạng hệ thống" : section}</h1></header>
         {section === "System Health" ? <ServiceHealth/> :
           <section className={s.panel}>

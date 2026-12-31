@@ -219,7 +219,7 @@ export function assertLedgerPostingEnabled(
 ): void {
   if (
     environment.NODE_ENV !== "test"
-    || environment.LOWPAY_ENABLE_LEDGER_TEST_POSTING !== "true"
+    || environment.NGUOITRUNGGIAN_ENABLE_LEDGER_TEST_POSTING !== "true"
   ) {
     throw new LedgerDomainError(
       "LEDGER_POSTING_RULE_UNCONFIGURED",

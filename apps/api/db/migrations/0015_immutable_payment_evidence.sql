@@ -8,7 +8,7 @@ ALTER TABLE payment_intent_events
 
 -- Provider inbox processing and lease fields remain mutable for reconciliation.
 
-CREATE OR REPLACE FUNCTION lowpay_reject_payment_intent_event_mutation()
+CREATE OR REPLACE FUNCTION nguoitrunggian_reject_payment_intent_event_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -20,9 +20,9 @@ $$;
 
 CREATE TRIGGER payment_intent_events_immutable_guard
 BEFORE UPDATE OR DELETE ON payment_intent_events
-FOR EACH ROW EXECUTE FUNCTION lowpay_reject_payment_intent_event_mutation();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_reject_payment_intent_event_mutation();
 
-CREATE OR REPLACE FUNCTION lowpay_reject_payment_evidence_truncate()
+CREATE OR REPLACE FUNCTION nguoitrunggian_reject_payment_evidence_truncate()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -33,9 +33,9 @@ $$;
 
 CREATE TRIGGER payment_intent_events_truncate_guard
 BEFORE TRUNCATE ON payment_intent_events
-FOR EACH STATEMENT EXECUTE FUNCTION lowpay_reject_payment_evidence_truncate();
+FOR EACH STATEMENT EXECUTE FUNCTION nguoitrunggian_reject_payment_evidence_truncate();
 
-CREATE OR REPLACE FUNCTION lowpay_guard_provider_inbox_identity()
+CREATE OR REPLACE FUNCTION nguoitrunggian_guard_provider_inbox_identity()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -66,8 +66,8 @@ $$;
 
 CREATE TRIGGER payment_provider_event_inbox_identity_guard
 BEFORE UPDATE OR DELETE ON payment_provider_event_inbox
-FOR EACH ROW EXECUTE FUNCTION lowpay_guard_provider_inbox_identity();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_guard_provider_inbox_identity();
 
 CREATE TRIGGER payment_provider_event_inbox_truncate_guard
 BEFORE TRUNCATE ON payment_provider_event_inbox
-FOR EACH STATEMENT EXECUTE FUNCTION lowpay_reject_payment_evidence_truncate();
+FOR EACH STATEMENT EXECUTE FUNCTION nguoitrunggian_reject_payment_evidence_truncate();

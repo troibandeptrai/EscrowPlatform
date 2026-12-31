@@ -12,8 +12,8 @@ async function main(): Promise<void> {
   if (process.env.NODE_ENV === "production") {
     throw new Error("This local finalizer is disabled in production. Use a separately reviewed production migration runbook.");
   }
-  if (process.env.LOWPAY_CONFIRM_SENSITIVE_DATA_FINALIZATION !== "true") {
-    throw new Error("Explicit confirmation required: set LOWPAY_CONFIRM_SENSITIVE_DATA_FINALIZATION=true after verifying the development database backfill output.");
+  if (process.env.NGUOITRUNGGIAN_CONFIRM_SENSITIVE_DATA_FINALIZATION !== "true") {
+    throw new Error("Explicit confirmation required: set NGUOITRUNGGIAN_CONFIRM_SENSITIVE_DATA_FINALIZATION=true after verifying the development database backfill output.");
   }
   assertPersonalDataEncryptionKeyConfigured();
 
@@ -26,8 +26,8 @@ async function main(): Promise<void> {
     throw new Error("DATABASE_URL must be a valid PostgreSQL URL.");
   }
   if (!/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(databaseHost)
-      && process.env.LOWPAY_ALLOW_REMOTE_DEV_DATABASE !== "true") {
-    throw new Error("Remote database finalization is blocked by default. Set LOWPAY_ALLOW_REMOTE_DEV_DATABASE=true only after independently confirming this is a development database.");
+      && process.env.NGUOITRUNGGIAN_ALLOW_REMOTE_DEV_DATABASE !== "true") {
+    throw new Error("Remote database finalization is blocked by default. Set NGUOITRUNGGIAN_ALLOW_REMOTE_DEV_DATABASE=true only after independently confirming this is a development database.");
   }
   const migrationPath = resolve(process.cwd(), "db", "migrations", FINAL_MIGRATION);
   const migrationSql = await readFile(migrationPath, "utf8");
@@ -35,15 +35,15 @@ async function main(): Promise<void> {
   const client = await pool.connect();
 
   try {
-    const expectedDatabaseName = process.env.LOWPAY_EXPECTED_DATABASE_NAME?.trim();
+    const expectedDatabaseName = process.env.NGUOITRUNGGIAN_EXPECTED_DATABASE_NAME?.trim();
     if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)) {
-      throw new Error("Set LOWPAY_EXPECTED_DATABASE_NAME to the exact development database name.");
+      throw new Error("Set NGUOITRUNGGIAN_EXPECTED_DATABASE_NAME to the exact development database name.");
     }
     const actualDatabase = await client.query<{ database_name: string }>(
       "SELECT current_database() AS database_name",
     );
     if (actualDatabase.rows[0]?.database_name !== expectedDatabaseName) {
-      throw new Error("Connected database does not match LOWPAY_EXPECTED_DATABASE_NAME; refusing sensitive-data operation.");
+      throw new Error("Connected database does not match NGUOITRUNGGIAN_EXPECTED_DATABASE_NAME; refusing sensitive-data operation.");
     }
     await client.query("BEGIN");
     try {

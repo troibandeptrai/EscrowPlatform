@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="app-footer__inner">
             <div className="app-footer__brand"><Brand compact /><span>Ghi nhận rõ ràng từng bước giao dịch.</span></div>
             <div className="app-footer__links"><Link href="/help">Trợ giúp</Link><Link href="/terms">Điều khoản</Link><Link href="/privacy">Quyền riêng tư</Link><Link href="/settings/notifications">Thông báo</Link></div>
-            <p>© {new Date().getFullYear()} · LowPay</p>
+            <p>© {new Date().getFullYear()} · nguoitrunggian</p>
           </div>
         </footer>
       </div>

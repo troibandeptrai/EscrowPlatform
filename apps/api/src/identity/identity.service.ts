@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { sql, eq } from "drizzle-orm";
 import { IdentityResult } from "./identity.types";
 import { DatabaseService } from "../database/database.service";
 import { browserSessions, principals } from "../database/schema";
@@ -28,10 +28,13 @@ export class IdentityService {
     return { ...created, token, expiresAt };
   }
 
-  async revokeSession(sessionId: string): Promise<void> {
+  async revokeSession(sessionId: string, adminId?: string): Promise<void> {
     const revokedAt = new Date();
-    await this.database.db.update(browserSessions)
+    await this.database.db.transaction(async tx=>{
+    await tx.update(browserSessions)
       .set({ revokedAt })
       .where(eq(browserSessions.id, sessionId));
+    if(adminId) await tx.execute(sql`INSERT INTO admin_auth_events(principal_id,action) VALUES(${adminId},'LOGOUT')`);
+    });
   }
 }

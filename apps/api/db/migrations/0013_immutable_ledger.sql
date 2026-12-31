@@ -112,7 +112,7 @@ CREATE INDEX ledger_entry_lines_account_created_idx
 CREATE INDEX ledger_entry_lines_journal_idx
   ON ledger_entry_lines (journal_id, line_number);
 
-CREATE OR REPLACE FUNCTION lowpay_ledger_reject_truncate()
+CREATE OR REPLACE FUNCTION nguoitrunggian_ledger_reject_truncate()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -122,7 +122,7 @@ END;
 $$;
 
 -- Account identity and accounting semantics become immutable after first use.
-CREATE OR REPLACE FUNCTION lowpay_ledger_guard_account_mutation()
+CREATE OR REPLACE FUNCTION nguoitrunggian_ledger_guard_account_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -145,15 +145,15 @@ $$;
 
 CREATE TRIGGER ledger_accounts_mutation_guard
 BEFORE UPDATE OR DELETE ON ledger_accounts
-FOR EACH ROW EXECUTE FUNCTION lowpay_ledger_guard_account_mutation();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_ledger_guard_account_mutation();
 
 CREATE TRIGGER ledger_accounts_truncate_guard
 BEFORE TRUNCATE ON ledger_accounts
-FOR EACH STATEMENT EXECUTE FUNCTION lowpay_ledger_reject_truncate();
+FOR EACH STATEMENT EXECUTE FUNCTION nguoitrunggian_ledger_reject_truncate();
 
 -- A line must reference an existing account with the same currency.
 -- Inactive accounts may still be used by a controlled reversal of historical entries.
-CREATE OR REPLACE FUNCTION lowpay_ledger_validate_line_account()
+CREATE OR REPLACE FUNCTION nguoitrunggian_ledger_validate_line_account()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -192,11 +192,11 @@ $$;
 
 CREATE TRIGGER ledger_entry_lines_account_currency_guard
 BEFORE INSERT ON ledger_entry_lines
-FOR EACH ROW EXECUTE FUNCTION lowpay_ledger_validate_line_account();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_ledger_validate_line_account();
 
 -- Journal references are validated before posting. Reversals must exactly reverse
 -- a non-reversal journal and must preserve amount/currency.
-CREATE OR REPLACE FUNCTION lowpay_ledger_validate_journal_reference()
+CREATE OR REPLACE FUNCTION nguoitrunggian_ledger_validate_journal_reference()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -224,10 +224,10 @@ $$;
 
 CREATE TRIGGER ledger_journals_reference_guard
 BEFORE INSERT ON ledger_journals
-FOR EACH ROW EXECUTE FUNCTION lowpay_ledger_validate_journal_reference();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_ledger_validate_journal_reference();
 
 -- The canonical database invariant is checked at COMMIT, after all lines are inserted.
-CREATE OR REPLACE FUNCTION lowpay_ledger_assert_journal_balanced(p_journal_id uuid)
+CREATE OR REPLACE FUNCTION nguoitrunggian_ledger_assert_journal_balanced(p_journal_id uuid)
 RETURNS void
 LANGUAGE plpgsql
 AS $$
@@ -283,7 +283,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION lowpay_ledger_deferred_balance_check()
+CREATE OR REPLACE FUNCTION nguoitrunggian_ledger_deferred_balance_check()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -295,7 +295,7 @@ BEGIN
   ELSE
     v_journal_id := NEW.journal_id;
   END IF;
-  PERFORM lowpay_ledger_assert_journal_balanced(v_journal_id);
+  PERFORM nguoitrunggian_ledger_assert_journal_balanced(v_journal_id);
   RETURN NULL;
 END;
 $$;
@@ -303,15 +303,15 @@ $$;
 CREATE CONSTRAINT TRIGGER ledger_journals_balance_deferred
 AFTER INSERT ON ledger_journals
 DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW EXECUTE FUNCTION lowpay_ledger_deferred_balance_check();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_ledger_deferred_balance_check();
 
 CREATE CONSTRAINT TRIGGER ledger_entry_lines_balance_deferred
 AFTER INSERT ON ledger_entry_lines
 DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW EXECUTE FUNCTION lowpay_ledger_deferred_balance_check();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_ledger_deferred_balance_check();
 
 -- Posted journals and lines are append-only. Corrections are new journals.
-CREATE OR REPLACE FUNCTION lowpay_ledger_reject_posted_mutation()
+CREATE OR REPLACE FUNCTION nguoitrunggian_ledger_reject_posted_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -324,22 +324,22 @@ $$;
 
 CREATE TRIGGER ledger_journals_immutable_guard
 BEFORE UPDATE OR DELETE ON ledger_journals
-FOR EACH ROW EXECUTE FUNCTION lowpay_ledger_reject_posted_mutation();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_ledger_reject_posted_mutation();
 
 CREATE TRIGGER ledger_entry_lines_immutable_guard
 BEFORE UPDATE OR DELETE ON ledger_entry_lines
-FOR EACH ROW EXECUTE FUNCTION lowpay_ledger_reject_posted_mutation();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_ledger_reject_posted_mutation();
 
 CREATE TRIGGER ledger_journals_truncate_guard
 BEFORE TRUNCATE ON ledger_journals
-FOR EACH STATEMENT EXECUTE FUNCTION lowpay_ledger_reject_truncate();
+FOR EACH STATEMENT EXECUTE FUNCTION nguoitrunggian_ledger_reject_truncate();
 
 CREATE TRIGGER ledger_entry_lines_truncate_guard
 BEFORE TRUNCATE ON ledger_entry_lines
-FOR EACH STATEMENT EXECUTE FUNCTION lowpay_ledger_reject_truncate();
+FOR EACH STATEMENT EXECUTE FUNCTION nguoitrunggian_ledger_reject_truncate();
 
 -- A fee quote is a snapshot, not a mutable configuration row.
-CREATE OR REPLACE FUNCTION lowpay_reject_fee_quote_mutation()
+CREATE OR REPLACE FUNCTION nguoitrunggian_reject_fee_quote_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -352,14 +352,14 @@ $$;
 
 CREATE TRIGGER fee_quotes_immutable_guard
 BEFORE UPDATE OR DELETE ON fee_quotes
-FOR EACH ROW EXECUTE FUNCTION lowpay_reject_fee_quote_mutation();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_reject_fee_quote_mutation();
 
 CREATE TRIGGER fee_quotes_truncate_guard
 BEFORE TRUNCATE ON fee_quotes
-FOR EACH STATEMENT EXECUTE FUNCTION lowpay_ledger_reject_truncate();
+FOR EACH STATEMENT EXECUTE FUNCTION nguoitrunggian_ledger_reject_truncate();
 
 -- Payment Intent state may evolve, but the quoted commercial snapshot must not.
-CREATE OR REPLACE FUNCTION lowpay_protect_payment_intent_snapshot()
+CREATE OR REPLACE FUNCTION nguoitrunggian_protect_payment_intent_snapshot()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -406,4 +406,4 @@ $$;
 
 CREATE TRIGGER payment_intents_snapshot_immutable_guard
 BEFORE UPDATE ON payment_intents
-FOR EACH ROW EXECUTE FUNCTION lowpay_protect_payment_intent_snapshot();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_protect_payment_intent_snapshot();

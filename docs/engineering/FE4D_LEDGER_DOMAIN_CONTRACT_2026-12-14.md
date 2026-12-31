@@ -1,4 +1,4 @@
-# LowPay / EscrowPlatform — FE-4D Ledger Domain Contract
+# nguoitrunggian / EscrowPlatform — FE-4D Ledger Domain Contract
 
 **Ngày:** 2026-12-14
 **Milestone:** FE-4D.0 — Ledger Domain Contract
@@ -15,7 +15,7 @@
 
 Tài liệu này là hợp đồng miền (Domain Contract) dùng chung cho năm workstream FE-4D.1 đến FE-4D.5. Mục tiêu là thống nhất ngôn ngữ nghiệp vụ, cấu trúc dữ liệu, bất biến kế toán, ranh giới trách nhiệm và điều kiện an toàn trước khi các workstream triển khai song song.
 
-Đây **chưa phải** xác nhận rằng LowPay đã có một hệ thống kế toán sản xuất, đã được phép hoạt động như đơn vị giữ tiền, hoặc đã có cơ sở ghi nhận doanh thu/nghĩa vụ tài chính thực tế. Ledger trong milestone này là sổ cái nội bộ phục vụ mô hình hóa và kiểm thử nghiệp vụ trong môi trường development/test/sandbox.
+Đây **chưa phải** xác nhận rằng nguoitrunggian đã có một hệ thống kế toán sản xuất, đã được phép hoạt động như đơn vị giữ tiền, hoặc đã có cơ sở ghi nhận doanh thu/nghĩa vụ tài chính thực tế. Ledger trong milestone này là sổ cái nội bộ phục vụ mô hình hóa và kiểm thử nghiệp vụ trong môi trường development/test/sandbox.
 
 Các quyết định còn mở trong G0 Decision Log vẫn giữ nguyên trạng thái. Tài liệu này không tự phê duyệt thay cho người dùng các nội dung như Fee Policy, quyền giữ tiền, cấu trúc custody, nghĩa vụ hoàn tiền, quyền giải ngân hoặc tư cách pháp lý của đơn vị vận hành.
 
@@ -76,8 +76,8 @@ G0 v1.2 xác định prototype chỉ được triển khai mock/sandbox và khô
 Vì vậy:
 
 - Ledger MUST được gọi là **internal ledger/subledger for the prototype** trong tài liệu và UI nội bộ.
-- Ledger MUST NOT tự suy ra LowPay là chủ sở hữu tiền, đơn vị giữ tiền, ngân hàng, tổ chức trung gian thanh toán hoặc escrow custodian.
-- Không được tạo sẵn bút toán hoặc account mapping ngụ ý rằng LowPay đang nắm giữ tiền Buyer hay có nghĩa vụ giải ngân cho Seller khi mô hình dòng tiền chưa được phê duyệt.
+- Ledger MUST NOT tự suy ra nguoitrunggian là chủ sở hữu tiền, đơn vị giữ tiền, ngân hàng, tổ chức trung gian thanh toán hoặc escrow custodian.
+- Không được tạo sẵn bút toán hoặc account mapping ngụ ý rằng nguoitrunggian đang nắm giữ tiền Buyer hay có nghĩa vụ giải ngân cho Seller khi mô hình dòng tiền chưa được phê duyệt.
 - Không được biến `PaymentIntent.status = CONFIRMED` của mock provider thành bằng chứng nhận tiền ngoài đời.
 - Mọi dữ liệu test phải được đánh dấu/giới hạn ở môi trường test; không trộn với dữ liệu tài chính thực tế.
 
@@ -95,7 +95,7 @@ Khi thiếu account mapping, thiếu posting rule version, source event không �
 
 ### 2.3. Không tự phê duyệt accounting treatment
 
-Các account class `ASSET`, `LIABILITY`, `EQUITY`, `REVENUE`, `EXPENSE` là phân loại kế toán tổng quát, không phải quyết định rằng một khoản cụ thể thuộc tài sản, nợ phải trả hay doanh thu của LowPay.
+Các account class `ASSET`, `LIABILITY`, `EQUITY`, `REVENUE`, `EXPENSE` là phân loại kế toán tổng quát, không phải quyết định rằng một khoản cụ thể thuộc tài sản, nợ phải trả hay doanh thu của nguoitrunggian.
 
 Chart of Accounts cho production và mapping Debit/Credit theo từng dòng tiền chỉ được chốt sau khi mô hình dòng tiền, vai trò provider, quyền vận hành và accounting treatment được xác nhận. Dữ liệu chart dùng trong test phải là fixture TEST-ONLY.
 
@@ -146,7 +146,7 @@ Mỗi Journal có duy nhất một currency. Tất cả account được sử d�
 | Posting Source | Sự kiện nghiệp vụ được phép kích hoạt posting | Phải do backend xác minh, không nhận từ client |
 | Fee Quote | Báo giá phí được tạo từ Fee Policy version | Chưa phải phí đã thu hoặc doanh thu |
 | Fee Assessed | Phí được xác định theo một Fee Quote hợp lệ | Chưa đồng nghĩa tiền đã về |
-| Fee Collected | Phần phí đã được xác nhận nhận/settle theo nguồn có thẩm quyền | Không tự suy ra LowPay đã sở hữu tiền hoặc khoản đó là doanh thu |
+| Fee Collected | Phần phí đã được xác nhận nhận/settle theo nguồn có thẩm quyền | Không tự suy ra nguoitrunggian đã sở hữu tiền hoặc khoản đó là doanh thu |
 | Revenue Recognized | Khoản doanh thu được ghi nhận theo accounting policy đã phê duyệt và điều kiện ghi nhận đã thỏa mãn | Là sự kiện kế toán riêng; không suy ra chỉ từ Fee Collected |
 | Reversal Journal | Journal mới đảo ngược đầy đủ một Journal đã post | Không sửa Journal gốc |
 | Adjustment Journal | Journal mới ghi nhận điều chỉnh | Có reason và reference; không sửa Journal gốc |
@@ -343,7 +343,7 @@ Provider lookup/network call không được thực hiện bên trong database t
 - Source không đang ở trạng thái manual review hoặc bị quarantine.
 - Posting Rule version đang được enable.
 
-Chỉ `CONFIRMED` không tự động có nghĩa là có thể ghi nhận một khoản tiền thuộc quyền sở hữu/custody của LowPay. Điều kiện hạch toán cụ thể vẫn phụ thuộc mô hình dòng tiền được duyệt.
+Chỉ `CONFIRMED` không tự động có nghĩa là có thể ghi nhận một khoản tiền thuộc quyền sở hữu/custody của nguoitrunggian. Điều kiện hạch toán cụ thể vẫn phụ thuộc mô hình dòng tiền được duyệt.
 
 ### 7.2. Fee lifecycle — phân biệt ba khái niệm
 
@@ -351,7 +351,7 @@ Chỉ `CONFIRMED` không tự động có nghĩa là có thể ghi nhận một 
 
 - Fee Quote là báo giá được tạo từ Fee Policy version.
 - Lưu `transaction_amount`, `fee_amount`, `total_amount`, `currency`, `terms_fingerprint`, `policy_version`, thời điểm tạo và hết hạn.
-- Fee Quote không chứng minh Buyer đã thanh toán hoặc LowPay đã nhận phí.
+- Fee Quote không chứng minh Buyer đã thanh toán hoặc nguoitrunggian đã nhận phí.
 
 **Fee Assessed**
 
@@ -364,7 +364,7 @@ Chỉ `CONFIRMED` không tự động có nghĩa là có thể ghi nhận một 
 
 - Là sự kiện xác nhận khoản phí đã thực sự được nhận/settle theo nguồn có thẩm quyền và theo đúng mô hình dòng tiền được phê duyệt.
 - Không được suy ra Fee Collected chỉ từ Fee Quote, Fee Assessed hoặc trạng thái `PaymentIntent = CONFIRMED` nếu nguồn xác nhận không đủ để xác định phần phí đã thu.
-- Fee Collected không tự chứng minh LowPay là chủ sở hữu tiền, đơn vị custody, hoặc khoản phí đã đủ điều kiện ghi nhận thành doanh thu.
+- Fee Collected không tự chứng minh nguoitrunggian là chủ sở hữu tiền, đơn vị custody, hoặc khoản phí đã đủ điều kiện ghi nhận thành doanh thu.
 
 **Revenue Recognized**
 
@@ -787,7 +787,7 @@ Test suite phải chạy trên PostgreSQL thật/disposable test database, khôn
 | O-01 | Công thức Fee Policy, threshold, cap, min/max và rounding | Không được tự tính fee hoặc tạo policy |
 | O-02 | Thời điểm Fee Quote được cố định/immutable | Phải bảo toàn snapshot; cần xác nhận point-in-time |
 | O-03 | Provider collection source và khả năng authoritative verification | Chỉ test/mock; production source chưa được bật |
-| O-04 | LowPay có quyền nhận/giữ tiền hay chỉ ghi nhận external transfer | Không seed custody/asset/liability mapping production |
+| O-04 | nguoitrunggian có quyền nhận/giữ tiền hay chỉ ghi nhận external transfer | Không seed custody/asset/liability mapping production |
 | O-05 | Accounting treatment của transaction principal, intermediary fee, provider fee và nghĩa vụ Seller | Không bật posting rule thực tế |
 | O-06 | Refund initiator và quy trình mutual consent | FE-4D không xử lý refund; FE-4E phụ trách |
 | O-07 | Manual ledger adjustment approval/actor policy | Không tạo manual adjustment UI/API |
@@ -865,7 +865,7 @@ The account identity guard freezes code, name, account class, normal side, curre
 ### 19.1 Test-only posting target verification
 
 - A test feature flag is not sufficient to authorize Ledger writes.
-- Before posting, the service MUST validate `NODE_ENV=test`, explicit `LOWPAY_CONFIRM_LEDGER_TEST_DATABASE=true`, an exact `LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME`, a PostgreSQL URL whose host is loopback, and a URL database name equal to the expected name.
+- Before posting, the service MUST validate `NODE_ENV=test`, explicit `NGUOITRUNGGIAN_CONFIRM_LEDGER_TEST_DATABASE=true`, an exact `NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME`, a PostgreSQL URL whose host is loopback, and a URL database name equal to the expected name.
 - The service MUST query `SELECT current_database()` through the same database pool used for the posting transaction and compare the actual database name to the expected name.
 - Posting MUST fail closed if any value is missing, inconsistent, remote, or not a disposable test database.
 

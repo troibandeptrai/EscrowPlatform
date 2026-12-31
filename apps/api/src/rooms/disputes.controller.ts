@@ -1,5 +1,6 @@
 import { RoomOriginGuard } from "./room-origin.guard";
 import {
+  ForbiddenException,
   BadRequestException,
   Body,
   Controller,
@@ -81,6 +82,8 @@ export class DisputeObserverController {
   observe(@Param("roomId") room: string, @Req() req: AuthenticatedRequest, @Body() body: unknown) {
     const input = admin.safeParse(body);
     if (!input.success) throw new BadRequestException("Yêu cầu không hợp lệ.");
+    if ((input.data.action==="PHONE" || input.data.action==="NOTE") &&
+        !["REVIEWER","SECURITY"].includes(req.auth!.adminRole || "")) throw new ForbiddenException();
     return this.service.observe(room, req.auth!, input.data);
   }
 }

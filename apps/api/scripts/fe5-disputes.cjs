@@ -23,6 +23,7 @@ module.exports = async ({ db, root, cookie, room, closed }) => {
     [digest(otherToken), digest(cookie(3).split("=")[1])],
   );
   assert.equal(other.rowCount, 1);
+  await db.query("INSERT INTO admin_grants(session_id,principal_id,role,config_id,expires_at) SELECT $1,g.principal_id,g.role,g.config_id,g.expires_at FROM admin_grants g JOIN browser_sessions s ON s.id=g.session_id WHERE s.token_hash=$2",[other.rows[0].id,digest(cookie(3).split("=")[1])]);
   async function denied(path, session, origin, payload, status) {
     const res = await fetch(root + "/api/v1/" + path, {
       method: "POST",

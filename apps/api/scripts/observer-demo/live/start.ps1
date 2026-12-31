@@ -1,6 +1,6 @@
 param([switch]$VerifyOnly,[switch]$RunBrowser)
 $ErrorActionPreference='Stop'
-$name='lowpay-obs-'+[guid]::NewGuid().ToString('N')
+$name='nguoitrunggian-obs-'+[guid]::NewGuid().ToString('N')
 $pw=[guid]::NewGuid().ToString('N')
 $admin=[guid]::NewGuid().ToString('N')
 $started=$false

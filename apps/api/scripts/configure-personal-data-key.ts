@@ -70,13 +70,13 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (process.env.LOWPAY_CONFIRM_NEW_PERSONAL_DATA_KEY !== "true") {
-    throw new Error("Set LOWPAY_CONFIRM_NEW_PERSONAL_DATA_KEY=true only when creating the first personal-data encryption key for this development environment.");
+  if (process.env.NGUOITRUNGGIAN_CONFIRM_NEW_PERSONAL_DATA_KEY !== "true") {
+    throw new Error("Set NGUOITRUNGGIAN_CONFIRM_NEW_PERSONAL_DATA_KEY=true only when creating the first personal-data encryption key for this development environment.");
   }
 
   const key = randomBytes(32).toString("base64");
   const separator = content.length === 0 || content.endsWith("\n") ? "" : "\n";
-  const next = `${content}${separator}\n# LowPay application-layer encryption key. Back up securely; never commit this file.\nPERSONAL_DATA_ENCRYPTION_KEY=${key}\n`;
+  const next = `${content}${separator}\n# nguoitrunggian application-layer encryption key. Back up securely; never commit this file.\nPERSONAL_DATA_ENCRYPTION_KEY=${key}\n`;
   await writeFile(envPath, next, { encoding: "utf8" });
   process.stdout.write("Generated and stored PERSONAL_DATA_ENCRYPTION_KEY in apps/api/.env. The key was not printed. Back up this secret securely before encrypting existing data.\n");
 }

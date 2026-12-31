@@ -1,6 +1,6 @@
 # FE-4E.2 — Quan sát phòng mẫu
 
-Chạy apps/api/scripts/observer-demo/live/start.ps1 bằng Windows PowerShell với Docker Desktop (Linux containers), Node 20.9+ và các dependency của apps/api. Thêm -VerifyOnly để kiểm tra HTTP rồi thoát. PostgreSQL 18 chạy trong container riêng ở cổng loopback do Docker chọn. Dừng với Ctrl+C. Nếu tắt cưỡng bức, kiểm tra container lowpay-obs- còn chạy trước khi mở lại.
+Chạy apps/api/scripts/observer-demo/live/start.ps1 bằng Windows PowerShell với Docker Desktop (Linux containers), Node 20.9+ và các dependency của apps/api. Thêm -VerifyOnly để kiểm tra HTTP rồi thoát. PostgreSQL 18 chạy trong container riêng ở cổng loopback do Docker chọn. Dừng với Ctrl+C. Nếu tắt cưỡng bức, kiểm tra container nguoitrunggian-obs- còn chạy trước khi mở lại.
 
 Mở địa chỉ Open trong terminal, nhập mã Demo access code. Mã dùng lại được trong vòng đời tiến trình. Không chia sẻ mã. Tối đa 8 phiên, 15 phút mỗi phiên. Khi thoát, API đóng kết nối riêng và PostgreSQL bỏ bảng tạm. Nếu trình duyệt mất kết nối, máy chủ thu hồi phiên theo thời hạn. Nhật ký console gồm thời điểm, loại thao tác, mã phòng mẫu và mã HTTP. Bộ nhớ máy chủ giữ tối đa 128 lượt gần nhất đến khi dừng. Không ghi IP, mã phiên hoặc số điện thoại vào nhật ký ứng dụng.
 

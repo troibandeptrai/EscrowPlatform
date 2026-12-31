@@ -11,9 +11,9 @@ async function main(): Promise<void> {
   if (!connectionString) throw new Error("DATABASE_URL is required.");
   const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 5_000 });
   try {
-    const expectedDatabaseName = process.env.LOWPAY_EXPECTED_DATABASE_NAME?.trim();
+    const expectedDatabaseName = process.env.NGUOITRUNGGIAN_EXPECTED_DATABASE_NAME?.trim();
     if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)) {
-      throw new Error("Set LOWPAY_EXPECTED_DATABASE_NAME to the exact development database name.");
+      throw new Error("Set NGUOITRUNGGIAN_EXPECTED_DATABASE_NAME to the exact development database name.");
     }
     const actualDatabase = await pool.query<{ database_name: string }>(
       "SELECT current_database() AS database_name",
@@ -21,7 +21,7 @@ async function main(): Promise<void> {
     assert.equal(actualDatabase.rows[0]?.database_name, expectedDatabaseName, "Refusing to inspect an unexpected database.");
     const databaseHost = new URL(connectionString).hostname.toLowerCase();
     if (!/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(databaseHost)
-        && process.env.LOWPAY_ALLOW_REMOTE_DEV_DATABASE !== "true") {
+        && process.env.NGUOITRUNGGIAN_ALLOW_REMOTE_DEV_DATABASE !== "true") {
       throw new Error("Remote database inspection is blocked by default; explicitly confirm a development database first.");
     }
 

@@ -1,7 +1,7 @@
 -- FE-4D final hardening: reject unapproved adjustments and user-provided metadata.
 -- This migration is restricted by migrate.ts to a confirmed loopback disposable test database.
 
-CREATE OR REPLACE FUNCTION lowpay_ledger_reject_unapproved_adjustment()
+CREATE OR REPLACE FUNCTION nguoitrunggian_ledger_reject_unapproved_adjustment()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -16,7 +16,7 @@ $$;
 
 CREATE TRIGGER ledger_journals_adjustment_disabled_guard
 BEFORE INSERT ON ledger_journals
-FOR EACH ROW EXECUTE FUNCTION lowpay_ledger_reject_unapproved_adjustment();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_ledger_reject_unapproved_adjustment();
 
 ALTER TABLE ledger_journals
   ADD CONSTRAINT ledger_journals_source_id_system_reference_check

@@ -78,6 +78,16 @@ with sync_playwright() as pw:
             route.fulfill(status=status, json=data)
         page.route("**/api/v1/identity", lambda r: r.fulfill(
             json=dict(principalId="test", accessLevel=role)))
+        verified = False
+        def security(route):
+            if not verified: return route.fulfill(json=dict(verified=False,configured=True))
+            route.fulfill(json=dict(verified=True,role="SECURITY",sessions=[dict(id="test",current=True,started=stamp,expires=stamp)],events=[]))
+        def verify(route):
+            global verified
+            verified = True
+            route.fulfill(json=dict(verified=True))
+        page.route("**/api/v1/admin/security", security)
+        page.route("**/api/v1/admin/security/verify", verify)
         page.route("**/api/v1/observer/disputes/all", directory)
         page.route("**/api/v1/health", lambda r: r.fulfill(json={"status":"ok"}))
         for asset in ("dashboard.js", "finance.js", "finance-view.js", "dashboard.css"):
@@ -88,6 +98,10 @@ with sync_playwright() as pw:
         assert not calls
         role = "ADMIN"
         page.reload()
+        page.get_by_label("Mật khẩu quản trị").fill("fixture-only")
+        assert not calls
+        page.get_by_label("Mã từ ứng dụng xác thực").fill("123456")
+        page.get_by_role("button", name="Xác thực",exact=True).click()
         expect(page.get_by_text("Phòng từ API")).to_be_visible()
         page.get_by_role("button", name="Lọc theo Chờ thống nhất điều kiện").click()
         expect(page.get_by_role("button", name="Vào quan sát")).to_have_count(1)
@@ -104,6 +118,9 @@ with sync_playwright() as pw:
         expect(page.get_by_text("Chưa có nguồn báo cáo dòng tiền cho phiên này.")).to_be_visible()
         page.get_by_role("button", name="Tình trạng hệ thống").click()
         expect(page.get_by_text("API phản hồi", exact=True)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.get_by_role("button", name="Security / SOC").click()
+        expect(page.get_by_text("Phiên hiện tại",exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert set(calls) == {"ADMIN"}
         page.close()

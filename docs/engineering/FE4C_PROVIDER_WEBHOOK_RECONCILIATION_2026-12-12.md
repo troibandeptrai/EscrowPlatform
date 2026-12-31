@@ -6,7 +6,7 @@
 
 - Public webhook receiver captures the exact raw request body for signature verification.
 - Test-only HMAC adapter uses timestamp + event ID + raw body, timing-safe signature comparison, a five-minute replay window, bounded body size, and strict normalized payload validation.
-- The test adapter is available only outside production when `LOWPAY_ENABLE_TEST_WEBHOOKS=true` and a 32-byte-or-longer test secret is configured. Production adapter registry remains empty and fails closed with HTTP 503.
+- The test adapter is available only outside production when `NGUOITRUNGGIAN_ENABLE_TEST_WEBHOOKS=true` and a 32-byte-or-longer test secret is configured. Production adapter registry remains empty and fails closed with HTTP 503.
 - Durable webhook inbox persists normalized fields and payload hash, not raw payload or signature.
 - Unique provider/event ID constraint provides durable deduplication. Identical deliveries are acknowledged as duplicates; reusing an event ID with a different payload is rejected.
 - Reconciliation claims due inbox rows with row locks and `SKIP LOCKED`, uses processing leases, bounded retries, exponential backoff, and a manual-review terminal queue.
@@ -23,7 +23,7 @@ It covers invalid signatures, stale timestamps, unconfigured providers, valid re
 
 ## Security review hardening
 
-- Production binds the payment-provider token to an unconfigured provider that returns HTTP 503. The mock provider requires both a `development`/`test` environment and the explicit `LOWPAY_ENABLE_MOCK_PAYMENT_PROVIDER=true` opt-in.
+- Production binds the payment-provider token to an unconfigured provider that returns HTTP 503. The mock provider requires both a `development`/`test` environment and the explicit `NGUOITRUNGGIAN_ENABLE_MOCK_PAYMENT_PROVIDER=true` opt-in.
 - The mock HMAC webhook adapter and test observation mutator are enabled only when `NODE_ENV=test` and the test feature flag is enabled.
 - Reconciliation claims carry a per-claim UUID fencing token. Stale workers cannot retry, quarantine, or apply observations after their claim expires or is replaced.
 - The final confirmation interval is enforced against the payment intent's `detectedAt` and the timestamp of the second authoritative lookup, so a distinct webhook event cannot bypass the interval.

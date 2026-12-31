@@ -8,6 +8,7 @@ import s from "./disputes.module.css";
 export type Invitation = { roomId: string; id: string; code: string | null; invitedAt: string | null; status: RoomStatus; title: string; createdAt: string };
 type Entry = { seq: number; kind: string; role: string | null; body: string; at: string };
 type Detail = {
+  canReview?: boolean;
   info: RoomInfo;
   items: Entry[];
   events: Step[];
@@ -309,6 +310,7 @@ export function Room({ room, exit }: { room: Invitation; exit: (message: string)
               </small>
               </>}
               <Facts info={detail.info} />
+              {detail.canReview && <>
               <small>Lượt xem số được ghi nhật ký. Tự ẩn sau 15 giây.</small>
               <div className={s.row}>
                 {["BUYER", "SELLER"].map((r) => (
@@ -320,9 +322,9 @@ export function Room({ room, exit }: { room: Invitation; exit: (message: string)
                     {phone?.role === r ? "Ẩn " + phone.value : "Xem SĐT " + who(r).toLowerCase()}
                   </button>
                 ))}
-              </div>
+              </div></>}
             </div>
-            <div className={s.box}>
+            {detail.canReview && <div className={s.box}>
               <details>
                 <summary>Nhật ký và ghi chú nội bộ</summary>
                 <Events events={detail.events} />
@@ -339,7 +341,7 @@ export function Room({ room, exit }: { room: Invitation; exit: (message: string)
                   Lưu ghi chú nội bộ
                 </button>
               </details>
-            </div>
+            </div>}
           </div>
         </div>
       )}

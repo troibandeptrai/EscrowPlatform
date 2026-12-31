@@ -1,8 +1,8 @@
-# LowPay / EscrowPlatform — FE-4 Master Status & Handoff
+# nguoitrunggian / EscrowPlatform — FE-4 Master Status & Handoff
 
 ## Rà soát ngày 20/12/2026
 
-Khi hai bên đồng ý hoàn tiền, người mua nhận lại giá trị giao dịch. LowPay giữ lại phí trung gian đã thu. Phí chờ xác minh chưa tính vào phí đã thu. Chưa xác lập doanh thu kế toán. Xem [kết quả kiểm thử và các phần còn mở của FE-4](FE4_MASTER_REVIEW_2026-12-20.md).
+Khi hai bên đồng ý hoàn tiền, người mua nhận lại giá trị giao dịch. nguoitrunggian giữ lại phí trung gian đã thu. Phí chờ xác minh chưa tính vào phí đã thu. Chưa xác lập doanh thu kế toán. Xem [kết quả kiểm thử và các phần còn mở của FE-4](FE4_MASTER_REVIEW_2026-12-20.md).
 
 ## Cập nhật ngày 19/12/2026
 
@@ -38,7 +38,7 @@ Các nhãn được dùng:
 - **Chưa xác nhận:** Không đủ bằng chứng để khẳng định trạng thái trên database hoặc môi trường chạy hiện tại.
 - **Bị khóa bởi quyết định:** Không được tự suy đoán hoặc hardcode thay cho quyết định nghiệp vụ/pháp lý.
 
-Tình trạng trong tài liệu không đồng nghĩa với production readiness. Một endpoint, migration hoặc test PASS không chứng minh rằng LowPay được phép xử lý tiền thật.
+Tình trạng trong tài liệu không đồng nghĩa với production readiness. Một endpoint, migration hoặc test PASS không chứng minh rằng nguoitrunggian được phép xử lý tiền thật.
 
 ## 2. Bản đồ phạm vi FE-4 đã thống nhất
 
@@ -254,7 +254,7 @@ Phạm vi dự kiến:
 7. **No client authority:** client không được tự tạo journal, chọn tài khoản debit/credit hoặc sửa balance.
 8. **Traceability:** mỗi posting phải truy ngược được tới nguồn như Payment Intent, provider event, fee quote, refund hoặc payout record phù hợp.
 9. **No personal data in ledger metadata:** ledger giữ identifier nghiệp vụ cần thiết; không sao chép phone number, display name, account number hoặc thông tin cá nhân vào description/metadata.
-10. **No assumed custody:** không tạo cách hạch toán thể hiện LowPay đang giữ tiền thật hoặc có quyền giải ngân nếu provider/legal/operating model chưa được xác minh. Giai đoạn hiện tại chỉ chạy test/simulation.
+10. **No assumed custody:** không tạo cách hạch toán thể hiện nguoitrunggian đang giữ tiền thật hoặc có quyền giải ngân nếu provider/legal/operating model chưa được xác minh. Giai đoạn hiện tại chỉ chạy test/simulation.
 
 ### 6.3 Ranh giới Payment Intent và Ledger
 
@@ -572,7 +572,7 @@ These are local/user-run results, not a claim that an independent GitHub Actions
 
 ### 15.5 Security priority for subsequent milestones
 
-Security is the top acceptance priority across LowPay. Threat modeling and verification must explicitly cover server takeover/RCE, privilege escalation, unauthorized database changes, API credential/session compromise, IDOR and replay/concurrency abuse.
+Security is the top acceptance priority across nguoitrunggian. Threat modeling and verification must explicitly cover server takeover/RCE, privilege escalation, unauthorized database changes, API credential/session compromise, IDOR and replay/concurrency abuse.
 
 Bank-beneficiary substitution is a critical financial threat, especially for Seller payout. Before any payout capability is enabled, verify server-side authorization and participant/room binding; immutable or fully auditable destination change history; state-based change restrictions; protection against stale/concurrent requests and mass assignment; integrity of the bank catalogue/API source; independent confirmation of the intended beneficiary where supported; and fail-closed behavior when destination integrity is uncertain. UI checks or a successful bank-list API response are not security controls by themselves. Never expose bank destination details in Ledger metadata or logs.
 

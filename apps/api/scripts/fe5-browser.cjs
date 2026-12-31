@@ -43,14 +43,14 @@ module.exports = async function check({ root, room, cookies, demo = false }) {
         const role=room.participants.find(p=>p.isCurrentUser)?.role;
         if(!role) return <p role="alert">Không thể truy cập phòng.</p>;
         return <main className="lp-main">
-          <header className="lp-top"><b>LowPay</b><small>Mô phỏng</small><span>{role==="BUYER"?"Người mua":"Người bán"}</span></header>
+          <header className="lp-top"><b>nguoitrunggian</b><small>Mô phỏng</small><span>{role==="BUYER"?"Người mua":"Người bán"}</span></header>
           <div className="lp-grid">
           <RoomOverview room={room}/>
           <RoomActivity room={room} key={room.roomId+role} demoStep={<DemoStep room={room} role={role}/>}/>
           </div>
         </main>
       }
-      createRoot(document.getElementById('root')).render(location.hash==="#2"?<main className="lp-main"><header className="lp-top"><b>LowPay</b><small>Mô phỏng</small><span>Quản trị viên</span></header><ObserverDesk/></main>:<ParticipantRoom/>);`,
+      createRoot(document.getElementById('root')).render(location.hash==="#2"?<main className="lp-main"><header className="lp-top"><b>nguoitrunggian</b><small>Mô phỏng</small><span>Quản trị viên</span></header><ObserverDesk/></main>:<ParticipantRoom/>);`,
     },
     nodePaths: [path.join(web, "node_modules")],
     tsconfig: path.join(web, "tsconfig.json"),

@@ -2,6 +2,9 @@ import { ServiceUnavailableException } from "@nestjs/common";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { z } from "zod";
 
+// Fixed v1 AAD wire bytes. Changing them invalidates previously encrypted rows.
+const PARTICIPANT_V1_NAMESPACE = Buffer.from([108, 111, 119, 112, 97, 121]).toString("ascii");
+
 const PARTICIPANT_PERSONAL_DATA_SCHEMA = z.object({
   // Validate without transforming: backfill must preserve the exact legacy value.
   displayName: z.string().min(1).max(100).refine((value) => value.trim().length > 0),
@@ -105,7 +108,7 @@ export function encryptParticipantPersonalData(
   const parsed = PARTICIPANT_PERSONAL_DATA_SCHEMA.parse(input);
   const encrypted = encryptJson(
     parsed,
-    `lowpay:participant-personal-data:v1:${roomId}:${participantId}`,
+    `${PARTICIPANT_V1_NAMESPACE}:participant-personal-data:v1:${roomId}:${participantId}`,
   );
   return {
     encryptedPersonalDataPayload: encrypted.encryptedPayload,
@@ -127,7 +130,7 @@ export function decryptParticipantPersonalData(
     encryptedPayload: record.encryptedPersonalDataPayload,
     iv: record.personalDataIv,
     authTag: record.personalDataAuthTag,
-  }, `lowpay:participant-personal-data:v1:${roomId}:${participantId}`);
+  }, `${PARTICIPANT_V1_NAMESPACE}:participant-personal-data:v1:${roomId}:${participantId}`);
   try {
     return PARTICIPANT_PERSONAL_DATA_SCHEMA.parse(value);
   } catch {

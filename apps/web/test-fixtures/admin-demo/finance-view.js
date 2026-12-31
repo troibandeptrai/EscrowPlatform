@@ -1,7 +1,7 @@
 "use strict";
 window.financeView=(()=>{
   const f=demoFinance, byId=id=>document.getElementById(id);
-  const policy="Khi hai bên đồng ý hoàn tiền, người mua nhận lại giá trị giao dịch. LowPay giữ lại phí trung gian đã thu.";
+  const policy="Khi hai bên đồng ý hoàn tiền, người mua nhận lại giá trị giao dịch. nguoitrunggian giữ lại phí trung gian đã thu.";
   const fmt=x=>x==null?"Chưa có":money(x);
   const pairs=rows=>rows.map(([key,value])=>'<div class="line-item"><span>'+safe(key)+'</span><strong>'+safe(value)+'</strong></div>').join("");
   let from,to,audit;
@@ -115,7 +115,7 @@ window.financeView=(()=>{
       if(byId("admin-shell").hidden)return;
       const url=URL.createObjectURL(new Blob(["\uFEFF",f.feeCsv(r.rows)],{type:"text/csv;charset=utf-8"}));
       const a=nodeLink(url);
-      a.download="LowPay-phi-"+from+"-"+to+".csv";
+      a.download="nguoitrunggian-phi-"+from+"-"+to+".csv";
       a.click();
       setTimeout(()=>URL.revokeObjectURL(url),30000);
       record("Yêu cầu xuất CSV phí",r.fees.entries.length);
@@ -159,7 +159,7 @@ window.financeView=(()=>{
   }
   function nodeLink(url){
     const a=document.createElement("a");
-    a.href=url;a.download="LowPay-demo-"+from+"-"+to+".csv";
+    a.href=url;a.download="nguoitrunggian-demo-"+from+"-"+to+".csv";
     return a;
   }
   function summary(){

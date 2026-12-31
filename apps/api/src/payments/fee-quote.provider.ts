@@ -16,14 +16,14 @@ export interface FeeQuoteProvider {
 }
 
 /**
- * Safe default until LowPay's fee formula, rounding, caps and policy version
+ * Safe default until nguoitrunggian's fee formula, rounding, caps and policy version
  * are explicitly approved and implemented. Never substitutes a zero fee.
  */
 @Injectable()
 export class UnconfiguredFeeQuoteProvider implements FeeQuoteProvider {
   async createQuote(_input: FeeQuoteInput): Promise<FeeQuote> {
     throw new ServiceUnavailableException(
-      "Payment is disabled until the LowPay fee policy has been configured.",
+      "Payment is disabled until the nguoitrunggian fee policy has been configured.",
     );
   }
 }

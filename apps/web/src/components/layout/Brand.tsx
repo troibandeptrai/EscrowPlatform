@@ -5,7 +5,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link href="/" className={`brand${compact ? " brand--compact" : ""}`} aria-label="Về trang chủ">
       <span className="brand__mark"><Icon name="arrow-right" size={18} /></span>
-      <span className="brand__copy"><strong>LowPay</strong></span>
+      <span className="brand__copy"><strong>nguoitrunggian</strong></span>
     </Link>
   );
 }

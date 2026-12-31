@@ -7,7 +7,7 @@ ALTER TABLE participant_bank_destinations
   ADD CONSTRAINT participant_bank_destinations_encryption_version_check
   CHECK (encryption_version IN (1, 2));
 
-CREATE OR REPLACE FUNCTION lowpay_guard_bank_destination_mutation()
+CREATE OR REPLACE FUNCTION nguoitrunggian_guard_bank_destination_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -72,9 +72,9 @@ $$;
 
 CREATE TRIGGER participant_bank_destinations_mutation_guard
 BEFORE INSERT OR UPDATE OR DELETE ON participant_bank_destinations
-FOR EACH ROW EXECUTE FUNCTION lowpay_guard_bank_destination_mutation();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_guard_bank_destination_mutation();
 
-CREATE OR REPLACE FUNCTION lowpay_reject_bank_destination_truncate()
+CREATE OR REPLACE FUNCTION nguoitrunggian_reject_bank_destination_truncate()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -86,4 +86,4 @@ $$;
 
 CREATE TRIGGER participant_bank_destinations_truncate_guard
 BEFORE TRUNCATE ON participant_bank_destinations
-FOR EACH STATEMENT EXECUTE FUNCTION lowpay_reject_bank_destination_truncate();
+FOR EACH STATEMENT EXECUTE FUNCTION nguoitrunggian_reject_bank_destination_truncate();

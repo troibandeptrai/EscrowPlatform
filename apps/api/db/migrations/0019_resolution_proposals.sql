@@ -1,7 +1,7 @@
 -- Test-only. One immutable row per command, the highest version is the current state.
 -- Preserve old choices without treating them as responses to a new proposal.
 CREATE TRIGGER resolution_legacy_closed BEFORE INSERT OR UPDATE ON payment_intent_resolutions
-FOR EACH ROW EXECUTE FUNCTION lowpay_resolution_reject_history_mutation();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_resolution_reject_history_mutation();
 
 CREATE TABLE payment_resolution_proposals (
   payment_intent_id uuid NOT NULL,
@@ -29,7 +29,7 @@ CREATE UNIQUE INDEX resolution_one_response ON payment_resolution_proposals(prop
 CREATE UNIQUE INDEX resolution_one_ready ON payment_resolution_proposals(payment_intent_id)
   WHERE status IN ('REFUND_READY','COMPLETION_READY');
 
-CREATE FUNCTION lowpay_validate_proposal() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION nguoitrunggian_validate_proposal() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   prior payment_resolution_proposals%ROWTYPE;
   actor_role text;
@@ -92,6 +92,6 @@ BEGIN
 END;
 $$;
 CREATE TRIGGER resolution_validate BEFORE INSERT ON payment_resolution_proposals
-FOR EACH ROW EXECUTE FUNCTION lowpay_validate_proposal();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_validate_proposal();
 CREATE TRIGGER resolution_no_rewrite BEFORE UPDATE OR DELETE OR TRUNCATE ON payment_resolution_proposals
-FOR EACH STATEMENT EXECUTE FUNCTION lowpay_resolution_reject_history_mutation();
+FOR EACH STATEMENT EXECUTE FUNCTION nguoitrunggian_resolution_reject_history_mutation();

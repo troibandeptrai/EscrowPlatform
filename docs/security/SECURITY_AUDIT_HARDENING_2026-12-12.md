@@ -1,4 +1,4 @@
-# LowPay Security Audit Hardening – 2026-12-12
+# nguoitrunggian Security Audit Hardening – 2026-12-12
 
 ## Scope and findings
 
@@ -28,9 +28,9 @@ This hardening scope is intentionally limited to personal data and user financia
 
 1. Stop the API and background workers. Create and verify a restorable backup of the development database. Confirm `DATABASE_URL` targets development, not production.
 2. Ensure the personal-data key exists in `apps/api/.env`, is ignored and untracked by Git, and is backed up securely. The key setup script creates a key only when absent and never prints or replaces it.
-3. Set `$env:LOWPAY_EXPECTED_DATABASE_NAME = 'escrow_platform'` and `$env:LOWPAY_CONFIRM_SENSITIVE_DATA_MIGRATION = 'true'`. For a remote development database only, set `$env:LOWPAY_ALLOW_REMOTE_DEV_DATABASE = 'true'` after independently confirming the target. Run `pnpm api:db:migrate`; migration 0009 adds only participant PII ciphertext columns. Migration 0010 remains deferred.
-4. Set `$env:LOWPAY_ALLOW_SENSITIVE_DATA_BACKFILL = 'true'` and run `pnpm --filter @escrow/api db:backfill-sensitive-data`. The script migrates participant display names and phone numbers in 100-row transactions and clears those plaintext columns atomically per row. It does not read or transform `rooms.terms`.
-5. Set `$env:LOWPAY_CONFIRM_SENSITIVE_DATA_FINALIZATION = 'true'` and run `pnpm --filter @escrow/api db:finalize-sensitive-data`. The finalizer verifies participant PII backfill, applies migration 0010 and records it. It does not alter `rooms.terms`.
+3. Set `$env:NGUOITRUNGGIAN_EXPECTED_DATABASE_NAME = 'escrow_platform'` and `$env:NGUOITRUNGGIAN_CONFIRM_SENSITIVE_DATA_MIGRATION = 'true'`. For a remote development database only, set `$env:NGUOITRUNGGIAN_ALLOW_REMOTE_DEV_DATABASE = 'true'` after independently confirming the target. Run `pnpm api:db:migrate`; migration 0009 adds only participant PII ciphertext columns. Migration 0010 remains deferred.
+4. Set `$env:NGUOITRUNGGIAN_ALLOW_SENSITIVE_DATA_BACKFILL = 'true'` and run `pnpm --filter @escrow/api db:backfill-sensitive-data`. The script migrates participant display names and phone numbers in 100-row transactions and clears those plaintext columns atomically per row. It does not read or transform `rooms.terms`.
+5. Set `$env:NGUOITRUNGGIAN_CONFIRM_SENSITIVE_DATA_FINALIZATION = 'true'` and run `pnpm --filter @escrow/api db:finalize-sensitive-data`. The finalizer verifies participant PII backfill, applies migration 0010 and records it. It does not alter `rooms.terms`.
 6. Start the API only after finalization. The new application code expects encrypted participant PII columns and fails closed when `PERSONAL_DATA_ENCRYPTION_KEY` is absent or malformed. All API replicas must use the same key.
 7. Run the verification checks below, including read/write API tests for participant PII and bank destinations.
 

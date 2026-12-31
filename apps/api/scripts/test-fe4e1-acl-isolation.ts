@@ -10,9 +10,9 @@ const roles = ["fe4e1_test_api", "fe4e1_test_reconcile", "fe4e1_test_lifecycle"]
 // schema. It is NOT a runtime provisioning or production migration script.
 async function main() {
   assert.equal(process.env.NODE_ENV, "test");
-  assert.equal(process.env.LOWPAY_CONFIRM_FE4E1_TEST_DATABASE, "true");
-  assert.equal(process.env.LOWPAY_CONFIRM_FE4E1_ACL_EXPERIMENT, "true");
-  assert.equal(process.env.LOWPAY_EXPECTED_FE4E1_TEST_DATABASE_NAME, name);
+  assert.equal(process.env.NGUOITRUNGGIAN_CONFIRM_FE4E1_TEST_DATABASE, "true");
+  assert.equal(process.env.NGUOITRUNGGIAN_CONFIRM_FE4E1_ACL_EXPERIMENT, "true");
+  assert.equal(process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_DATABASE_NAME, name);
   const url = assertNoPostgresHostOverrides(process.env.DATABASE_URL ?? "");
   assert.equal(url.hostname, "127.0.0.1");
   assert.equal(url.port, "55433");
@@ -27,8 +27,8 @@ async function main() {
     assert.equal(target.name, name);
     assertExpectedPostgresBackend({
       serverAddress: target.ip, serverPort: target.port,
-      expectedAddress: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
-      expectedPort: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_PORT,
+      expectedAddress: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
+      expectedPort: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_PORT,
     });
     const migration = await owner.query("SELECT name FROM schema_migrations WHERE name='0019_resolution_proposals.sql'");
     assert.equal(migration.rowCount, 1);

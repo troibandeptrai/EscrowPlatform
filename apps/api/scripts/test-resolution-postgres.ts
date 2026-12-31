@@ -213,8 +213,8 @@ async function exercise(db: Client, base: string) {
 // Historical preservation experiment only. Reuse the existing synthetic fixture,
 // and exercise read-only HTTP views after the actual upgrade. No provider calls.
 async function exerciseLegacyUpgrade(db: Client) {
-  assert.equal(process.env.LOWPAY_CONFIRM_FE4E1_LEGACY_UPGRADE_TEST, "true");
-  assert.equal(process.env.LOWPAY_CONFIRM_FE4E1_PROPOSALS, "false");
+  assert.equal(process.env.NGUOITRUNGGIAN_CONFIRM_FE4E1_LEGACY_UPGRADE_TEST, "true");
+  assert.equal(process.env.NGUOITRUNGGIAN_CONFIRM_FE4E1_PROPOSALS, "false");
   const migrations = await db.query("SELECT name FROM schema_migrations ORDER BY name");
   assert.ok(migrations.rows.some(row => row.name === "0018_payment_intent_resolution.sql"));
   assert.ok(!migrations.rows.some(row => row.name === "0019_resolution_proposals.sql"), "Requires the pre-0019 test schema");
@@ -237,7 +237,7 @@ async function exerciseLegacyUpgrade(db: Client) {
   assert.equal(before.rows[0].snapshot.status, "PENDING");
   assert.equal(before.rows[0].snapshot.version, 0);
   const result = spawnSync(process.execPath, ["--import", "tsx", "src/database/migrate.ts"], {
-    env: { ...process.env, LOWPAY_CONFIRM_FE4E1_PROPOSALS: "true" },
+    env: { ...process.env, NGUOITRUNGGIAN_CONFIRM_FE4E1_PROPOSALS: "true" },
     stdio: "inherit", timeout: 60000,
   });
   assert.ifError(result.error);
@@ -287,8 +287,8 @@ async function exerciseLegacyUpgrade(db: Client) {
 
 async function main() {
   const target = process.env.DATABASE_URL;
-  if (!target || process.env.NODE_ENV !== "test" || process.env.LOWPAY_CONFIRM_FE4E1_TEST_DATABASE !== "true"
-      || process.env.LOWPAY_EXPECTED_FE4E1_TEST_DATABASE_NAME !== testName) {
+  if (!target || process.env.NODE_ENV !== "test" || process.env.NGUOITRUNGGIAN_CONFIRM_FE4E1_TEST_DATABASE !== "true"
+      || process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_DATABASE_NAME !== testName) {
     throw new Error("Explicit FE-4E.1 test confirmation required.");
   }
   const url = assertNoPostgresHostOverrides(target);
@@ -302,8 +302,8 @@ async function main() {
     assert.equal(result.rows[0].name, testName);
     assertExpectedPostgresBackend({
       serverAddress: result.rows[0].ip, serverPort: result.rows[0].port,
-      expectedAddress: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
-      expectedPort: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_PORT,
+      expectedAddress: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
+      expectedPort: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_PORT,
     });
     process.env.BANK_DESTINATION_ENCRYPTION_KEY = randomBytes(32).toString("base64");
     if (process.argv.includes("--legacy-upgrade")) {

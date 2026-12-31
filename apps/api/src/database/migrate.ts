@@ -17,19 +17,19 @@ async function assertSensitiveMigrationTarget(client: PoolClient): Promise<void>
   if (process.env.NODE_ENV === "production") {
     throw new Error("Sensitive-data migration 0009 is disabled in production.");
   }
-  if (process.env.LOWPAY_CONFIRM_SENSITIVE_DATA_MIGRATION !== "true") {
-    throw new Error("Sensitive-data migration 0009 requires LOWPAY_CONFIRM_SENSITIVE_DATA_MIGRATION=true.");
+  if (process.env.NGUOITRUNGGIAN_CONFIRM_SENSITIVE_DATA_MIGRATION !== "true") {
+    throw new Error("Sensitive-data migration 0009 requires NGUOITRUNGGIAN_CONFIRM_SENSITIVE_DATA_MIGRATION=true.");
   }
 
-  const expectedDatabaseName = process.env.LOWPAY_EXPECTED_DATABASE_NAME?.trim();
+  const expectedDatabaseName = process.env.NGUOITRUNGGIAN_EXPECTED_DATABASE_NAME?.trim();
   if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)) {
-    throw new Error("Set LOWPAY_EXPECTED_DATABASE_NAME to the exact development database name before applying migration 0009.");
+    throw new Error("Set NGUOITRUNGGIAN_EXPECTED_DATABASE_NAME to the exact development database name before applying migration 0009.");
   }
   const actualDatabase = await client.query<{ database_name: string; server_address: string | null }>(
     "SELECT current_database() AS database_name, host(inet_server_addr()) AS server_address",
   );
   if (actualDatabase.rows[0]?.database_name !== expectedDatabaseName) {
-    throw new Error("Connected database does not match LOWPAY_EXPECTED_DATABASE_NAME; refusing sensitive-data migration.");
+    throw new Error("Connected database does not match NGUOITRUNGGIAN_EXPECTED_DATABASE_NAME; refusing sensitive-data migration.");
   }
 
   const connectionString = process.env.DATABASE_URL;
@@ -40,8 +40,8 @@ async function assertSensitiveMigrationTarget(client: PoolClient): Promise<void>
   }).connectionParameters?.host;
   const isLoopback = isLoopbackPostgresHost(effectiveHost)
     && isLoopbackPostgresAddress(actualDatabase.rows[0]?.server_address);
-  if (!isLoopback && process.env.LOWPAY_ALLOW_REMOTE_DEV_DATABASE !== "true") {
-    throw new Error("Remote migration is blocked by default. Set LOWPAY_ALLOW_REMOTE_DEV_DATABASE=true only after independently confirming this is a development database.");
+  if (!isLoopback && process.env.NGUOITRUNGGIAN_ALLOW_REMOTE_DEV_DATABASE !== "true") {
+    throw new Error("Remote migration is blocked by default. Set NGUOITRUNGGIAN_ALLOW_REMOTE_DEV_DATABASE=true only after independently confirming this is a development database.");
   }
 }
 
@@ -71,8 +71,8 @@ async function assertLedgerMigrationTarget(
   assertExpectedPostgresBackend({
     serverAddress: target.rows[0]?.server_address,
     serverPort: target.rows[0]?.server_port,
-    expectedAddress: process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_ADDRESS,
-    expectedPort: process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_PORT,
+    expectedAddress: process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_ADDRESS,
+    expectedPort: process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_PORT,
   });
 }
 
@@ -102,8 +102,8 @@ async function assertFe4e1MigrationTarget(
   assertExpectedPostgresBackend({
     serverAddress: target.rows[0]?.server_address,
     serverPort: target.rows[0]?.server_port,
-    expectedAddress: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
-    expectedPort: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_PORT,
+    expectedAddress: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
+    expectedPort: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_PORT,
   });
 }
 async function main(): Promise<void> {
@@ -157,7 +157,7 @@ async function main(): Promise<void> {
         if (name === "0009_sensitive_data_encryption.sql") {
           if (
             process.env.NODE_ENV === "production"
-            || process.env.LOWPAY_CONFIRM_SENSITIVE_DATA_MIGRATION !== "true"
+            || process.env.NGUOITRUNGGIAN_CONFIRM_SENSITIVE_DATA_MIGRATION !== "true"
           ) {
             process.stdout.write(`Database migration ${name}: DEFERRED (requires explicit development-database confirmation)\n`);
             continue;
@@ -168,33 +168,33 @@ async function main(): Promise<void> {
                 if (name === "0013_immutable_ledger.sql") {
           if (
             process.env.NODE_ENV === "production"
-            || process.env.LOWPAY_CONFIRM_LEDGER_MIGRATION !== "true"
+            || process.env.NGUOITRUNGGIAN_CONFIRM_LEDGER_MIGRATION !== "true"
           ) {
             process.stdout.write(`Database migration ${name}: DEFERRED (requires explicit disposable test-database confirmation)\n`);
             continue;
           }
 
-          const expectedDatabaseName = process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME?.trim();
+          const expectedDatabaseName = process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME?.trim();
           if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)
               || !/(^|_)test(_|$)/i.test(expectedDatabaseName)) {
-            throw new Error("Set LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME to the exact disposable test database name before applying migration 0013.");
+            throw new Error("Set NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME to the exact disposable test database name before applying migration 0013.");
           }
           await assertLedgerMigrationTarget(client, connectionString, expectedDatabaseName, "0013");
         }
         if (name === "0014_ledger_security_hardening.sql") {
           if (
             process.env.NODE_ENV === "production"
-            || process.env.LOWPAY_CONFIRM_LEDGER_MIGRATION !== "true"
-            || process.env.LOWPAY_CONFIRM_LEDGER_TEST_DATABASE !== "true"
+            || process.env.NGUOITRUNGGIAN_CONFIRM_LEDGER_MIGRATION !== "true"
+            || process.env.NGUOITRUNGGIAN_CONFIRM_LEDGER_TEST_DATABASE !== "true"
           ) {
             process.stdout.write(`Database migration ${name}: DEFERRED (requires explicit disposable test-database confirmation)\n`);
             continue;
           }
 
-          const expectedDatabaseName = process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME?.trim();
+          const expectedDatabaseName = process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME?.trim();
           if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)
               || !/(^|_)test(_|$)/i.test(expectedDatabaseName)) {
-            throw new Error("Set LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME to the exact disposable test database name before applying migration 0014.");
+            throw new Error("Set NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME to the exact disposable test database name before applying migration 0014.");
           }
           await assertLedgerMigrationTarget(client, connectionString, expectedDatabaseName, "0014");
         }
@@ -203,17 +203,17 @@ async function main(): Promise<void> {
         if (name === "0015_immutable_payment_evidence.sql") {
           if (
             process.env.NODE_ENV === "production"
-            || process.env.LOWPAY_CONFIRM_LEDGER_MIGRATION !== "true"
-            || process.env.LOWPAY_CONFIRM_LEDGER_TEST_DATABASE !== "true"
+            || process.env.NGUOITRUNGGIAN_CONFIRM_LEDGER_MIGRATION !== "true"
+            || process.env.NGUOITRUNGGIAN_CONFIRM_LEDGER_TEST_DATABASE !== "true"
           ) {
             process.stdout.write(`Database migration ${name}: DEFERRED (requires explicit disposable test-database confirmation)\n`);
             continue;
           }
 
-          const expectedDatabaseName = process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME?.trim();
+          const expectedDatabaseName = process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME?.trim();
           if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)
               || !/(^|_)test(_|$)/i.test(expectedDatabaseName)) {
-            throw new Error("Set LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME to the exact disposable test database name before applying migration 0015.");
+            throw new Error("Set NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME to the exact disposable test database name before applying migration 0015.");
           }
           await assertLedgerMigrationTarget(client, connectionString, expectedDatabaseName, "0015");
         }
@@ -221,17 +221,17 @@ async function main(): Promise<void> {
         if (name === "0016_strict_payment_inbox_immutability.sql") {
           if (
             process.env.NODE_ENV === "production"
-            || process.env.LOWPAY_CONFIRM_LEDGER_MIGRATION !== "true"
-            || process.env.LOWPAY_CONFIRM_LEDGER_TEST_DATABASE !== "true"
+            || process.env.NGUOITRUNGGIAN_CONFIRM_LEDGER_MIGRATION !== "true"
+            || process.env.NGUOITRUNGGIAN_CONFIRM_LEDGER_TEST_DATABASE !== "true"
           ) {
             process.stdout.write(`Database migration ${name}: DEFERRED (requires explicit disposable test-database confirmation)\n`);
             continue;
           }
 
-          const expectedDatabaseName = process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME?.trim();
+          const expectedDatabaseName = process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME?.trim();
           if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)
               || !/(^|_)test(_|$)/i.test(expectedDatabaseName)) {
-            throw new Error("Set LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME to the exact disposable test database name before applying migration 0016.");
+            throw new Error("Set NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME to the exact disposable test database name before applying migration 0016.");
           }
           await assertLedgerMigrationTarget(client, connectionString, expectedDatabaseName, "0016");
         }
@@ -242,18 +242,18 @@ async function main(): Promise<void> {
         ) {
           if (
             process.env.NODE_ENV !== "test"
-            || (name.startsWith("0019_") && process.env.LOWPAY_CONFIRM_FE4E1_PROPOSALS !== "true")
-            || process.env.LOWPAY_CONFIRM_FE4E1_MIGRATION !== "true"
-            || process.env.LOWPAY_CONFIRM_FE4E1_TEST_DATABASE !== "true"
+            || (name.startsWith("0019_") && process.env.NGUOITRUNGGIAN_CONFIRM_FE4E1_PROPOSALS !== "true")
+            || process.env.NGUOITRUNGGIAN_CONFIRM_FE4E1_MIGRATION !== "true"
+            || process.env.NGUOITRUNGGIAN_CONFIRM_FE4E1_TEST_DATABASE !== "true"
           ) {
             process.stdout.write(`Database migration ${name}: DEFERRED (requires explicit FE-4E.1 disposable test-database confirmation)\n`);
             continue;
           }
 
-          const expectedDatabaseName = process.env.LOWPAY_EXPECTED_FE4E1_TEST_DATABASE_NAME?.trim();
+          const expectedDatabaseName = process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_DATABASE_NAME?.trim();
           if (!expectedDatabaseName || !/^[A-Za-z0-9_-]{1,63}$/.test(expectedDatabaseName)
               || !/(^|_)test(_|$)/i.test(expectedDatabaseName)) {
-            throw new Error("Set LOWPAY_EXPECTED_FE4E1_TEST_DATABASE_NAME to the exact disposable test database name before applying an FE-4E.1 migration.");
+            throw new Error("Set NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_DATABASE_NAME to the exact disposable test database name before applying an FE-4E.1 migration.");
           }
           if (name.startsWith("0019_") && (expectedDatabaseName !== "escrow_platform_test_fe4e"
               || assertNoPostgresHostOverrides(connectionString).port !== "55433")) {

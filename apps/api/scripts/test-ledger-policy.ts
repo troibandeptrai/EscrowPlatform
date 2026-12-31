@@ -15,8 +15,8 @@ const accountA = "11111111-1111-4111-8111-111111111111";
 const accountB = "22222222-2222-4222-8222-222222222222";
 
 assertLedgerAmount(1n);
-assertLedgerPostingEnabled({ NODE_ENV: "test", LOWPAY_ENABLE_LEDGER_TEST_POSTING: "true" });
-assert.throws(() => assertLedgerPostingEnabled({ NODE_ENV: "development", LOWPAY_ENABLE_LEDGER_TEST_POSTING: "true" }),
+assertLedgerPostingEnabled({ NODE_ENV: "test", NGUOITRUNGGIAN_ENABLE_LEDGER_TEST_POSTING: "true" });
+assert.throws(() => assertLedgerPostingEnabled({ NODE_ENV: "development", NGUOITRUNGGIAN_ENABLE_LEDGER_TEST_POSTING: "true" }),
   (error: unknown) => error instanceof LedgerDomainError && error.code === "LEDGER_POSTING_RULE_UNCONFIGURED");
 assert.throws(() => assertLedgerAmount(0n), LedgerDomainError);
 assert.throws(() => assertLedgerAmount(-1n), LedgerDomainError);

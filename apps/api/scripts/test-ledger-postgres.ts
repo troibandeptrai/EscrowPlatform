@@ -7,13 +7,13 @@ function requireDisposableDatabaseUrl(): string {
   if (process.env.NODE_ENV === "production") {
     throw new Error("Ledger database tests are disabled in production.");
   }
-  if (process.env.LOWPAY_CONFIRM_LEDGER_TEST_DATABASE !== "true") {
-    throw new Error("Set LOWPAY_CONFIRM_LEDGER_TEST_DATABASE=true to run disposable Ledger database tests.");
+  if (process.env.NGUOITRUNGGIAN_CONFIRM_LEDGER_TEST_DATABASE !== "true") {
+    throw new Error("Set NGUOITRUNGGIAN_CONFIRM_LEDGER_TEST_DATABASE=true to run disposable Ledger database tests.");
   }
-  const connectionString = process.env.LOWPAY_LEDGER_TEST_DATABASE_URL;
-  const expectedDatabase = process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME;
+  const connectionString = process.env.NGUOITRUNGGIAN_LEDGER_TEST_DATABASE_URL;
+  const expectedDatabase = process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME;
   if (!connectionString || !expectedDatabase) {
-    throw new Error("LOWPAY_LEDGER_TEST_DATABASE_URL and LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME are required.");
+    throw new Error("NGUOITRUNGGIAN_LEDGER_TEST_DATABASE_URL and NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME are required.");
   }
   assertNoPostgresHostOverrides(connectionString);
   const url = new URL(connectionString);
@@ -468,12 +468,12 @@ async function main(): Promise<void> {
       }>(
         "SELECT current_database() AS name, host(inet_server_addr()) AS server_address, inet_server_port() AS server_port",
       );
-      assert.equal(database.rows[0]?.name, process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME);
+      assert.equal(database.rows[0]?.name, process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME);
       assertExpectedPostgresBackend({
         serverAddress: database.rows[0]?.server_address,
         serverPort: database.rows[0]?.server_port,
-        expectedAddress: process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_ADDRESS,
-        expectedPort: process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_PORT,
+        expectedAddress: process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_ADDRESS,
+        expectedPort: process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_PORT,
       });
     } finally {
       targetClient.release();

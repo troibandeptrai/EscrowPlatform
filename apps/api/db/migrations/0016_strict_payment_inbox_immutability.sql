@@ -2,7 +2,7 @@
 -- All columns except the explicitly listed operational fields are immutable.
 -- New columns are immutable by default.
 
-CREATE OR REPLACE FUNCTION lowpay_guard_provider_inbox_identity()
+CREATE OR REPLACE FUNCTION nguoitrunggian_guard_provider_inbox_identity()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$

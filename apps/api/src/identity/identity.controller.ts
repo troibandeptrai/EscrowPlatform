@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Req, Res } from "@nestjs/common";
+import { SetMetadata, Header, Controller, Get, Post, Req, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../common/authenticated-request";
 import { Public } from "../common/public.decorator";
@@ -24,13 +24,16 @@ export class IdentityController {
   }
 
   @Get()
+  @Header("Cache-Control","private, no-store")
+  @SetMetadata("adminChallenge",true)
   current(@Req() request: AuthenticatedRequest) {
     return { principalId: request.auth!.principalId, accessLevel: request.auth!.accessLevel };
   }
 
   @Post("logout")
+  @SetMetadata("adminChallenge",true)
   async logout(@Req() request: AuthenticatedRequest, @Res({ passthrough: true }) response: Response) {
-    await this.identity.revokeSession(request.auth!.sessionId);
+    await this.identity.revokeSession(request.auth!.sessionId, request.auth!.accessLevel === "ADMIN" ? request.auth!.principalId : undefined);
     response.clearCookie(SESSION_COOKIE_NAME, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

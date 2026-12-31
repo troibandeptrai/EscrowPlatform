@@ -59,9 +59,9 @@ async function sendWebhook(
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-lowpay-test-timestamp": timestamp,
-      "x-lowpay-test-event-id": eventId,
-      "x-lowpay-test-signature": actualSignature,
+      "x-nguoitrunggian-test-timestamp": timestamp,
+      "x-nguoitrunggian-test-event-id": eventId,
+      "x-nguoitrunggian-test-signature": actualSignature,
     },
     body,
     signal: AbortSignal.timeout(10_000),
@@ -167,10 +167,10 @@ async function cleanup(): Promise<void> {
 async function main(): Promise<void> {
   assertLocalTestDatabase();
   process.env.NODE_ENV = "test";
-  process.env.LOWPAY_ENABLE_TEST_WEBHOOKS = "true";
-  process.env.LOWPAY_ENABLE_MOCK_PAYMENT_PROVIDER = "true";
-  process.env.LOWPAY_TEST_WEBHOOK_SECRET = TEST_SECRET;
-  process.env.LOWPAY_DISABLE_PAYMENT_RECONCILIATION_WORKER = "true";
+  process.env.NGUOITRUNGGIAN_ENABLE_TEST_WEBHOOKS = "true";
+  process.env.NGUOITRUNGGIAN_ENABLE_MOCK_PAYMENT_PROVIDER = "true";
+  process.env.NGUOITRUNGGIAN_TEST_WEBHOOK_SECRET = TEST_SECRET;
+  process.env.NGUOITRUNGGIAN_DISABLE_PAYMENT_RECONCILIATION_WORKER = "true";
 
   pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 8, connectionTimeoutMillis: 5000 });
   const dbName = await pool.query("SELECT current_database() AS name");
