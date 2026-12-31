@@ -14,7 +14,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\apps\api\scripts\fe4e3
 - Dùng ba tab riêng, nhập lần lượt mã A, B và Observer do PowerShell hiển thị. Không chia sẻ mã. Cả ba mã chỉ phục vụ thử vai trò, người có quyền đọc terminal có thể dùng mọi vai trò.
 - Mở HS-01 ở A và B, nhận ở A rồi thử nhận ở B. B phải tải lại. A bắt đầu xử lý và ghi kết quả. Observer chỉ xem được trạng thái và lịch sử sau khi tải lại.
 - HS-02 và HS-03 chuyển xem xét thủ công khi ghi kết quả. Không có chức năng xử lý tiếp trong bài thử.
-- Ctrl+C để dừng. PostgreSQL chạy trong container riêng ở cổng loopback ngẫu nhiên. Nếu ngắt cưỡng bức hãy kiểm tra container lowpay-fe4e3 còn chạy. Dữ liệu trong bảng tạm được bỏ khi đóng kết nối. Thoát một phiên không xóa lịch sử chung.
+- Ctrl+C để dừng. PostgreSQL chạy trong container riêng ở cổng loopback ngẫu nhiên. Nếu ngắt cưỡng bức hãy kiểm tra container nguoitrunggian-fe4e3 còn chạy. Dữ liệu trong bảng tạm được bỏ khi đóng kết nối. Thoát một phiên không xóa lịch sử chung.
 
 ## Quy tắc và API
 

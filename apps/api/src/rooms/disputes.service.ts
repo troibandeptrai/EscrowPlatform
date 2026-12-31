@@ -277,7 +277,8 @@ export class DisputesService {
       return {
         info,
         dispute: d,
-        events: d ? await this.history(tx, d.id, true) : (await tx.execute(sql`
+        canReview: auth.adminRole==="REVIEWER" || auth.adminRole==="SECURITY",
+        events: auth.adminRole==="OBSERVER" ? [] : d ? await this.history(tx, d.id, true) : (await tx.execute(sql`
           SELECT id,kind,body,happened_at AS "at",NULL AS role FROM room_observer_events
           WHERE room_id=${room} ORDER BY ordinal`)).rows,
         items: entries.slice(0, 50).reverse(),

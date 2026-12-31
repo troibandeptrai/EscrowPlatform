@@ -12,7 +12,7 @@ import { assertExpectedPostgresBackend, assertNoPostgresHostOverrides } from "..
 // tables. Use the real Nest database provider with unrelated synthetic tables.
 async function main() {
   assert.equal(process.env.NODE_ENV, "test");
-  assert.equal(process.env.LOWPAY_CONFIRM_RUNTIME_ACL_LAB, "true");
+  assert.equal(process.env.NGUOITRUNGGIAN_CONFIRM_RUNTIME_ACL_LAB, "true");
   const dbName = "escrow_platform_test_acl_runtime";
   const original = process.env.DATABASE_URL!;
   const target = assertNoPostgresHostOverrides(original);
@@ -28,8 +28,8 @@ async function main() {
     const identity = (await owner.query("SELECT current_database() AS name, host(inet_server_addr()) AS ip, inet_server_port() AS port")).rows[0];
     assert.equal(identity.name, dbName);
     assertExpectedPostgresBackend({serverAddress: identity.ip, serverPort: identity.port,
-      expectedAddress: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
-      expectedPort: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_PORT});
+      expectedAddress: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
+      expectedPort: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_PORT});
     const empty = (await owner.query("SELECT count(*)::int AS n FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema')")).rows[0];
     assert.equal(empty.n, 0, "Requires an empty lab database");
 

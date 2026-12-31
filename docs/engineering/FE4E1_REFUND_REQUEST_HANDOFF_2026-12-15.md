@@ -327,11 +327,11 @@ Known test environment variables:
 ```powershell
 $env:NODE_ENV = "test"
 $env:DATABASE_URL = "postgresql://escrow_test:<hex-secret>@127.0.0.1:55433/escrow_platform_test_fe4e"
-$env:LOWPAY_CONFIRM_LEDGER_MIGRATION = "true"
-$env:LOWPAY_CONFIRM_LEDGER_TEST_DATABASE = "true"
-$env:LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME = "escrow_platform_test_fe4e"
-$env:LOWPAY_EXPECTED_LEDGER_TEST_SERVER_ADDRESS = "172.17.0.2"
-$env:LOWPAY_EXPECTED_LEDGER_TEST_SERVER_PORT = "5432"
+$env:NGUOITRUNGGIAN_CONFIRM_LEDGER_MIGRATION = "true"
+$env:NGUOITRUNGGIAN_CONFIRM_LEDGER_TEST_DATABASE = "true"
+$env:NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME = "escrow_platform_test_fe4e"
+$env:NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_ADDRESS = "172.17.0.2"
+$env:NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_PORT = "5432"
 ```
 
 The placeholder above is documentation only. Never print, commit, or request the actual secret.

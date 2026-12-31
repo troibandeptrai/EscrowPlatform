@@ -16,8 +16,8 @@ const dbName = "escrow_platform_test_fe4e";
 async function main() {
   const target = process.env.DATABASE_URL;
   if (!target || process.env.NODE_ENV !== "test" ||
-      process.env.LOWPAY_CONFIRM_FE4E1_TEST_DATABASE !== "true" ||
-      process.env.LOWPAY_EXPECTED_FE4E1_TEST_DATABASE_NAME !== dbName) {
+      process.env.NGUOITRUNGGIAN_CONFIRM_FE4E1_TEST_DATABASE !== "true" ||
+      process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_DATABASE_NAME !== dbName) {
     throw new Error("Explicit isolated FE-4E.1 test configuration required");
   }
   const url = assertNoPostgresHostOverrides(target);
@@ -33,8 +33,8 @@ async function main() {
     assert.equal(identity.rows[0].name, dbName);
     assertExpectedPostgresBackend({
       serverAddress: identity.rows[0].ip, serverPort: identity.rows[0].port,
-      expectedAddress: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
-      expectedPort: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_PORT,
+      expectedAddress: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
+      expectedPort: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_PORT,
     });
     const migrations = await db.query("SELECT name FROM schema_migrations");
     for (const name of ["0009_sensitive_data_encryption.sql", "0019_resolution_proposals.sql"]) {
@@ -42,10 +42,10 @@ async function main() {
     }
     // All fixtures and provider observations below are synthetic. Never call an external catalogue or payment service.
     const secret = randomBytes(32).toString("base64");
-    process.env.LOWPAY_ENABLE_TEST_WEBHOOKS = "true";
-    process.env.LOWPAY_ENABLE_MOCK_PAYMENT_PROVIDER = "true";
-    process.env.LOWPAY_DISABLE_PAYMENT_RECONCILIATION_WORKER = "true";
-    process.env.LOWPAY_TEST_WEBHOOK_SECRET = secret;
+    process.env.NGUOITRUNGGIAN_ENABLE_TEST_WEBHOOKS = "true";
+    process.env.NGUOITRUNGGIAN_ENABLE_MOCK_PAYMENT_PROVIDER = "true";
+    process.env.NGUOITRUNGGIAN_DISABLE_PAYMENT_RECONCILIATION_WORKER = "true";
+    process.env.NGUOITRUNGGIAN_TEST_WEBHOOK_SECRET = secret;
     process.env.PERSONAL_DATA_ENCRYPTION_KEY = randomBytes(32).toString("base64");
     process.env.BANK_DESTINATION_ENCRYPTION_KEY = randomBytes(32).toString("base64");
 
@@ -118,7 +118,7 @@ async function main() {
       const notify = async (signature: string, status: number) => {
         const response = await fetch(base + "/api/v1/webhooks/payment/mock", {
           method: "POST", headers: { "content-type": "application/json",
-            "x-lowpay-test-timestamp": timestamp, "x-lowpay-test-event-id": eventId, "x-lowpay-test-signature": signature },
+            "x-nguoitrunggian-test-timestamp": timestamp, "x-nguoitrunggian-test-event-id": eventId, "x-nguoitrunggian-test-signature": signature },
           body, signal: AbortSignal.timeout(10000),
         });
         assert.equal(response.status, status);

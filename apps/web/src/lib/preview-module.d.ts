@@ -1,4 +1,4 @@
-declare module "lowpay-preview" {
+declare module "nguoitrunggian-preview" {
   export const SampleProfile: typeof import("../features/bank/SampleProfile").SampleProfile;
   export const PreviewFinish: typeof import("../features/room/PreviewFinish").PreviewFinish;
   export const PreviewReceipt: typeof import("../features/room/PreviewFinish").PreviewReceipt;

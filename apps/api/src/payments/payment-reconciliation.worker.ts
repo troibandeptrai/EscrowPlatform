@@ -17,7 +17,7 @@ export class PaymentReconciliationWorker implements OnModuleInit, OnModuleDestro
   constructor(private readonly reconciliation: PaymentReconciliationService) {}
 
   onModuleInit(): void {
-    if (process.env.LOWPAY_DISABLE_PAYMENT_RECONCILIATION_WORKER === "true") return;
+    if (process.env.NGUOITRUNGGIAN_DISABLE_PAYMENT_RECONCILIATION_WORKER === "true") return;
     this.timer = setInterval(() => void this.run(), INTERVAL_MS);
     this.timer.unref();
     void this.run();

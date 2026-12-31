@@ -13,7 +13,7 @@ import { Icon } from "@/components/ui/Icon";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { formatMoney } from "@/lib/format";
 import { estimatePrototypeFee } from "@/domain/policies/fee-policy";
-import { SampleProfile, ROOM_SAMPLE } from "lowpay-preview";
+import { SampleProfile, ROOM_SAMPLE } from "nguoitrunggian-preview";
 import { BankDestinationFields } from "@/features/bank/BankDestinationFields";
 
 export function CreateRoomWizard() {

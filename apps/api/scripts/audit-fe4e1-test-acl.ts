@@ -6,7 +6,7 @@ import { assertExpectedPostgresBackend, assertNoPostgresHostOverrides } from "..
 async function main() {
   const url = assertNoPostgresHostOverrides(process.env.DATABASE_URL ?? "");
   assert.equal(process.env.NODE_ENV, "test");
-  assert.equal(process.env.LOWPAY_CONFIRM_FE4E1_TEST_DATABASE, "true");
+  assert.equal(process.env.NGUOITRUNGGIAN_CONFIRM_FE4E1_TEST_DATABASE, "true");
   assert.equal(url.hostname, "127.0.0.1");
   assert.equal(url.port, "55433");
   assert.equal(url.pathname, "/escrow_platform_test_fe4e");
@@ -19,8 +19,8 @@ async function main() {
     assert.equal(target.rows[0].name, "escrow_platform_test_fe4e");
     assertExpectedPostgresBackend({
       serverAddress: target.rows[0].ip, serverPort: target.rows[0].port,
-      expectedAddress: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
-      expectedPort: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_PORT,
+      expectedAddress: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
+      expectedPort: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_PORT,
     });
     const flags = await client.query("SELECT current_user AS role, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls FROM pg_roles WHERE rolname = current_user");
     const tables = await client.query(

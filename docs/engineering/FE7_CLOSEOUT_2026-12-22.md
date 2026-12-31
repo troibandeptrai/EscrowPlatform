@@ -1,4 +1,4 @@
-# LowPay — FE-7: bàn giao và cập nhật tiến độ
+# nguoitrunggian — FE-7: bàn giao và cập nhật tiến độ
 
 **Ngày:** 22/12/2026 (UTC+7)  
 **Phạm vi:** giao diện ứng dụng và quy trình mô phỏng. Không phải nghiệm thu vận hành tài chính thực tế.

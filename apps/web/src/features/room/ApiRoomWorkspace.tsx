@@ -4,7 +4,7 @@ import { useState } from "react";
 import { isTerminalRoomStatus } from "@/domain/rules";
 import { ROOM_PREVIEW } from "@/lib/app-runtime";
 import { RoomActivity } from "./RoomActivity";
-import { PreviewFinish, PreviewReceipt } from "lowpay-preview";
+import { PreviewFinish, PreviewReceipt } from "nguoitrunggian-preview";
 import { ResolutionPanel } from "./ResolutionPanel";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";

@@ -4,7 +4,7 @@ Nhánh `feat/fe4g-demo-reporting` dựa trên FE-4F `2c4661c`. Đã kiểm tra b
 
 ## Quy tắc phí khi hoàn theo đồng thuận
 
-Khi cả hai bên đồng ý hoàn toàn bộ giá trị giao dịch, người mua nhận lại phần giá trị giao dịch. LowPay giữ phí trung gian đã thu. Báo cáo không trừ phí khi thấy một khoản hoàn giao dịch và không cộng phí lần nữa vào tổng tiền vào. Quy tắc này chưa quyết định cách xử lý ngoại lệ do lỗi hoặc tranh chấp.
+Khi cả hai bên đồng ý hoàn toàn bộ giá trị giao dịch, người mua nhận lại phần giá trị giao dịch. nguoitrunggian giữ phí trung gian đã thu. Báo cáo không trừ phí khi thấy một khoản hoàn giao dịch và không cộng phí lần nữa vào tổng tiền vào. Quy tắc này chưa quyết định cách xử lý ngoại lệ do lỗi hoặc tranh chấp.
 
 Trong kỳ mẫu 12–18/12, phí đã tính là 1.000.000 ₫. Sáu dòng có bằng chứng thu tổng cộng 900.000 ₫. Một dòng 100.000 ₫ chờ xác minh. Khoản này chưa được tính vào phí đã thu. Riêng ngày 18/12 phải hiện “Chưa xác minh”. Chưa có số liệu doanh thu kế toán. Số dư mẫu cuối kỳ là 100.000.000 + 124.500.000 − 86.300.000 = 138.200.000 ₫. Chênh lệch ròng bằng 0 vẫn có 100.000 ₫ thừa và 100.000 ₫ thiếu.
 

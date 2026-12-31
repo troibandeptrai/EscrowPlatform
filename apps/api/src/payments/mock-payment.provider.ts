@@ -46,8 +46,8 @@ export class MockPaymentProvider implements PaymentProvider {
   }): void {
     if (
       process.env.NODE_ENV !== "test" ||
-      process.env.LOWPAY_ENABLE_TEST_WEBHOOKS !== "true" ||
-      process.env.LOWPAY_ENABLE_MOCK_PAYMENT_PROVIDER !== "true"
+      process.env.NGUOITRUNGGIAN_ENABLE_TEST_WEBHOOKS !== "true" ||
+      process.env.NGUOITRUNGGIAN_ENABLE_MOCK_PAYMENT_PROVIDER !== "true"
     ) {
       throw new Error("Test observations are disabled.");
     }
@@ -71,7 +71,7 @@ export class MockPaymentProvider implements PaymentProvider {
       private assertMockProviderEnabled(): void {
         if (
           (process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "test") ||
-          process.env.LOWPAY_ENABLE_MOCK_PAYMENT_PROVIDER !== "true"
+          process.env.NGUOITRUNGGIAN_ENABLE_MOCK_PAYMENT_PROVIDER !== "true"
         ) {
           throw new ServiceUnavailableException("Mock payment provider is disabled.");
         }

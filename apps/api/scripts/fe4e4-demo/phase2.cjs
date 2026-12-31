@@ -45,7 +45,7 @@ async function browser(dir,cfg){
   try{await require(dir+'/browser-run.cjs')(app)}finally{await app.close()}
 }
 async function run(browserEnabled,setup=provision,cleanup=name=>docker(['stop',name])){
-  const name='lowpay-fe4e4-'+random(),results=[];
+  const name='nguoitrunggian-fe4e4-'+random(),results=[];
   const groups=[
     ['Admin SQL, API and permissions',c=>require('../fe4e3-demo/run.cjs').main(c.review,true,false)],
     ['Observer SQL, API and permissions',c=>require('../observer-demo/live/run.cjs').main(c.observer,true)],

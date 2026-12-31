@@ -45,15 +45,15 @@ def check_chat(buyer, seller):
         box.fill(text)
         box.press("Enter")
         expect(seller.get_by_text("1 tin chưa đọc · Xem trao đổi", exact=True)).to_be_visible()
-        expect(seller).to_have_title("(1) Tin mới · LowPay")
+        expect(seller).to_have_title("(1) Tin mới · nguoitrunggian")
         seller.wait_for_function("window.popups.length > 0")
-        assert seller.evaluate("window.popups") == [["LowPay · Có tin nhắn mới", {"tag": "lowpay-room"}]]
+        assert seller.evaluate("window.popups") == [["nguoitrunggian · Có tin nhắn mới", {"tag": "nguoitrunggian-room"}]]
     finally:
         seller.evaluate("() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }")
     seller.get_by_text("1 tin chưa đọc · Xem trao đổi", exact=True).click()
     seller.get_by_text(text, exact=True).scroll_into_view_if_needed()
     expect(buyer.locator("article").filter(has_text=text)).to_contain_text("Đã đọc")
-    expect(seller).not_to_have_title("(1) Tin mới · LowPay")
+    expect(seller).not_to_have_title("(1) Tin mới · nguoitrunggian")
     button(seller, "Tắt thông báo").click()
     seller.evaluate("() => { window.Notification = window.originalNotification; delete window.originalNotification; }")
 

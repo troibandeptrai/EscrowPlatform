@@ -15,7 +15,7 @@ import { roomCodeApi } from "@/infrastructure/http/room-code-api";
 import type { ApiRoomCodePreview } from "@/infrastructure/http/room-code-api";
 import type { ParticipantRole } from "@/domain/models";
 import { ROOM_PREVIEW } from "@/lib/app-runtime";
-import { SampleProfile, ROOM_SAMPLE } from "lowpay-preview";
+import { SampleProfile, ROOM_SAMPLE } from "nguoitrunggian-preview";
 import { BankDestinationFields } from "@/features/bank/BankDestinationFields";
 
 function formatRole(role: ParticipantRole): string {

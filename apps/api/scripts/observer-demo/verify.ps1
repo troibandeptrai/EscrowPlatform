@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-$name='lowpay-observer-'+[guid]::NewGuid().ToString('N')
+$name='nguoitrunggian-observer-'+[guid]::NewGuid().ToString('N')
 $created=$false
 try {
     $sql="BEGIN;`n"+[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'schema.sql'))+"`n"+[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'verify.sql'))+"`nROLLBACK;"

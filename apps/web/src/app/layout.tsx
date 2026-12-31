@@ -5,9 +5,9 @@ import { AppProvider } from "@/providers/AppProvider";
 import { AppShell } from "@/components/layout/AppShell";
 
 export const metadata: Metadata = {
-  title: { default: "LowPay | Không gian giao dịch trực tuyến", template: "%s | LowPay" },
+  title: { default: "nguoitrunggian | Không gian giao dịch trực tuyến", template: "%s | nguoitrunggian" },
   description: "Không gian tạo và theo dõi thỏa thuận giao dịch trực tuyến.",
-  applicationName: "LowPay",
+  applicationName: "nguoitrunggian",
   robots: { index: false, follow: false },
 };
 

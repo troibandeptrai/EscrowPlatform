@@ -15,7 +15,7 @@
 
 ## Deliberately disabled
 
-The default `UnconfiguredFeeQuoteProvider` returns HTTP 503. This is intentional: LowPay's fee formula, rounding rules, caps, thresholds, and policy version have not been approved. The API must not silently assume a zero fee or create a payable amount from the transaction amount alone.
+The default `UnconfiguredFeeQuoteProvider` returns HTTP 503. This is intentional: nguoitrunggian's fee formula, rounding rules, caps, thresholds, and policy version have not been approved. The API must not silently assume a zero fee or create a payable amount from the transaction amount alone.
 
 Consequently, the customer-facing POST route is structurally present but cannot create a Payment Intent until a reviewed Fee Quote provider is configured. The mock provider is not a substitute for payOS, a bank confirmation, custody, or escrow settlement.
 
@@ -44,7 +44,7 @@ The PostgreSQL, lifecycle, and HTTP integration harnesses were temporary local t
 
 ## Known limitations / next gates
 
-1. Approve and version the actual LowPay fee formula, rounding rules, caps, thresholds, and policy version before enabling Fee Quote generation.
+1. Approve and version the actual nguoitrunggian fee formula, rounding rules, caps, thresholds, and policy version before enabling Fee Quote generation.
 2. Implement a reviewed Fee Quote Provider. The test-only fee fixture is not a production fee policy.
 3. Add retained PostgreSQL and HTTP integration tests to the repository or CI so these checks can be repeated automatically.
 4. Exercise successful Payment Intent creation through HTTP only after a reviewed Fee Quote Provider is configured.

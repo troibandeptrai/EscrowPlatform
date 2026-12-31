@@ -12,7 +12,7 @@ function docker(args,input){
   return p.stdout.trim();
 }
 async function main(){
-  const name='lowpay-f2-'+random();
+  const name='nguoitrunggian-f2-'+random();
   const password=random();
   docker(['run','--rm','-d','--name',name,'-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+random(),'postgres:18']);
   try{

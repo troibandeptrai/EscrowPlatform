@@ -29,7 +29,7 @@ async function main(): Promise<void> {
     transactionAmount: 250_000,
   });
   assert.equal(requestFingerprint.length, 64);
-  assert.equal(hashIdempotencyKey("lowpay-fe4b-test-key-001").length, 64);
+  assert.equal(hashIdempotencyKey("nguoitrunggian-fe4b-test-key-001").length, 64);
 
   const validQuote = {
     transactionAmount: 250_000,

@@ -33,9 +33,9 @@ export class MockHmacWebhookAdapter implements PaymentWebhookAdapter {
       throw new BadRequestException("Webhook body size is invalid.");
     }
 
-    const timestampHeader = readHeader(headers, "x-lowpay-test-timestamp");
-    const eventId = readHeader(headers, "x-lowpay-test-event-id");
-    const signatureHeader = readHeader(headers, "x-lowpay-test-signature");
+    const timestampHeader = readHeader(headers, "x-nguoitrunggian-test-timestamp");
+    const eventId = readHeader(headers, "x-nguoitrunggian-test-event-id");
+    const signatureHeader = readHeader(headers, "x-nguoitrunggian-test-signature");
 
     if (
       !timestampHeader || !/^\d{10}$/.test(timestampHeader) ||
@@ -55,7 +55,7 @@ export class MockHmacWebhookAdapter implements PaymentWebhookAdapter {
       throw new UnauthorizedException("Webhook timestamp is outside the accepted window.");
     }
 
-    const secret = process.env.LOWPAY_TEST_WEBHOOK_SECRET ?? "";
+    const secret = process.env.NGUOITRUNGGIAN_TEST_WEBHOOK_SECRET ?? "";
     if (Buffer.byteLength(secret, "utf8") < 32) {
       throw new ServiceUnavailableException("Test webhook adapter is not configured.");
     }

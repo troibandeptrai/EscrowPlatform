@@ -90,7 +90,7 @@ export function RoomChat({
   useEffect(() => {
     if (!unread || readOnly) return;
     const previous = document.title;
-    const title = "(" + (unread > 99 ? "99+" : unread) + ") Tin mới · LowPay";
+    const title = "(" + (unread > 99 ? "99+" : unread) + ") Tin mới · nguoitrunggian";
     document.title = title;
     return () => { if (document.title === title) document.title = previous; };
   }, [unread, readOnly]);
@@ -153,7 +153,7 @@ export function RoomChat({
             try {
               if (Notification.permission !== "granted") throw Error();
               popup.current?.close();
-              const message = new Notification("LowPay · Có tin nhắn mới", { tag: "lowpay-room" });
+              const message = new Notification("nguoitrunggian · Có tin nhắn mới", { tag: "nguoitrunggian-room" });
               popup.current = message;
               message.onclick = () => {
                 window.focus();
@@ -498,7 +498,7 @@ export function RoomChat({
             >
               {page.preview.enabled ? "Tắt email mẫu" : "Bật email mẫu"}
             </button>
-            {page.preview.lastSeq && <p>Thư mẫu gần nhất · Bạn có tin nhắn mới. Mở LowPay để xem.</p>}
+            {page.preview.lastSeq && <p>Thư mẫu gần nhất · Bạn có tin nhắn mới. Mở nguoitrunggian để xem.</p>}
           </details>
         )}
         {error && !readOnly && <div className={styles.retry} role="alert">

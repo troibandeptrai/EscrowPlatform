@@ -8,22 +8,22 @@ import { decryptParticipantPersonalData, encryptParticipantPersonalData } from "
 // Synthetic privacy migration experiment. Never run with real data.
 async function main() {
   assert.equal(process.env.NODE_ENV, "test");
-  assert.equal(process.env.LOWPAY_CONFIRM_PRIVACY_MIGRATION_TEST, "true");
+  assert.equal(process.env.NGUOITRUNGGIAN_CONFIRM_PRIVACY_MIGRATION_TEST, "true");
   const name = "escrow_platform_test_privacy";
   const url = assertNoPostgresHostOverrides(process.env.DATABASE_URL ?? "");
   assert.equal(url.hostname, "127.0.0.1");
   assert.equal(url.port, "55434");
   assert.equal(url.pathname, "/" + name);
   assert.equal(url.search, "");
-  assert.equal(process.env.LOWPAY_EXPECTED_DATABASE_NAME, name);
+  assert.equal(process.env.NGUOITRUNGGIAN_EXPECTED_DATABASE_NAME, name);
   const db = new Client({ connectionString: url.href, connectionTimeoutMillis: 5000 });
   await db.connect();
   try {
     const identity = (await db.query("SELECT current_database() AS name, host(inet_server_addr()) AS ip, inet_server_port() AS port")).rows[0];
     assert.equal(identity.name, name);
     assertExpectedPostgresBackend({serverAddress: identity.ip, serverPort: identity.port,
-      expectedAddress: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
-      expectedPort: process.env.LOWPAY_EXPECTED_FE4E1_TEST_SERVER_PORT});
+      expectedAddress: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_ADDRESS,
+      expectedPort: process.env.NGUOITRUNGGIAN_EXPECTED_FE4E1_TEST_SERVER_PORT});
     const empty = (await db.query("SELECT (SELECT count(*)::int FROM rooms) AS rooms, (SELECT count(*)::int FROM principals) AS principals, (SELECT count(*)::int FROM room_participants) AS participants")).rows[0];
     assert.ok(Object.values(empty).every(v => v === 0), "Requires a fresh, empty test database");
     const migrations = (await db.query("SELECT name FROM schema_migrations")).rows.map(r => r.name);
@@ -58,10 +58,10 @@ async function main() {
       assert.equal(child.status,expected, file+" unexpected exit");
       return child.stdout + child.stderr;
     }
-    const finalFlags = {LOWPAY_CONFIRM_SENSITIVE_DATA_FINALIZATION:"true"};
+    const finalFlags = {NGUOITRUNGGIAN_CONFIRM_SENSITIVE_DATA_FINALIZATION:"true"};
     assert.match(run("scripts/finalize-sensitive-data.ts", finalFlags, 1), /legacy plaintext or incomplete ciphertext/);
-    assert.match(run("scripts/backfill-sensitive-data.ts", {LOWPAY_ALLOW_SENSITIVE_DATA_BACKFILL:"true"}, 0), /participants=101/);
-    assert.match(run("scripts/backfill-sensitive-data.ts", {LOWPAY_ALLOW_SENSITIVE_DATA_BACKFILL:"true"}, 0), /participants=0/);
+    assert.match(run("scripts/backfill-sensitive-data.ts", {NGUOITRUNGGIAN_ALLOW_SENSITIVE_DATA_BACKFILL:"true"}, 0), /participants=101/);
+    assert.match(run("scripts/backfill-sensitive-data.ts", {NGUOITRUNGGIAN_ALLOW_SENSITIVE_DATA_BACKFILL:"true"}, 0), /participants=0/);
     const counts = (await db.query("SELECT count(*)::int AS n FROM room_participants WHERE display_name IS NOT NULL OR phone_number IS NOT NULL")).rows[0];
     assert.equal(counts.n,0);
     const wrongKey = randomBytes(32).toString("base64");

@@ -1,4 +1,4 @@
-# LowPay Session Handoff - 2026-12-12
+# nguoitrunggian Session Handoff - 2026-12-12
 - **Repository:** `troibandeptrai/EscrowPlatform`
 - **GitHub `main` baseline:** `100e1ea762f12c65f14413c3c2c4b7b34cd49a58`
 - **Documentation branch:** `docs/fe4a-gap-analysis-2026-12-12`
@@ -35,7 +35,7 @@ The latest user-supplied PowerShell output and the subsequent GitHub branch veri
 ### Preserved local Recovery change
 
 - The pre-existing `RecoveryForm.tsx` change was saved in `stash@{0}`.
-- Stash message: `preserve RecoveryForm edit before LowPay main sync`.
+- Stash message: `preserve RecoveryForm edit before nguoitrunggian main sync`.
 - It was not included in the documentation commit and has not been applied or dropped.
 - Review the stash separately before restoring it to a suitable feature branch.
 

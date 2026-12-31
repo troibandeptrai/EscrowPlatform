@@ -35,7 +35,7 @@ import { PAYMENT_WEBHOOK_ADAPTERS } from "./payment-webhook.types";
       ) => {
         if (
           (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") &&
-          process.env.LOWPAY_ENABLE_MOCK_PAYMENT_PROVIDER === "true"
+          process.env.NGUOITRUNGGIAN_ENABLE_MOCK_PAYMENT_PROVIDER === "true"
         ) {
           return mockProvider;
         }
@@ -47,7 +47,7 @@ import { PAYMENT_WEBHOOK_ADAPTERS } from "./payment-webhook.types";
       useFactory: () => {
         if (
           process.env.NODE_ENV !== "test" ||
-          process.env.LOWPAY_ENABLE_TEST_WEBHOOKS !== "true"
+          process.env.NGUOITRUNGGIAN_ENABLE_TEST_WEBHOOKS !== "true"
         ) {
           return new Map();
         }

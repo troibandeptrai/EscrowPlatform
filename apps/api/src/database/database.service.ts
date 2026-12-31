@@ -43,8 +43,8 @@ export class DatabaseService implements OnModuleDestroy {
       assertExpectedPostgresBackend({
         serverAddress: target.rows[0]?.server_address,
         serverPort: target.rows[0]?.server_port,
-        expectedAddress: process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_ADDRESS,
-        expectedPort: process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_PORT,
+        expectedAddress: process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_ADDRESS,
+        expectedPort: process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_PORT,
       });
 
       await client.query("BEGIN");

@@ -7,10 +7,20 @@ rooms=[dict(id=str(i),roomId="room_"+str(i),code="LP-TEST"+str(i),status="DISPUT
 role='ADMIN'
 requests=[]
 mode='normal'
+reviewed=False
 def handle(route):
+ global reviewed
  req=route.request
  url=req.url
  if url.endswith('/identity'): data=dict(principalId="demo",accessLevel=role)
+ elif url.endswith('/admin/security'): data=dict(verified=True,role="SECURITY",sessions=[dict(id="fixture",current=True,started=now,expires=now)],events=[])
+ elif url.endswith('/admin/security/soc/review'):
+  assert req.method=="POST" and req.post_data_json=={"id":"8"}
+  reviewed=True
+  data=dict(reviewed=True)
+ elif url.endswith('/admin/security/soc'):
+  alert=dict(id="8",signal="REPEATED",tag="0123456789abcdef",device="MOBILE",at=now,reviewed=now if reviewed else None,mine=reviewed)
+  data=dict(traffic=dict(total=36,denied=3,errors=0),alerts=[alert],recent=[])
  elif url.endswith('/all'):
   requests.append(role)
   if mode=='offline': return route.fulfill(status=503,json={})
@@ -20,7 +30,7 @@ def handle(route):
   r=rooms[int(cmd['id'])-1]
   data=dict(ok=True)
   if cmd['action']=='READ':
-   data=dict(info=dict(**r,accepted=2,amount='1',description='Test'),items=[],dispute=None,events=[dict(kind='JOIN',at=now,id='1')],more=False)
+   data=dict(canReview=True,info=dict(**r,accepted=2,amount='1',description='Test'),items=[],dispute=None,events=[dict(kind='JOIN',at=now,id='1')],more=False)
  else: data=[]
  route.fulfill(json=data)
 with sync_playwright() as p:
@@ -43,7 +53,7 @@ with sync_playwright() as p:
   toggle.click()
   expect(toggle).to_have_attribute("aria-pressed","true")
   expect(btn("Vào quan sát")).to_have_count(5)
- btn('Đã hoàn tất').click()
+ page.get_by_role("button",name="Lọc theo Đã hoàn tất",exact=True).click()
  expect(page.get_by_label('Trạng thái phòng')).to_have_value('COMPLETED')
  expect(btn('Vào quan sát')).to_have_count(1)
  btn('Tất cả phòng').click()
@@ -87,10 +97,13 @@ with sync_playwright() as p:
   open_report("Lưu lượng")
   btn("Yêu cầu HTTP").click()
   expect(page.get_by_text("23.200",exact=True)).to_be_visible()
-  open_report("Security / SOC")
-  expect(page.locator("details")).to_have_count(3)
-  page.get_by_label("Nhóm báo cáo").select_option(label="Cao")
-  expect(page.locator("details")).to_have_count(1)
+  reviewed=False
+  btn("Security / SOC").click()
+  expect(page.get_by_text("3 lần xác thực sai liên tiếp")).to_be_visible()
+  btn("Xác nhận đã xem").click()
+  expect(page.get_by_text("Bạn đã xem ·",exact=False)).to_be_visible()
+  expect(page.get_by_text("Phiên hiện tại",exact=True)).to_be_visible()
+  expect(page.get_by_text("Chưa có sự kiện.")).to_be_visible()
   open_report("Nhật ký")
   expect(page.locator("details")).to_have_count(8)
   page.get_by_label("Tìm trong báo cáo").fill("192.0.2")

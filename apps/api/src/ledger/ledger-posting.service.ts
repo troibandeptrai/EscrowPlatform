@@ -28,9 +28,9 @@ export class LedgerPostingService {
     assertLedgerPostingEnabled(process.env);
     const expectedDatabaseName = assertDisposableDatabaseTarget({
       nodeEnvironment: process.env.NODE_ENV,
-      confirmation: process.env.LOWPAY_CONFIRM_LEDGER_TEST_DATABASE,
+      confirmation: process.env.NGUOITRUNGGIAN_CONFIRM_LEDGER_TEST_DATABASE,
       connectionString: process.env.DATABASE_URL,
-      expectedDatabaseName: process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME,
+      expectedDatabaseName: process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME,
     });
     assertLedgerPostingCommand(command);
     if (command.journalKind === "ADJUSTMENT") {

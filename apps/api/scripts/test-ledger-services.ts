@@ -17,18 +17,18 @@ function configureDisposableDatabase(): string {
   if (process.env.NODE_ENV === "production") {
     throw new Error("Ledger service tests are disabled in production.");
   }
-  if (process.env.LOWPAY_CONFIRM_LEDGER_TEST_DATABASE !== "true") {
+  if (process.env.NGUOITRUNGGIAN_CONFIRM_LEDGER_TEST_DATABASE !== "true") {
     throw new Error("Disposable Ledger test database confirmation is required.");
   }
 
-  const connectionString = process.env.LOWPAY_LEDGER_TEST_DATABASE_URL;
-  const expectedDatabase = process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME;
+  const connectionString = process.env.NGUOITRUNGGIAN_LEDGER_TEST_DATABASE_URL;
+  const expectedDatabase = process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME;
   if (!connectionString || !expectedDatabase) {
     throw new Error("Ledger test database URL and exact database name are required.");
   }
 
-  const expectedServerAddress = process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_ADDRESS;
-  const expectedServerPort = Number(process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_PORT);
+  const expectedServerAddress = process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_ADDRESS;
+  const expectedServerPort = Number(process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_PORT);
   if (!expectedServerAddress || !Number.isInteger(expectedServerPort) || expectedServerPort < 1 || expectedServerPort > 65535) {
     throw new Error("Exact disposable PostgreSQL backend address and port are required.");
   }
@@ -44,7 +44,7 @@ function configureDisposableDatabase(): string {
 
   process.env.DATABASE_URL = connectionString;
   process.env.NODE_ENV = "test";
-  process.env.LOWPAY_ENABLE_LEDGER_TEST_POSTING = "true";
+  process.env.NGUOITRUNGGIAN_ENABLE_LEDGER_TEST_POSTING = "true";
   return connectionString;
 }
 
@@ -171,15 +171,15 @@ async function main(): Promise<void> {
       "SELECT current_database() AS name, host(inet_server_addr()) AS server_address, inet_server_port() AS server_port",
     );
 
-    assert.equal(current.rows[0]?.name, process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME);
+    assert.equal(current.rows[0]?.name, process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME);
     assert.equal(
       current.rows[0]?.server_address,
-      process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_ADDRESS,
+      process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_ADDRESS,
       "Ledger service tests connected to an unexpected PostgreSQL backend address.",
     );
     assert.equal(
       Number(current.rows[0]?.server_port),
-      Number(process.env.LOWPAY_EXPECTED_LEDGER_TEST_SERVER_PORT),
+      Number(process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_SERVER_PORT),
       "Ledger service tests connected to an unexpected PostgreSQL backend port.",
     );
 
@@ -237,15 +237,15 @@ async function main(): Promise<void> {
       (error: unknown) => isLedgerError(error, "LEDGER_SOURCE_INVALID"),
     );
 
-    const originalExpectedDatabase = process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME;
+    const originalExpectedDatabase = process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME;
     try {
-      process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME = "production_db";
+      process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME = "production_db";
       await assert.rejects(
         posting.post({ ...command, sourceId: randomUUID() }),
       );
     } finally {
-      if (originalExpectedDatabase === undefined) delete process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME;
-      else process.env.LOWPAY_EXPECTED_LEDGER_TEST_DATABASE_NAME = originalExpectedDatabase;
+      if (originalExpectedDatabase === undefined) delete process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME;
+      else process.env.NGUOITRUNGGIAN_EXPECTED_LEDGER_TEST_DATABASE_NAME = originalExpectedDatabase;
     }
 
     const firstPost = await posting.post(command);

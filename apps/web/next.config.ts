@@ -10,9 +10,9 @@ const preview = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLI
 const previewModule = preview ? "./src/lib/preview-enabled.ts" : "./src/lib/preview-disabled.ts";
 
 const nextConfig: NextConfig = {
-  turbopack: { resolveAlias: { "lowpay-preview": previewModule } },
+  turbopack: { resolveAlias: { "nguoitrunggian-preview": previewModule } },
   webpack(config) {
-    config.resolve.alias["lowpay-preview"] = path.resolve(__dirname, previewModule);
+    config.resolve.alias["nguoitrunggian-preview"] = path.resolve(__dirname, previewModule);
     return config;
   },
   reactStrictMode: true,

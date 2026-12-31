@@ -59,7 +59,7 @@ CREATE UNIQUE INDEX payment_intents_one_confirmed_per_room_unique
   ON payment_intents(room_id)
   WHERE status = 'CONFIRMED';
 
-CREATE OR REPLACE FUNCTION lowpay_guard_confirmed_payment_intent_terminal()
+CREATE OR REPLACE FUNCTION nguoitrunggian_guard_confirmed_payment_intent_terminal()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -99,7 +99,7 @@ $$;
 
 CREATE TRIGGER payment_intents_confirmed_terminal_guard
 BEFORE UPDATE ON payment_intents
-FOR EACH ROW EXECUTE FUNCTION lowpay_guard_confirmed_payment_intent_terminal();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_guard_confirmed_payment_intent_terminal();
 
 CREATE TABLE payment_intent_resolution_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -140,7 +140,7 @@ CREATE INDEX payment_intent_resolution_events_room_created_idx
 CREATE INDEX payment_intent_resolution_events_actor_created_idx
   ON payment_intent_resolution_events(actor_principal_id, created_at);
 
-CREATE OR REPLACE FUNCTION lowpay_resolution_reject_history_mutation()
+CREATE OR REPLACE FUNCTION nguoitrunggian_resolution_reject_history_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -152,12 +152,12 @@ $$;
 
 CREATE TRIGGER payment_intent_resolution_events_immutable_guard
 BEFORE UPDATE OR DELETE ON payment_intent_resolution_events
-FOR EACH ROW EXECUTE FUNCTION lowpay_resolution_reject_history_mutation();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_resolution_reject_history_mutation();
 CREATE TRIGGER payment_intent_resolution_events_truncate_guard
 BEFORE TRUNCATE ON payment_intent_resolution_events
-FOR EACH STATEMENT EXECUTE FUNCTION lowpay_resolution_reject_history_mutation();
+FOR EACH STATEMENT EXECUTE FUNCTION nguoitrunggian_resolution_reject_history_mutation();
 
-CREATE OR REPLACE FUNCTION lowpay_resolution_reject_delete()
+CREATE OR REPLACE FUNCTION nguoitrunggian_resolution_reject_delete()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -169,12 +169,12 @@ $$;
 
 CREATE TRIGGER payment_intent_resolutions_delete_guard
 BEFORE DELETE ON payment_intent_resolutions
-FOR EACH ROW EXECUTE FUNCTION lowpay_resolution_reject_delete();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_resolution_reject_delete();
 CREATE TRIGGER payment_intent_resolutions_truncate_guard
 BEFORE TRUNCATE ON payment_intent_resolutions
-FOR EACH STATEMENT EXECUTE FUNCTION lowpay_resolution_reject_delete();
+FOR EACH STATEMENT EXECUTE FUNCTION nguoitrunggian_resolution_reject_delete();
 
-CREATE OR REPLACE FUNCTION lowpay_resolution_guard_insert()
+CREATE OR REPLACE FUNCTION nguoitrunggian_resolution_guard_insert()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -266,9 +266,9 @@ $$;
 
 CREATE TRIGGER payment_intent_resolutions_insert_guard
 BEFORE INSERT ON payment_intent_resolutions
-FOR EACH ROW EXECUTE FUNCTION lowpay_resolution_guard_insert();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_resolution_guard_insert();
 
-CREATE OR REPLACE FUNCTION lowpay_resolution_guard_update()
+CREATE OR REPLACE FUNCTION nguoitrunggian_resolution_guard_update()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -328,9 +328,9 @@ $$;
 
 CREATE TRIGGER payment_intent_resolutions_update_guard
 BEFORE UPDATE ON payment_intent_resolutions
-FOR EACH ROW EXECUTE FUNCTION lowpay_resolution_guard_update();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_resolution_guard_update();
 
-CREATE OR REPLACE FUNCTION lowpay_resolution_validate_event_insert()
+CREATE OR REPLACE FUNCTION nguoitrunggian_resolution_validate_event_insert()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -386,9 +386,9 @@ $$;
 
 CREATE TRIGGER payment_intent_resolution_events_insert_guard
 BEFORE INSERT ON payment_intent_resolution_events
-FOR EACH ROW EXECUTE FUNCTION lowpay_resolution_validate_event_insert();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_resolution_validate_event_insert();
 
-CREATE OR REPLACE FUNCTION lowpay_resolution_require_matching_event()
+CREATE OR REPLACE FUNCTION nguoitrunggian_resolution_require_matching_event()
 RETURNS trigger
 LANGUAGE plpgsql
 AS $$
@@ -425,4 +425,4 @@ $$;
 CREATE CONSTRAINT TRIGGER payment_intent_resolutions_require_event
 AFTER UPDATE ON payment_intent_resolutions
 DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW EXECUTE FUNCTION lowpay_resolution_require_matching_event();
+FOR EACH ROW EXECUTE FUNCTION nguoitrunggian_resolution_require_matching_event();
